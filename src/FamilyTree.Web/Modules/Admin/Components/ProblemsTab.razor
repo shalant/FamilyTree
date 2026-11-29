@@ -1,5 +1,6 @@
 @using FamilyTree.Core.Models
 @using FamilyTree.Core.Services
+@using FamilyTree.Web.Services
 @using MudBlazor
 
 @inject IProblemService Problems
@@ -7,7 +8,7 @@
 
 <div style="padding:16px;">
     <MudText Class="mb-3 ft-admin-secondary">
-        Red messages people saw, and errors the server logged. Times are @_zoneLabel. Kept for 90 days.
+        Red messages people saw, and errors the server logged. Times are @_time.Label. Kept for 90 days.
         Press Refresh for newer ones.
     </MudText>
 
@@ -67,8 +68,7 @@
 @code {
     private List<ProblemView>? _problems;
     private string? _error;
-    private TimeZoneInfo _zone = TimeZoneInfo.Utc;
-    private string _zoneLabel = "UTC";
+    private ViewerTime _time = ViewerTime.Utc;
 
     protected override async Task OnInitializedAsync()
     {
@@ -80,22 +80,9 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        try
-        {
-            var id = await JS.InvokeAsync<string?>("ftTimeZone");
-            if (id is not null && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone))
-            {
-                _zone = zone;
-                _zoneLabel = "your local time";
-                StateHasChanged();
-            }
-        }
-        catch (JSException)
-        {
-            // Stays labelled UTC.
-        }
+        _time = await ViewerTime.ReadAsync(JS);
+        StateHasChanged();
     }
 
-    private string Local(DateTime utc) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _zone).ToString("MMM d, h:mm tt");
+    private string Local(DateTime utc) => _time.Local(utc).ToString("MMM d, h:mm tt");
 }

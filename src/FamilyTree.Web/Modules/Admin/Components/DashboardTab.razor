@@ -3,7 +3,9 @@
 @using FamilyTree.Core.Services
 @using FamilyTree.Shared.DTOs.Dashboard
 @using FamilyTree.Web.Components
+@using FamilyTree.Web.Services
 @inject IDashboardService DashboardService
+@inject IJSRuntime JS
 @inject NavigationManager NavManager
 
 @if (_loading)
@@ -136,13 +138,15 @@ else
                                 <strong>@entry.Action</strong>
                                 <span style="color:var(--ft-gray-400);"> · </span>
                                 @entry.EntityType
+                                @if (entry.Subject is not null)
+                                {
+                                    <span style="color:var(--ft-gray-400);"> · </span>
+                                    @entry.Subject
+                                }
                             </div>
                             <div style="font-size:11px; color:var(--ft-gray-300);">
-                                @entry.Timestamp.ToLocalTime().ToString("MMM d, h:mm tt")
+                                @_time.Local(entry.Timestamp).ToString("MMM d, h:mm tt")
                             </div>
-                        </div>
-                        <div style="font-size:11px; font-family:monospace; color:var(--ft-gray-300);">
-                            @(entry.EntityId.HasValue ? entry.EntityId.Value.ToString()[..6] : "—")
                         </div>
                     </div>
                 }
@@ -223,6 +227,7 @@ else
     private int _totalAuditEntries;
     private int _auditEntriesToday;
     private List<AuditEntryDto> _recentAudit = [];
+    private ViewerTime _time = ViewerTime.Utc;
 
     protected override async Task OnInitializedAsync()
     {
@@ -233,7 +238,8 @@ else
     {
         try
         {
-            var stats = await DashboardService.GetDashboardStatsAsync();
+            _time = await ViewerTime.ReadAsync(JS);
+            var stats = await DashboardService.GetDashboardStatsAsync(_time.Zone);
             _siteWide = stats.IsSiteWide;
             _totalPeople = stats.TotalPeople;
             _deletedCount = stats.DeletedCount;

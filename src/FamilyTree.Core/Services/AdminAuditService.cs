@@ -36,4 +36,23 @@ public class AdminAuditService(
             return ServiceResponse<List<AuditLog>>.Fail("Failed to load audit logs.");
         }
     }
+
+    public async Task<ServiceResponse<Dictionary<Guid, string>>> GetSubjectNamesAsync(
+        IReadOnlyCollection<AuditLog> logs, CancellationToken ct = default)
+    {
+        if (!currentUser.IsSuperUser)
+            return ServiceResponse<Dictionary<Guid, string>>.Fail("Only the site owner can view the audit log.");
+
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            return ServiceResponse<Dictionary<Guid, string>>.Ok(await AuditSubjects.NamesAsync(
+                ctx, logs.Select(a => a.EntityId), allFamilies: true, familyId: null, ct));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error naming audit log entries");
+            return ServiceResponse<Dictionary<Guid, string>>.Fail("Failed to load names.");
+        }
+    }
 }

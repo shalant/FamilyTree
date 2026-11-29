@@ -3,6 +3,8 @@
 @using FamilyTree.Core.Models
 @using FamilyTree.Core.Services
 @using FamilyTree.Web.Components
+@using FamilyTree.Web.Services
+@inject IJSRuntime JS
 @inject IAdminAuditService AdminAuditService
 @inject IAdminUserService AdminUserService
 
@@ -38,7 +40,7 @@ else
             <MudSelectItem Value="@("User")">User</MudSelectItem>
         </MudSelect>
         <MudText Typo="Typo.caption" Style="color:var(--ft-text-muted); margin-left:auto;">
-            @FilteredAuditLogs.Count of @_auditLogs.Count entries
+            @FilteredAuditLogs.Count of @_auditLogs.Count entries · times are @_time.Label
         </MudText>
     </div>
 
@@ -48,13 +50,13 @@ else
             <MudTh>Timestamp</MudTh>
             <MudTh>Action</MudTh>
             <MudTh>Entity</MudTh>
-            <MudTh>Entity ID</MudTh>
+            <MudTh>What changed</MudTh>
             <MudTh>User</MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd>
                 <span class="ft-admin-secondary">
-                    @context.Timestamp.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                    @_time.Local(context.Timestamp).ToString("MMM d, yyyy h:mm tt")
                 </span>
             </MudTd>
             <MudTd>
@@ -64,10 +66,7 @@ else
             </MudTd>
             <MudTd>@context.EntityType</MudTd>
             <MudTd>
-                <span class="ft-admin-secondary" style="font-family:monospace;"
-                      title="@(context.EntityId?.ToString())">
-                    @(context.EntityId.HasValue ? AdminUserNames.ShortId(context.EntityId.Value) : "—")
-                </span>
+                <span title="@(context.EntityId?.ToString())">@AdminUserNames.Subject(context.EntityId, _subjects)</span>
             </MudTd>
             <MudTd>
                 <span title="@(context.UserId?.ToString())">@_names.Label(context.UserId)</span>
@@ -83,6 +82,8 @@ else
     private bool _loadingAudit = true;
     private List<AuditLog> _auditLogs = [];
     private AdminUserNames _names = AdminUserNames.Empty;
+    private Dictionary<Guid, string> _subjects = [];
+    private ViewerTime _time = ViewerTime.Utc;
     private string? _auditActionFilter;
     private string? _auditEntityFilter;
 
@@ -98,6 +99,8 @@ else
 
     private async Task LoadAuditAsync()
     {
+        _time = await ViewerTime.ReadAsync(JS);
+
         _auditLogs = await TryAsync(
             () => AdminAuditService.GetAllAuditLogsAsync(500),
             "Loading audit logs") ?? [];
@@ -105,6 +108,9 @@ else
         // A failed lookup leaves short ids, which is what this tab always showed.
         var users = await AdminUserService.GetAllUsersAsync();
         if (users.Success) _names = new AdminUserNames(users.Data!);
+
+        var subjects = await AdminAuditService.GetSubjectNamesAsync(_auditLogs);
+        if (subjects.Success) _subjects = subjects.Data!;
 
         _loadingAudit = false;
     }

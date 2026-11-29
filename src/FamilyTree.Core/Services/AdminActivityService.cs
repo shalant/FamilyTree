@@ -15,18 +15,28 @@ public class AdminActivityService(
     // Audit log tab shows. SuperUser-only (finding S2, docs/security.md, 2026-10-10).
     private const string Denied = "Only the site owner can view activity.";
 
-    public async Task<ServiceResponse<List<UserActivity>>> GetRecentActivityAsync(int limit = 200, CancellationToken ct = default)
+    public async Task<ServiceResponse<List<UserActivity>>> GetRecentActivityAsync(TimeZoneInfo zone, int limit = 200, CancellationToken ct = default)
     {
         if (!currentUser.IsSuperUser) return ServiceResponse<List<UserActivity>>.Fail(Denied);
 
         try
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
-            var activity = await ctx.UserActivities
+            // Counted from the audit rows, not UserActivities: that table is bucketed by UTC day,
+            // which put a Central evening under the next day (2026-11-28).
+            var rows = await ctx.AuditLogs
                 .AsNoTracking()
-                .OrderByDescending(a => a.Date)
-                .Take(limit)
+                .Where(a => a.UserId != null)
+                .Select(a => new { a.UserId, a.Timestamp })
                 .ToListAsync(ct);
+
+            var activity = rows
+                .GroupBy(a => (a.UserId, Date: DayIn(a.Timestamp, zone)))
+                .OrderByDescending(g => g.Key.Date)
+                .ThenByDescending(g => g.Max(a => a.Timestamp))
+                .Take(limit)
+                .Select(g => new UserActivity { UserId = g.Key.UserId, Date = g.Key.Date, ActionCount = g.Count() })
+                .ToList();
 
             return ServiceResponse<List<UserActivity>>.Ok(activity);
         }
@@ -37,19 +47,22 @@ public class AdminActivityService(
         }
     }
 
-    public async Task<ServiceResponse<List<AuditLog>>> GetActivityAuditLogsAsync(Guid? userId, DateOnly date, CancellationToken ct = default)
+    public async Task<ServiceResponse<List<AuditLog>>> GetActivityAuditLogsAsync(Guid? userId, DateOnly date, TimeZoneInfo zone, CancellationToken ct = default)
     {
         if (!currentUser.IsSuperUser) return ServiceResponse<List<AuditLog>>.Fail(Denied);
 
         try
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
-            var logs = await ctx.AuditLogs
+            // No zone is more than a day from UTC: fetch that window, then keep the viewer's day.
+            var from = date.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var to = date.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var window = await ctx.AuditLogs
                 .AsNoTracking()
-                .Where(a => a.UserId == userId &&
-                            DateOnly.FromDateTime(a.Timestamp) == date)
+                .Where(a => a.UserId == userId && a.Timestamp >= from && a.Timestamp < to)
                 .OrderByDescending(a => a.Timestamp)
                 .ToListAsync(ct);
+            var logs = window.Where(a => DayIn(a.Timestamp, zone) == date).ToList();
 
             return ServiceResponse<List<AuditLog>>.Ok(logs);
         }
@@ -59,4 +72,7 @@ public class AdminActivityService(
             return ServiceResponse<List<AuditLog>>.Fail("Failed to load audit logs.");
         }
     }
+
+    private static DateOnly DayIn(DateTime utc, TimeZoneInfo zone) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone));
 }

@@ -1,4 +1,6 @@
 @using FamilyTree.Core.Models
+@using FamilyTree.Web.Modules.Admin.Components
+@using FamilyTree.Web.Services
 @using MudBlazor
 
 <MudDialog>
@@ -16,12 +18,12 @@
                     <MudTh>Time</MudTh>
                     <MudTh>Action</MudTh>
                     <MudTh>Entity</MudTh>
-                    <MudTh>Entity ID</MudTh>
+                    <MudTh>What changed</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd>
                         <MudText Typo="Typo.caption">
-                            @context.Timestamp.ToLocalTime().ToString("h:mm:ss tt")
+                            @Time.Local(context.Timestamp).ToString("h:mm:ss tt")
                         </MudText>
                     </MudTd>
                     <MudTd>
@@ -31,9 +33,7 @@
                     </MudTd>
                     <MudTd>@context.EntityType</MudTd>
                     <MudTd>
-                        <MudText Typo="Typo.caption" Style="font-family:monospace;">
-                            @(context.EntityId.HasValue ? context.EntityId.Value.ToString()[..8] + "…" : "—")
-                        </MudText>
+                        <span title="@(context.EntityId?.ToString())">@AdminUserNames.Subject(context.EntityId, Subjects)</span>
                     </MudTd>
                 </RowTemplate>
             </MudTable>
@@ -48,6 +48,8 @@
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
 
     [Parameter] public List<AuditLog> Entries { get; set; } = [];
+    [Parameter] public Dictionary<Guid, string> Subjects { get; set; } = [];
+    [Parameter] public ViewerTime Time { get; set; } = ViewerTime.Utc;
 
     private static Color ChipColor(string action) => action switch
     {

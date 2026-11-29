@@ -26,6 +26,10 @@ public sealed class AdminUserNames
         return ShortId(id);
     }
 
+    /// <summary>What an audit entry is about: its name, else the short id, else a dash.</summary>
+    public static string Subject(Guid? entityId, IReadOnlyDictionary<Guid, string> names) =>
+        entityId is not { } id ? "—" : names.TryGetValue(id, out var name) ? name : ShortId(id);
+
     /// <summary>The full id, for a tooltip, so nothing is lost by showing a name.</summary>
     public static string ShortId(Guid id) => id.ToString()[..8] + "…";
 }

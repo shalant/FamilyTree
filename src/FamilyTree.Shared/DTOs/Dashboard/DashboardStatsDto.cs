@@ -18,6 +18,8 @@ public class DashboardStatsDto
 public class AuditEntryDto
 {
     public Guid? EntityId { get; set; }
+    /// <summary>What the entry is about; null when there is nothing left to name.</summary>
+    public string? Subject { get; set; }
     public string Action { get; set; } = "";
     public string EntityType { get; set; } = "";
     public DateTime Timestamp { get; set; }
