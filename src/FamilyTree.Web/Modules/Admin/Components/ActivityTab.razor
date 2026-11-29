@@ -4,6 +4,9 @@
 @using FamilyTree.Core.Services
 @using FamilyTree.Web.Components
 @using FamilyTree.Web.Modules.Components
+@using FamilyTree.Web.Services
+@inject IAdminAuditService AdminAuditService
+@inject IJSRuntime JS
 @inject IAdminActivityService AdminActivityService
 @inject IAdminUserService AdminUserService
 @inject IDialogService DialogService
@@ -20,6 +23,7 @@ else if (_activity.Count == 0)
 }
 else
 {
+    <MudText Typo="Typo.caption" Class="ft-admin-secondary">Days are in @_time.Label.</MudText>
     <MudTable Items="_activity" T="UserActivity" Hover="true" Dense="true"
               OnRowClick="@(e => ShowActivityDetailAsync(e.Item!))"
               Style="background:var(--ft-surface-card); cursor:pointer;">
@@ -44,7 +48,7 @@ else
 @code {
     private bool _loadingActivity = true;
     private List<UserActivity> _activity = [];
-    private List<AuditLog> _auditLogs = [];
+    private ViewerTime _time = ViewerTime.Utc;
     private AdminUserNames _names = AdminUserNames.Empty;
 
     protected override async Task OnInitializedAsync()
@@ -54,13 +58,11 @@ else
 
     private async Task LoadActivityAsync()
     {
-        _activity = await TryAsync(
-            () => AdminActivityService.GetRecentActivityAsync(200),
-            "Loading activity") ?? [];
+        _time = await ViewerTime.ReadAsync(JS);
 
-        _auditLogs = await TryAsync(
-            () => AdminActivityService.GetActivityAuditLogsAsync(null, DateOnly.FromDateTime(DateTime.Today)),
-            "Loading audit logs") ?? [];
+        _activity = await TryAsync(
+            () => AdminActivityService.GetRecentActivityAsync(_time.Zone, 200),
+            "Loading activity") ?? [];
 
         // A failed lookup leaves short ids, which is what this tab always showed.
         var users = await AdminUserService.GetAllUsersAsync();
@@ -72,14 +74,17 @@ else
     private async Task ShowActivityDetailAsync(UserActivity activity)
     {
         var entries = await TryAsync(
-            () => AdminActivityService.GetActivityAuditLogsAsync(activity.UserId, activity.Date),
+            () => AdminActivityService.GetActivityAuditLogsAsync(activity.UserId, activity.Date, _time.Zone),
             "Loading activity details") ?? [];
+        var subjects = await AdminAuditService.GetSubjectNamesAsync(entries);
 
         var who = activity.UserId.HasValue ? _names.Label(activity.UserId) : "Unknown user";
 
         var parameters = new DialogParameters<ActivityDetailDialog>
         {
             { d => d.Entries, entries },
+            { d => d.Subjects, subjects.Data ?? [] },
+            { d => d.Time, _time },
         };
 
         await DialogService.ShowAsync<ActivityDetailDialog>(

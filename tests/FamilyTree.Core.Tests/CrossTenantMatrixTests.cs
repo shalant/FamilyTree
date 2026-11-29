@@ -934,12 +934,13 @@ public class CrossTenantMatrixTests
         // The Activity tab reads the same unscoped audit rows as the Audit log tab.
         var w = await SeedAsync();
         var svc = new AdminActivityService(w.Db, NullLogger<AdminActivityService>.Instance, w.As(Caller.AdminA));
-        (await svc.GetActivityAuditLogsAsync(w.UserB, DateOnly.FromDateTime(DateTime.UtcNow))).Data.Should().BeNullOrEmpty();
-        (await svc.GetRecentActivityAsync()).Success.Should().BeFalse();
+        (await svc.GetActivityAuditLogsAsync(w.UserB, DateOnly.FromDateTime(DateTime.UtcNow), TimeZoneInfo.Utc)).Data.Should().BeNullOrEmpty();
+        (await svc.GetRecentActivityAsync(TimeZoneInfo.Utc)).Success.Should().BeFalse();
 
         var su = new AdminActivityService(w.Db, NullLogger<AdminActivityService>.Instance, w.SuperUser);
-        (await su.GetActivityAuditLogsAsync(w.UserB, DateOnly.FromDateTime(DateTime.UtcNow))).Data!
+        (await su.GetActivityAuditLogsAsync(w.UserB, DateOnly.FromDateTime(DateTime.UtcNow), TimeZoneInfo.Utc)).Data!
             .Select(a => a.Id).Should().Contain(w.AuditB);
+        (await su.GetRecentActivityAsync(TimeZoneInfo.Utc)).Data!.Select(a => a.UserId).Should().Contain(w.UserB);
     }
 
     [Fact]
@@ -947,6 +948,28 @@ public class CrossTenantMatrixTests
     {
         var w = await SeedAsync();
         (await AdminAuditSvc(w, w.As(Caller.AdminA)).GetAllAuditLogsAsync()).Data.Should().BeNullOrEmpty();
+
+        AuditLog[] aboutB = [new() { EntityType = "Person", EntityId = w.B1 }];
+        (await AdminAuditSvc(w, w.As(Caller.AdminA)).GetSubjectNamesAsync(aboutB)).Data.Should().BeNullOrEmpty();
+        (await AdminAuditSvc(w, w.SuperUser).GetSubjectNamesAsync(aboutB)).Data!.Should().ContainKey(w.B1);
+    }
+
+    [Fact]
+    public async Task Dashboard_NamesNothingFromAnotherFamily()
+    {
+        // A member of family A whose audit row points at family B's person gets no name for it.
+        var w = await SeedAsync();
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            ctx.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), UserId = w.UserA, Action = "Update", EntityType = "Person", EntityId = w.B1, Timestamp = DateTime.UtcNow });
+            ctx.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), UserId = w.UserA, Action = "Update", EntityType = "Person", EntityId = w.A1, Timestamp = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+
+        var s = await DashboardSvc(w, w.As(Caller.AdminA)).GetDashboardStatsAsync();
+
+        s.RecentAudit.Single(a => a.EntityId == w.B1).Subject.Should().BeNull();
+        s.RecentAudit.Single(a => a.EntityId == w.A1).Subject.Should().NotBeNullOrEmpty();
     }
 
     [Fact]

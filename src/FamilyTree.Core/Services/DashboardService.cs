@@ -14,7 +14,7 @@ public class DashboardService(
     IDbContextFactory<AppDbContext> dbFactory,
     ICurrentUserService currentUser) : IDashboardService
 {
-    public async Task<DashboardStatsDto> GetDashboardStatsAsync()
+    public async Task<DashboardStatsDto> GetDashboardStatsAsync(TimeZoneInfo? zone = null)
     {
         try
         {
@@ -25,14 +25,25 @@ public class DashboardService(
                 return new();
 
             await using var ctx = await dbFactory.CreateDbContextAsync();
-            var today = DateTime.UtcNow.Date;
             var now = DateTime.UtcNow;
+            zone ??= TimeZoneInfo.Utc;
+            var midnight = TimeZoneInfo.ConvertTimeFromUtc(now, zone).Date;
+            // A few zones skip midnight when clocks go forward; the day then starts an hour later.
+            if (zone.IsInvalidTime(midnight)) midnight = midnight.AddHours(1);
+            var today = TimeZoneInfo.ConvertTimeToUtc(midnight, zone);
 
             var people = ctx.People.Where(p => isSuperUser || p.FamilyId == familyId);
             var personIds = people.Select(p => p.Id);
             // AuditLog has no family column: a family Admin sees what their own members did.
             var memberIds = ctx.UserFamilies.Where(uf => uf.FamilyId == familyId).Select(uf => uf.UserId);
             var audit = ctx.AuditLogs.Where(a => isSuperUser || (a.UserId != null && memberIds.Contains(a.UserId.Value)));
+
+            var recent = await audit
+                .AsNoTracking()
+                .OrderByDescending(a => a.Timestamp)
+                .Take(10)
+                .ToListAsync();
+            var subjects = await AuditSubjects.NamesAsync(ctx, recent.Select(a => a.EntityId), isSuperUser, familyId);
 
             return new DashboardStatsDto
             {
@@ -51,16 +62,13 @@ public class DashboardService(
                     && (isSuperUser || i.FamilyId == familyId)),
                 TotalAuditEntries = await audit.CountAsync(),
                 AuditEntriesToday = await audit.CountAsync(a => a.Timestamp >= today),
-                RecentAudit = (await audit
-                    .AsNoTracking()
-                    .OrderByDescending(a => a.Timestamp)
-                    .Take(10)
-                    .ToListAsync())
+                RecentAudit = recent
                     .Select(a => new AuditEntryDto
                     {
                         Action = a.Action,
                         EntityType = a.EntityType,
                         EntityId = a.EntityId,
+                        Subject = a.EntityId is { } id ? subjects.GetValueOrDefault(id) : null,
                         Timestamp = a.Timestamp
                     })
                     .ToList()

@@ -12,9 +12,10 @@
       and editing someone else's was refused. The used invite left Pending invites.
 - [x] Fixed (`fix/invite-prefill-name`): the relationship pickers on Add/Edit Person listed only
       the first 25 names with nothing to say there were more, so a later name looked missing. The
-      list now ends with "Type to find more". Not yet checked live.
+      list now ends with "Type to find more". Checked live 2026-11-28 on the Parents picker.
 - [x] Added (`fix/invite-prefill-name`): a Refresh button on Admin that reloads the showing tab;
-      the tabs otherwise load once (`AdminRefreshTests`). Not yet checked live.
+      the tabs otherwise load once (`AdminRefreshTests`). Checked live 2026-11-28: a new Activity row
+      appeared.
 
 ## Smoke test findings (2026-11-26)
 
@@ -37,7 +38,14 @@
 - [ ] A newly registered, unlinked account can claim any unclaimed person at the "Who are you?"
       step, and can then edit that record. Use Admin > Users "Who is this?" on invites, or
       decide on an approval step.
-- [ ] Admin > Audit log shows unlabelled UTC times and ID fragments instead of names.
+- [x] Fixed (`fix/admin-log-times-names`, 2026-11-28): the Audit log, Activity and the Admin
+      Dashboard's recent activity showed UTC times (`ToLocalTime()` on the server is UTC) and ID
+      fragments. Times, Activity's day grouping and the Dashboard's "today" now use the browser's
+      time zone (`ViewerTime`); entries name the person, link, file, story or user
+      (`AuditSubjects`), with the ID as a tooltip. Something deleted outright still shows its short
+      ID. A family Admin's Dashboard names only their own family. Not yet checked live.
+- [ ] Other screens still call `ToLocalTime()` and so show UTC: Admin > Messages, Users (invite
+      and reset expiry), Stories, Imports, and the dates on `/stories`. Move them to `ViewerTime`.
 - [ ] Remove the test data: "Testy McTesters" (linked as a sibling of two real people), "Test2
       Test2", their photos, the `+test3` and `+test4` accounts and unused test invites.
 
