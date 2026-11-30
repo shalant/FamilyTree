@@ -2,6 +2,11 @@
 
 ---
 
+## Tree view jumped after a delete (found live 2026-11-29)
+
+- Fixed (not yet checked live): after deleting a relative from the side panel the tree redrew but the view stayed put, leaving the focus person and most of the family off screen. The canvas now keeps the focus person (or, if they were deleted, the nearest person left) at the same spot and zoom after any redraw. `TreeViewAfterDeleteTests` failed without the fix (moved 186px) and passes with it; the deleted-focus fallback has no test.
+- Open: a sibling link drawn as a slanted line passed behind two other people (a test person linked to two siblings with no parents), seen on a Timeline engine. Cosmetic; try reproducing with a made-up family.
+
 ## "Who is this?" invite walkthrough (2026-11-27)
 
 - [x] Fixed (`fix/invite-prefill-name`): sign-up from an invite that named a person still showed

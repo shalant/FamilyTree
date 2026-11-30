@@ -99,7 +99,7 @@ public sealed class TestDataSeeder(string connectionString)
     // (PersonService.cs) — and that claim is only emitted from a real UserFamily row
     // (AppUserClaimsPrincipalFactory). A linked user with no UserFamily row would log in
     // successfully but see a permanently empty tree regardless of what People exist.
-    public async Task<Guid> CreateLinkedUserAsync(string email, string password, Guid personId, Guid familyId)
+    public async Task<Guid> CreateLinkedUserAsync(string email, string password, Guid personId, Guid familyId, bool isAdmin = false)
     {
         await using var db = NewContext();
         var user = new AppUser
@@ -113,6 +113,7 @@ public sealed class TestDataSeeder(string connectionString)
             SecurityStamp = Guid.NewGuid().ToString(),
             ConcurrencyStamp = Guid.NewGuid().ToString(),
             DisplayName = email,
+            IsAdmin = isAdmin,
             PersonId = personId,
             FocusPersonId = personId,
             CreatedAt = DateTime.UtcNow,
@@ -128,6 +129,19 @@ public sealed class TestDataSeeder(string connectionString)
         });
         await db.SaveChangesAsync();
         return user.Id;
+    }
+
+    public async Task CreateParentLinkAsync(Guid parentId, Guid childId)
+    {
+        await using var db = NewContext();
+        db.Relationships.Add(new Relationship
+        {
+            Id = Guid.NewGuid(),
+            PersonAId = parentId,
+            PersonBId = childId,
+            Type = FamilyTree.Shared.Enums.RelationshipType.Parent,
+        });
+        await db.SaveChangesAsync();
     }
 
     // PersonAId = parent, PersonBId = child for RelationshipType.Parent (PersonMapper's
