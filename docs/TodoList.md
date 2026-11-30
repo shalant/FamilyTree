@@ -11,7 +11,10 @@
 
 - [x] Fixed (`fix/invite-prefill-name`): sign-up from an invite that named a person still showed
       empty First/Last name boxes. They are now filled from that person and stay editable. A used,
-      expired or claimed invite gives no name. Google sign-up unchanged. Not yet checked live.
+      expired or claimed invite gives no name. Google sign-up unchanged. Since 2026-11-29 the whole
+      journey runs in a real browser on desktop and phone sizes against a local app
+      (`InviteForAPerson_PreFillsTheirName_AndOpensTheirTree`); it fails with the pre-fill removed.
+      Not covered: the Admin invite form, the email itself, Google sign-up. Not checked live.
 - [x] Checked live (phone, before the fix above): the invite skipped "Who are you?" and opened
       the tree centred on the invited person; as that Member, editing their own record was allowed
       and editing someone else's was refused. The used invite left Pending invites.
@@ -48,7 +51,8 @@
       fragments. Times, Activity's day grouping and the Dashboard's "today" now use the browser's
       time zone (`ViewerTime`); entries name the person, link, file, story or user
       (`AuditSubjects`), with the ID as a tooltip. Something deleted outright still shows its short
-      ID. A family Admin's Dashboard names only their own family. Not yet checked live.
+      ID. A family Admin's Dashboard names only their own family. Checked live 2026-11-29 (Dashboard,
+      Audit log, Activity list; the Activity detail view not seen).
 - [ ] Other screens still call `ToLocalTime()` and so show UTC: Admin > Messages, Users (invite
       and reset expiry), Stories, Imports, and the dates on `/stories`. Move them to `ViewerTime`.
 - [ ] Remove the test data: "Testy McTesters" (linked as a sibling of two real people), "Test2
