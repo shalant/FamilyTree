@@ -169,6 +169,7 @@
     private FamilyTreeLayout _layout = FamilyTreeLayout.Empty;
     private IJSObjectReference? _jsModule;
     private Guid? _prevFocusId;
+    private FamilyTreeLayout? _shownLayout; // what the browser is currently showing
 
     protected override void OnParametersSet()
     {
@@ -180,20 +181,48 @@
         if (firstRender)
         {
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=3");
+                "import", "/js/canvas-interaction.js?v=4");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",
                 v.FocusX, v.FocusY, v.TopY, v.BotY, v.LeftX, v.RightX);
             _prevFocusId = FocusId;
+            _shownLayout = _layout;
         }
-        else if (FocusId != _prevFocusId && _jsModule != null)
+        else if (_jsModule != null)
         {
-            var focusNode = _layout.Nodes.FirstOrDefault(n => n.IsFocus);
-            if (focusNode != null)
-                await _jsModule.InvokeVoidAsync("centerOn", focusNode.X, focusNode.Y);
-            _prevFocusId = FocusId;
+            var shown = _shownLayout;
+            _shownLayout = _layout;
+
+            if (FocusId != _prevFocusId)
+            {
+                _prevFocusId = FocusId;
+                var focusNode = _layout.Nodes.FirstOrDefault(n => n.IsFocus);
+                if (focusNode != null)
+                    await _jsModule.InvokeVoidAsync("centerOn", focusNode.X, focusNode.Y);
+            }
+            else if (shown != null && !ReferenceEquals(shown, _layout))
+            {
+                await KeepViewAsync(_jsModule, shown, _layout);
+            }
         }
+    }
+
+    // The view stays on the focus person. If they are the one who went, it stays on whoever was
+    // nearest to them and is still on the tree.
+    private static async Task KeepViewAsync(IJSObjectReference js, FamilyTreeLayout before, FamilyTreeLayout after)
+    {
+        var focus = before.Nodes.FirstOrDefault(n => n.IsFocus) ?? before.Nodes.FirstOrDefault();
+        if (focus is null) return;
+
+        var now = after.Nodes.ToDictionary(n => n.Person.Id);
+        var anchor = before.Nodes
+            .Where(n => now.ContainsKey(n.Person.Id))
+            .MinBy(n => Math.Pow(n.X - focus.X, 2) + Math.Pow(n.Y - focus.Y, 2));
+        if (anchor is null) return;
+
+        var moved = now[anchor.Person.Id];
+        await js.InvokeVoidAsync("keepInPlace", anchor.X, anchor.Y, moved.X, moved.Y);
     }
 
     public async Task ZoomIn()

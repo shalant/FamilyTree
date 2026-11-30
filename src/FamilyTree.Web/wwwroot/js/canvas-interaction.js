@@ -138,6 +138,16 @@ export function zoomOut() {
     _applyZoomAt(1 / 1.2, rect.width / 2, rect.height / 2);
 }
 
+// After the tree is redrawn (an add, edit or delete), the layout can put everyone somewhere new.
+// Pan by however far the anchor person moved, so they stay put on screen at the same zoom.
+export function keepInPlace(oldX, oldY, newX, newY) {
+    if (!_viewport) return;
+    _panX += (oldX - newX) * _zoom;
+    _panY += (oldY - newY) * _zoom;
+    _clampPan();
+    _applyTransform(); // also positions any decade labels the redraw added
+}
+
 export function centerOn(focusX, focusY) {
     if (!_viewport) return;
     const rect = _viewport.getBoundingClientRect();
