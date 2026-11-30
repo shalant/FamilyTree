@@ -174,6 +174,48 @@ public class InviteeJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(fix
         Assert.Contains(children, p => p.FirstName == "Willa");
     }
 
+    // An Admin > Users invite that names a person ("Who is this?"): the name is filled in, the
+    // account is linked without asking "Who are you?", and the tree opens on that person.
+    [Theory]
+    [MemberData(nameof(Devices))]
+    public async Task InviteForAPerson_PreFillsTheirName_AndOpensTheirTree(string device)
+    {
+        var familyId = await Fixture.Seeder.CreateFamilyAsync();
+        var roseId = await Fixture.Seeder.CreatePersonAsync("Rose", "Garden", familyId);
+        var email = $"rose-{device}-{Guid.NewGuid():N}@example.com";
+        var invite = await Fixture.Seeder.CreateUserInviteAsync(email, familyId, personId: roseId);
+        var page = await NewDevicePageAsync(device);
+
+        await page.GotoAsync($"{Fixture.BaseUrl}/register?invite={invite}");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Expect(page.GetByPlaceholder("e.g. Jane")).ToHaveValueAsync("Rose");
+        await Expect(page.GetByPlaceholder("e.g. Smith")).ToHaveValueAsync("Garden");
+        await Expect(page.GetByPlaceholder("you@example.com")).ToHaveValueAsync(email);
+        await ShotAsync(page, device, "p1-register");
+
+        await page.GetByPlaceholder("Minimum 10 characters").FillAsync(Password);
+        await page.GetByPlaceholder("Re-enter your password").FillAsync(Password);
+        await page.Keyboard.PressAsync("Tab");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
+
+        await Expect(page.GetByText("Your family tree is ready.")).ToBeVisibleAsync();
+        await ShotAsync(page, device, "p2-all-set");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Open your tree →" }).ClickAsync();
+
+        await page.WaitForURLAsync(url => !url.Contains("/register"), new() { Timeout = 10_000 });
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Expect(page.Locator(".person-node").Filter(new() { HasText = "RG" }).First)
+            .ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.GetByText("Are you already on this family tree?")).ToHaveCountAsync(0);
+        await ShotAsync(page, device, "p3-tree");
+
+        // The link has been used, so it no longer tells anyone the person's name.
+        var later = await NewDevicePageAsync(device);
+        await later.GotoAsync($"{Fixture.BaseUrl}/register?invite={invite}");
+        await later.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Expect(later.GetByText("This invite link no longer works")).ToBeVisibleAsync();
+    }
+
     // Someone sent a link from Admin > Users who then answers a story invite. The second
     // invite for the address failed, and "Create a free account" pointed at
     // /register?invite= with no ID: "Invitation required" in invite-only mode.

@@ -67,7 +67,7 @@ public sealed class TestDataSeeder(string connectionString)
     // a valid invite link — the interesting, historically-fragile part of that flow is
     // everything downstream of a valid invite already existing (see docs/TodoList.md's
     // Golden-Path Walkthrough), not the admin-side invite form itself.
-    public async Task<Guid> CreateUserInviteAsync(string email, Guid familyId, int ttlDays = 7)
+    public async Task<Guid> CreateUserInviteAsync(string email, Guid familyId, int ttlDays = 7, Guid? personId = null)
     {
         await using var db = NewContext();
         var invite = new UserInvite
@@ -75,6 +75,7 @@ public sealed class TestDataSeeder(string connectionString)
             Id = Guid.NewGuid(),
             Email = email.Trim().ToLowerInvariant(),
             FamilyId = familyId,
+            PersonId = personId,
             RoleToGrant = "Member",
             Token = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
                 .Replace("+", "-").Replace("/", "_").TrimEnd('='),
