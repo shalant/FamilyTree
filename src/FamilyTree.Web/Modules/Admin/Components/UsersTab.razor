@@ -92,7 +92,7 @@
                 <code style="font-size:12px; color:var(--ft-green-800); word-break:break-all; flex:1;">
                     @_inviteLink
                 </code>
-                <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy"
+                <MudIconButton aria-label="Copy invite link" Icon="@Icons.Material.Outlined.ContentCopy"
                                Size="Size.Small"
                                OnClick="CopyInviteLink"
                                Style="flex-shrink:0;" />
@@ -120,12 +120,12 @@
                     </div>
                 </div>
                 <MudTooltip Text="Copy invite link">
-                    <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy"
+                    <MudIconButton aria-label="Copy invite link" Icon="@Icons.Material.Outlined.ContentCopy"
                                    Size="Size.Small"
                                    OnClick="@(() => CopyInviteLinkFor(inv.Id))" />
                 </MudTooltip>
                 <MudTooltip Text="Cancel invite">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Cancel"
+                    <MudIconButton aria-label="Cancel invite" Icon="@Icons.Material.Outlined.Cancel"
                                    Size="Size.Small"
                                    Color="Color.Error"
                                    OnClick="@(() => CancelInviteAsync(inv.Id))" />
@@ -154,12 +154,12 @@
                     </div>
                 </div>
                 <MudTooltip Text="Copy reset link">
-                    <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy"
+                    <MudIconButton aria-label="Copy reset link" Icon="@Icons.Material.Outlined.ContentCopy"
                                    Size="Size.Small"
                                    OnClick="@(() => CopyResetLink(req))" />
                 </MudTooltip>
                 <MudTooltip Text="Dismiss">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                    <MudIconButton aria-label="Dismiss reset request" Icon="@Icons.Material.Outlined.Close"
                                    Size="Size.Small"
                                    OnClick="@(() => DismissResetAsync(req.Id))" />
                 </MudTooltip>
@@ -200,10 +200,10 @@ else
                                           Margin="Margin.Dense"
                                           Style="font-size:13px;"
                                           @onkeydown="@(async e => { if (e.Key == "Enter") await SaveDisplayNameAsync(context); if (e.Key == "Escape") _editingUserId = null; })" />
-                            <MudIconButton Icon="@Icons.Material.Outlined.Check"
+                            <MudIconButton aria-label="Save name" Icon="@Icons.Material.Outlined.Check"
                                            Size="Size.Small" Color="Color.Success"
                                            OnClick="@(() => SaveDisplayNameAsync(context))" />
-                            <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                            <MudIconButton aria-label="Cancel editing name" Icon="@Icons.Material.Outlined.Close"
                                            Size="Size.Small"
                                            OnClick="@(() => _editingUserId = null)" />
                         </div>
@@ -212,7 +212,7 @@ else
                     {
                         <div style="display:flex; align-items:center; gap:4px; cursor:default;">
                             <span>@(context.DisplayName ?? "—")</span>
-                            <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                            <MudIconButton aria-label="Edit name" Icon="@Icons.Material.Outlined.Edit"
                                            Size="Size.Small"
                                            Style="opacity:0.4;"
                                            OnClick="@(() => { _editingUserId = context.Id; _editingDisplayName = context.DisplayName ?? ""; })" />

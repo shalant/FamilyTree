@@ -11,7 +11,7 @@
                     <span data-drag-handle class="hero-mini-name" style="cursor:grab; user-select:none;">
                         @FocusPerson?.FirstName's Tree
                     </span>
-                    <MudIconButton Icon="@Icons.Material.Outlined.ExpandMore"
+                    <MudIconButton aria-label="Expand" Icon="@Icons.Material.Outlined.ExpandMore"
                                    Size="Size.Small"
                                    title="Expand"
                                    Style="color:var(--ft-green-600); padding:2px; margin:-6px -4px -6px 0;"
@@ -47,19 +47,19 @@
                         Invite
                     </MudButton>
 
-                    <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                    <MudIconButton aria-label="Edit profile" Icon="@Icons.Material.Outlined.Edit"
                                    Size="Size.Small"
                                    title="Edit profile"
                                    Style="color:var(--ft-text-muted); padding:2px;"
                                    Href="@($"/people/{FocusPerson?.Id}/edit")" />
 
-                    <MudIconButton Icon="@(_size == HeroSize.Normal ? Icons.Material.Outlined.ExpandMore : Icons.Material.Outlined.ExpandLess)"
+                    <MudIconButton aria-label='@(_size == HeroSize.Normal ? "Expand" : "Collapse")' Icon="@(_size == HeroSize.Normal ? Icons.Material.Outlined.ExpandMore : Icons.Material.Outlined.ExpandLess)"
                                    Size="Size.Small"
                                    title="@(_size == HeroSize.Normal ? "Expand" : "Collapse")"
                                    Style="color:var(--ft-text-muted); padding:2px;"
                                    OnClick="ToggleExpand" />
 
-                    <MudIconButton Icon="@Icons.Material.Outlined.Remove"
+                    <MudIconButton aria-label="Minimize" Icon="@Icons.Material.Outlined.Remove"
                                    Size="Size.Small"
                                    title="Minimize"
                                    Style="color:var(--ft-text-muted); padding:2px; margin:-6px -6px -6px -2px;"
