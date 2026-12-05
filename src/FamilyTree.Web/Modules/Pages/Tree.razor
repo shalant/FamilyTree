@@ -154,7 +154,7 @@ else
     {
         var parameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message,      $"Delete {person.FullName}? This cannot be undone." },
+            { x => x.Message,      $"Delete {person.FullName}? An admin can restore them later." },
             { x => x.ConfirmLabel, "Delete" }
         };
 
