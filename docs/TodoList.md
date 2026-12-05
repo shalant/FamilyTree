@@ -15,8 +15,12 @@ Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88
 
 ## Tree view jumped after a delete (found live 2026-11-29)
 
-- Fixed (not yet checked live): after deleting a relative from the side panel the tree redrew but the view stayed put, leaving the focus person and most of the family off screen. The canvas now keeps the focus person (or, if they were deleted, the nearest person left) at the same spot and zoom after any redraw. `TreeViewAfterDeleteTests` failed without the fix (moved 186px) and passes with it; the deleted-focus fallback has no test.
+- Fixed (checked live 2026-12-04 by deleting a relative who was not the focus person): after deleting a relative from the side panel the tree redrew but the view stayed put, leaving the focus person and most of the family off screen. The canvas now keeps the focus person (or, if they were deleted, the nearest person left) at the same spot and zoom after any redraw. `TreeViewAfterDeleteTests` failed without the fix (moved 186px) and passes with it; the deleted-focus fallback has no test.
 - Open: a sibling link drawn as a slanted line passed behind two other people (a test person linked to two siblings with no parents), seen on a Timeline engine. Cosmetic; try reproducing with a made-up family.
+
+- [x] Fixed (`fix/delete-confirm-wording`, 2026-12-04): the confirm box for deleting a person said
+      "This cannot be undone", but Admin > Deleted restores them. It now says an admin can restore
+      them later. Not checked live.
 
 ## "Who is this?" invite walkthrough (2026-11-27)
 
