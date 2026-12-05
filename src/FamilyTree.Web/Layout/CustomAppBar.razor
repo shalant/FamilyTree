@@ -44,6 +44,7 @@
                          Adornment="Adornment.Start"
                          AdornmentIcon="@Icons.Material.Outlined.Search"
                          AdornmentColor="Color.Success"
+                         AdornmentAriaLabel="Search people"
                          ResetValueOnEmptyText="true"
                          CoerceText="false"
                          Clearable="true"
@@ -58,7 +59,7 @@
                         font-size:11px; font-weight:500; overflow:hidden;">
                         @if (!string.IsNullOrWhiteSpace(person.ProfilePhotoUrl))
                         {
-                            <img src="@person.ProfilePhotoUrl" alt=""
+                            <img src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(person.ProfilePhotoUrl)" alt=""
                                  style="width:100%; height:100%; object-fit:cover;" />
                         }
                         else
@@ -96,7 +97,7 @@
             <MudAvatar Size="Size.Small" Color="Color.Primary">
                 @if (!string.IsNullOrWhiteSpace(_userPhotoUrl))
                 {
-                    <img src="@_userPhotoUrl" alt="You" style="width:100%; height:100%; object-fit:cover;" />
+                    <img src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(_userPhotoUrl)" alt="You" style="width:100%; height:100%; object-fit:cover;" />
                 }
                 else
                 {
@@ -161,7 +162,7 @@
                     <MudAvatar Size="Size.Medium" Color="Color.Primary" Style="cursor:pointer;">
                         @if (!string.IsNullOrWhiteSpace(_userPhotoUrl))
                         {
-                            <img src="@_userPhotoUrl" alt="You"
+                            <img src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(_userPhotoUrl)" alt="You"
                                  style="width:100%; height:100%; object-fit:cover;" />
                         }
                         else

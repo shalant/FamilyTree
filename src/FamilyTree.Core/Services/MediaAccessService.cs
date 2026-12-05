@@ -16,7 +16,7 @@ public interface IMediaAccessService
     /// A media file by blob name, if it belongs to a person the caller may see: a media
     /// row of theirs, or their profile photo. Anyone else gets "not found".
     /// </summary>
-    Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default);
+    Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default, bool thumbnail = false);
 
     /// <summary>
     /// The profile photo of a story invite's subject, for the invite email and the
@@ -41,7 +41,7 @@ public class MediaAccessService(
     // Same visibility rule as MediumService and PersonService: super-user sees all, anyone
     // else only their own family, no FamilyId sees nothing. Soft-deleted people and media
     // drop out through the global query filters.
-    public async Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default)
+    public async Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default, bool thumbnail = false)
     {
         var name = MediaPaths.BlobName(MediaPaths.Prefix + blobName);
         if (name == null) return ServiceResponse<MediaContent>.Fail(NotFound);
@@ -70,7 +70,9 @@ public class MediaAccessService(
             }
             if (url == null) return ServiceResponse<MediaContent>.Fail(NotFound);
 
-            return ServiceResponse<MediaContent>.Ok(await DownloadAsync(name, medium?.MimeType, ct));
+            // Only after the check above: a thumbnail is seen by whoever may see its photo.
+            var small = thumbnail ? await ThumbnailAsync(name, ct) : null;
+            return ServiceResponse<MediaContent>.Ok(small ?? await DownloadAsync(name, medium?.MimeType, ct));
         }
         catch (Exception ex)
         {
@@ -102,6 +104,30 @@ public class MediaAccessService(
         {
             logger.LogError(ex, "Error opening a story invite's photo");
             return ServiceResponse<MediaContent>.Fail(NotFound);
+        }
+    }
+
+    // Made on first request for photos uploaded before thumbnails. Null (the caller then serves
+    // the full photo) if it can't be made; a warning, not an error, so nobody is emailed over it.
+    private async Task<MediaContent?> ThumbnailAsync(string blobName, CancellationToken ct)
+    {
+        var thumbName = PhotoThumbnail.NameFor(blobName);
+        try
+        {
+            if (!await blobStorage.ExistsAsync(thumbName, ct))
+            {
+                await using var original = await blobStorage.DownloadAsync(blobName, ct);
+                using var made = await PhotoThumbnail.CreateAsync(original, ct);
+                if (made is null) return null;
+                await blobStorage.UploadAsync(made, thumbName, PhotoThumbnail.ContentType, ct);
+            }
+
+            return new MediaContent(await blobStorage.DownloadAsync(thumbName, ct), PhotoThumbnail.ContentType, Inline: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not provide a thumbnail for {BlobName}", blobName);
+            return null;
         }
     }
 

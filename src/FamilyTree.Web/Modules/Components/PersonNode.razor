@@ -20,7 +20,7 @@
         @* A photo that fails to load falls back to the initials below, rather than the
            browser drawing the alt text inside the circle (2026-10-12). *@
         <img class="ft-photo"
-             src="@Person.ProfilePhotoUrl"
+             src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(Person.ProfilePhotoUrl)"
              alt="@Person.FullName"
              @onerror="() => _brokenPhotoUrl = Person.ProfilePhotoUrl"
              style="width:100%; height:100%; border-radius:50%; object-fit:cover;" />

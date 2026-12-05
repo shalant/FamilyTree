@@ -133,7 +133,7 @@ else
                                 }
                                 else
                                 {
-                                    <img src="@photo.Url" alt="@photo.Caption"
+                                    <img src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(photo.Url)" alt="@photo.Caption"
                                          @onerror="() => photo.Broken = true" />
                                 }
                                 @if (isPrimary)

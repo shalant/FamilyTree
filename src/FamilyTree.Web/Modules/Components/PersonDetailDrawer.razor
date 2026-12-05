@@ -55,7 +55,7 @@
                             border:2px solid var(--ft-focus-border);">
                             @if (!string.IsNullOrWhiteSpace(Person.ProfilePhotoUrl) && !photoBroken)
                             {
-                                <img class="ft-photo" src="@Person.ProfilePhotoUrl" alt="@Person.FullName"
+                                <img class="ft-photo" src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(Person.ProfilePhotoUrl)" alt="@Person.FullName"
                                      @onerror="() => MarkBroken(Person.ProfilePhotoUrl)"
                                      style="width:100%; height:100%; object-fit:cover;" />
                             }
@@ -311,7 +311,7 @@
                                     }
                                     else
                                     {
-                                        <img class="ft-photo" src="@url" alt="Photo" @onerror="() => MarkBroken(url)"
+                                        <img class="ft-photo" src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(url)" alt="Photo" @onerror="() => MarkBroken(url)"
                                              style="width:100%; height:100%; object-fit:cover;" />
                                     }
                                 </div>

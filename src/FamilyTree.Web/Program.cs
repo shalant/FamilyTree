@@ -618,8 +618,8 @@ if (!string.IsNullOrWhiteSpace(superUserEmail))
 // private: read DTOs carry /media/{blob} (MediaPaths), and IMediaAccessService serves a
 // file only to the family of the person it belongs to. The invite route is for the story
 // invite email and the signed-out respond page; the invite token is the credential.
-app.MapGet("/media/{blobName}", async (string blobName, HttpContext ctx, IMediaAccessService media, CancellationToken ct) =>
-    MediaResult(ctx, await media.OpenAsync(blobName, ct)))
+app.MapGet("/media/{blobName}", async (string blobName, string? size, HttpContext ctx, IMediaAccessService media, CancellationToken ct) =>
+    MediaResult(ctx, await media.OpenAsync(blobName, ct, thumbnail: size == "thumb")))
    .RequireAuthorization();
 
 app.MapGet("/media/invite/{token}", async (string token, HttpContext ctx, IMediaAccessService media, CancellationToken ct) =>

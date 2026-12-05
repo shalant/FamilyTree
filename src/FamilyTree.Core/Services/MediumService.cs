@@ -151,6 +151,7 @@ public class MediumService(
             var fileName = $"{dto.Type}-{Guid.NewGuid()}{Path.GetExtension(dto.FileName)}";
             var uploadStream = await ResizeIfOversizedAsync(fileStream, dto.MimeType, ct);
             var url = await blobStorage.UploadAsync(uploadStream, fileName, dto.MimeType, ct);
+            await TryStoreThumbnailAsync(uploadStream, fileName, ct);
             // Only dispose if ResizeIfOversizedAsync actually created a new stream — the
             // original fileStream is caller-owned.
             if (!ReferenceEquals(uploadStream, fileStream))
@@ -251,6 +252,8 @@ public class MediumService(
                 return ServiceResponse.Fail("Only the person who added this, or an admin, can delete it.");
 
             _ = await blobStorage.DeleteAsync(medium.Url, ct);
+            _ = await blobStorage.DeleteAsync(
+                PhotoThumbnail.NameFor(medium.Url.Split('/').Last()), ct);
 
             // A profile photo that no longer exists must not stay on the person. Done here
             // because a Member can't call PersonService.UpdateAsync to clear it.
@@ -275,6 +278,23 @@ public class MediumService(
             logger.LogError(ex, "Error deleting medium {Id}", id);
             return ServiceResponse.Fail(
                 "An error occurred deleting this media.");
+        }
+    }
+
+    // An upload never fails over its thumbnail: MediaAccessService makes a missing one on request.
+    private async Task TryStoreThumbnailAsync(Stream photo, string blobName, CancellationToken ct)
+    {
+        try
+        {
+            if (!photo.CanSeek) return;
+            photo.Position = 0;
+            using var small = await PhotoThumbnail.CreateAsync(photo, ct);
+            if (small is not null)
+                await blobStorage.UploadAsync(small, PhotoThumbnail.NameFor(blobName), PhotoThumbnail.ContentType, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not store a thumbnail for {BlobName}", blobName);
         }
     }
 

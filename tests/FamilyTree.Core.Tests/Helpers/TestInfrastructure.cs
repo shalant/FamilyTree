@@ -85,7 +85,8 @@ internal sealed class FakeBlobStorageService : IBlobStorageService
     {
         using var ms = new MemoryStream();
         await fileStream.CopyToAsync(ms, ct);
-        LastUploadedBytes = ms.ToArray();
+        // The photo itself, not the thumbnail uploaded after it.
+        if (!fileName.EndsWith("-thumbnail.webp")) LastUploadedBytes = ms.ToArray();
         return $"https://fake-blob/{fileName}";
     }
 

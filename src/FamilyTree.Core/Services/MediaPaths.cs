@@ -20,6 +20,13 @@ public static class MediaPaths
     }
 
     /// <summary>
+    /// The address of a photo's small copy, for showing it in a circle or grid. Only for an
+    /// img tag: never save it. Anything that isn't an app media path is left alone.
+    /// </summary>
+    public static string? Thumbnail(string? url) =>
+        url?.StartsWith(Prefix, StringComparison.Ordinal) == true ? url + "?size=thumb" : url;
+
+    /// <summary>
     /// The blob name in a stored blob URL or an app path (<c>/media/x.jpg</c>), or null if
     /// the value is neither, or the name isn't one the app could have generated.
     /// </summary>

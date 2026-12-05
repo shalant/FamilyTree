@@ -156,7 +156,7 @@
                             var isPrimary = photo.Url == _photoUrl;
                             <div class="ft-photo-tile ft-photo-tile--small">
                                 <div class="ft-photo-tile__frame @(isPrimary ? "ft-photo-tile__frame--primary" : "")">
-                                    <img src="@photo.Url" alt="@photo.FileName" />
+                                    <img src="@FamilyTree.Core.Services.MediaPaths.Thumbnail(photo.Url)" alt="@photo.FileName" />
                                     @if (isPrimary)
                                     {
                                         <div class="ft-photo-tile__badge">✓ Profile</div>

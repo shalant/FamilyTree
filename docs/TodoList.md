@@ -9,8 +9,14 @@ Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88
 - [x] Fixed (`fix/lighthouse-basics`): names on every icon-only button, a `<main>` landmark on the
       tree and sign-in layouts, a meta description, and cache headers (`?v=` URLs a year, images a
       week). Not yet deployed or re-measured.
-- [ ] Thumbnails for tree circles and photo grids (about 8.5 MB page weight; probably full-size
-      photos on a signed-in tree, not confirmed).
+- [x] Deployed 2026-12-04. Re-run: SEO 100, accessibility 94 mobile / 89 desktop (the search
+      box's icon button had no name). Performance 62 / 70 on one run each, cause of the drop unknown.
+- [x] Fixed (`feat/photo-thumbnails`): thumbnails for tree circles, grids and avatars (confirmed
+      live: a 3000x4000, 3.1 MB photo drawn at 68px). Made at upload, or on first request for older
+      photos. Also names the search button. Not yet deployed or re-measured.
+- [ ] Keep each upload's original, privately (decided 2026-12-04). Today the browser shrinks to
+      1400px before sending. Originals can carry GPS positions, so don't serve them as they are.
+- [ ] A large photo viewer (open, close, next and previous).
 - [ ] Allow pinch-zoom (`user-scalable=no`); check on a phone against the tree's own pinch.
 
 ## Tree view jumped after a delete (found live 2026-11-29)
