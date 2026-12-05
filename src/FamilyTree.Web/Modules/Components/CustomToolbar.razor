@@ -8,7 +8,7 @@
     @* ── Mobile: single icon — MobileControlPanel already covers Center (and
        Zoom/Reset), so a separate Center quick-action here would be redundant. ── *@
     <div class="ft-toolbar-mini" title="Open controls">
-        <MudIconButton Icon="@Icons.Material.Filled.Tune"
+        <MudIconButton aria-label="Show tree controls" Icon="@Icons.Material.Filled.Tune"
                        Size="Size.Small"
                        Style="color:var(--ft-green-700);"
                        OnClick="OnExpandClick" />
@@ -19,12 +19,12 @@ else if (_collapsed)
     @* ── Desktop collapsed: pill with center + expand ─────────────────────── *@
     <div class="ft-toolbar-mini" title="Expand toolbar">
         <MudTooltip Text="Center on focus person" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Filled.CenterFocusStrong"
+            <MudIconButton aria-label="Center tree" Icon="@Icons.Material.Filled.CenterFocusStrong"
                            Size="Size.Small"
                            Style="color:var(--ft-green-700);"
                            OnClick="OnCenterTree" />
         </MudTooltip>
-        <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp"
+        <MudIconButton aria-label="Show tree controls" Icon="@Icons.Material.Filled.KeyboardArrowUp"
                        Size="Size.Small"
                        Class="ft-toolbar-caret"
                        Style="color:var(--ft-gray-400);"
@@ -63,28 +63,28 @@ else
         <MudDivider Vertical="true" FlexItem="true" Style="height:28px; margin:0 4px;" />
 
         <MudTooltip Text="Zoom out" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Filled.ZoomOut" Size="Size.Small" OnClick="OnZoomOut" />
+            <MudIconButton aria-label="Zoom out" Icon="@Icons.Material.Filled.ZoomOut" Size="Size.Small" OnClick="OnZoomOut" />
         </MudTooltip>
         <MudTooltip Text="Zoom in" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Filled.ZoomIn" Size="Size.Small" OnClick="OnZoomIn" />
+            <MudIconButton aria-label="Zoom in" Icon="@Icons.Material.Filled.ZoomIn" Size="Size.Small" OnClick="OnZoomIn" />
         </MudTooltip>
         <MudTooltip Text="Center on focus person" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Filled.CenterFocusStrong" Size="Size.Small" OnClick="OnCenterTree" />
+            <MudIconButton aria-label="Center tree" Icon="@Icons.Material.Filled.CenterFocusStrong" Size="Size.Small" OnClick="OnCenterTree" />
         </MudTooltip>
 
         <MudDivider Vertical="true" FlexItem="true" Style="height:28px; margin:0 4px;" />
 
         <MudTooltip Text="Reset view and widget positions" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Outlined.RestartAlt" Size="Size.Small" OnClick="OnReset" />
+            <MudIconButton aria-label="Reset view" Icon="@Icons.Material.Outlined.RestartAlt" Size="Size.Small" OnClick="OnReset" />
         </MudTooltip>
         <MudTooltip Text="Refresh tree data from the server" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="OnRefresh" />
+            <MudIconButton aria-label="Refresh tree" Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="OnRefresh" />
         </MudTooltip>
 
         <MudDivider Vertical="true" FlexItem="true" Style="height:28px; margin:0 4px;" />
 
         <MudTooltip Text="Export family data" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Outlined.FileDownload" Size="Size.Small" OnClick="OnExport" />
+            <MudIconButton aria-label="Export tree" Icon="@Icons.Material.Outlined.FileDownload" Size="Size.Small" OnClick="OnExport" />
         </MudTooltip>
 
         @* Layout engine picker: only for a viewer with more than one engine open to them
@@ -123,7 +123,7 @@ else
 
         @* Collapse to mini *@
         <MudTooltip Text="Collapse toolbar" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown"
+            <MudIconButton aria-label="Hide tree controls" Icon="@Icons.Material.Filled.KeyboardArrowDown"
                            Size="Size.Small"
                            Style="color:var(--ft-gray-400);"
                            OnClick="@(() => _collapsed = true)" />

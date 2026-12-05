@@ -427,7 +427,20 @@ app.Use(async (ctx, next) =>
 app.UseWhen(
     ctx => !ctx.Request.Path.StartsWithSegments("/_blazor"),
     branch => branch.UseResponseCompression());
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        // A "?v=" URL changes when its file does (App.razor's AssetVersion), so it can be kept for
+        // good. Images have fixed URLs, so only a week. Anything else keeps the browser's default,
+        // so a deploy is never hidden behind an old script or stylesheet.
+        if (ctx.Context.Request.Query.ContainsKey("v"))
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        else if (ctx.File.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                 || ctx.File.Name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+    }
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

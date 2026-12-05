@@ -62,7 +62,7 @@ else
                     @if (context.ReadAt == null)
                     {
                         <MudTooltip Text="Mark as read">
-                            <MudIconButton Icon="@Icons.Material.Outlined.MarkEmailRead"
+                            <MudIconButton aria-label="Mark as read" Icon="@Icons.Material.Outlined.MarkEmailRead"
                                            Size="Size.Small"
                                            OnClick="@(() => MarkMessageReadAsync(context.Id))" />
                         </MudTooltip>

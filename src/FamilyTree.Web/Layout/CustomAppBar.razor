@@ -116,31 +116,31 @@
     @* ── Desktop nav (hidden on mobile) ───────────────────────────────────── *@
     <div class="ft-nav-desktop">
         <MudTooltip Text="Add person" Placement="Placement.Bottom">
-            <MudIconButton Icon="@Icons.Material.Outlined.PersonAdd"
+            <MudIconButton aria-label="Add person" Icon="@Icons.Material.Outlined.PersonAdd"
                            Style="color:var(--ft-green-600);"
                            OnClick='() => Nav.NavigateTo("/people/add")' />
         </MudTooltip>
 
         <MudTooltip Text="People list" Placement="Placement.Bottom">
-            <MudIconButton Icon="@Icons.Material.Outlined.People"
+            <MudIconButton aria-label="People" Icon="@Icons.Material.Outlined.People"
                            Style="color:var(--ft-gray-400);"
                            OnClick='() => Nav.NavigateTo("/people")' />
         </MudTooltip>
 
         <MudTooltip Text="Stories" Placement="Placement.Bottom">
-            <MudIconButton Icon="@Icons.Material.Outlined.AutoStories"
+            <MudIconButton aria-label="Stories" Icon="@Icons.Material.Outlined.AutoStories"
                            Style="color:var(--ft-gray-400);"
                            OnClick='() => Nav.NavigateTo("/stories")' />
         </MudTooltip>
 
         <MudTooltip Text="Dashboard" Placement="Placement.Bottom">
-            <MudIconButton Icon="@Icons.Material.Outlined.Dashboard"
+            <MudIconButton aria-label="Dashboard" Icon="@Icons.Material.Outlined.Dashboard"
                            Style="color:var(--ft-gray-400);"
                            OnClick='() => Nav.NavigateTo("/dashboard")' />
         </MudTooltip>
 
         <MudTooltip Text="@(_isDark ? "Light mode" : "Dark mode")" Placement="Placement.Bottom">
-            <MudIconButton Icon="@(_isDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
+            <MudIconButton aria-label='@(_isDark ? "Switch to light mode" : "Switch to dark mode")' Icon="@(_isDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
                            Style="color:var(--ft-gray-400);"
                            OnClick="ToggleTheme" />
         </MudTooltip>
@@ -202,7 +202,7 @@
     @* ── Hamburger (mobile only) — swaps to a close glyph while the drawer is
        open, so the trigger itself communicates the expand/collapse state. ── *@
     <div class="ft-nav-mobile">
-        <MudIconButton Icon="@(_drawerOpen ? Icons.Material.Outlined.Close : Icons.Material.Outlined.Menu)"
+        <MudIconButton aria-label='@(_drawerOpen ? "Close menu" : "Open menu")' Icon="@(_drawerOpen ? Icons.Material.Outlined.Close : Icons.Material.Outlined.Menu)"
                        Class="@("ft-hamburger-btn" + (_drawerOpen ? " ft-hamburger-btn--open" : ""))"
                        Style="color:var(--ft-gray-600);"
                        OnClick="ToggleDrawerAsync" />

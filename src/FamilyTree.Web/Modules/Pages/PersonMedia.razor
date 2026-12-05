@@ -34,7 +34,7 @@ else
 
         @* ── Breadcrumb / back ───────────────────────────────────────────── *@
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:24px;">
-            <MudIconButton Icon="@Icons.Material.Outlined.ArrowBack"
+            <MudIconButton aria-label="Back to the family tree" Icon="@Icons.Material.Outlined.ArrowBack"
                            Style="color:var(--ft-gray-500);"
                            OnClick="@(() => Nav.NavigateTo("/"))" />
             <div>
@@ -295,13 +295,13 @@ else
                                 }
                             </div>
                             <div style="display:flex; gap:4px; flex-shrink:0;">
-                                <MudIconButton Icon="@Icons.Material.Outlined.OpenInNew"
+                                <MudIconButton aria-label="Open record" Icon="@Icons.Material.Outlined.OpenInNew"
                                                Size="Size.Small"
                                                Style="color:var(--ft-gray-400);"
                                                Href="@rec.Url" Target="_blank" />
                                 @if (rec.CanDelete)
                                 {
-                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                    <MudIconButton aria-label="Delete record" Icon="@Icons.Material.Outlined.Delete"
                                                    Size="Size.Small"
                                                    Style="color:var(--ft-gray-300);"
                                                    OnClick="@(() => DeleteRecord(rec))" />

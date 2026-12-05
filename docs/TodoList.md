@@ -2,6 +2,17 @@
 
 ---
 
+## Lighthouse basics (2026-12-04)
+
+Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88/89, SEO 91.
+
+- [x] Fixed (`fix/lighthouse-basics`): names on every icon-only button, a `<main>` landmark on the
+      tree and sign-in layouts, a meta description, and cache headers (`?v=` URLs a year, images a
+      week). Not yet deployed or re-measured.
+- [ ] Thumbnails for tree circles and photo grids (about 8.5 MB page weight; probably full-size
+      photos on a signed-in tree, not confirmed).
+- [ ] Allow pinch-zoom (`user-scalable=no`); check on a phone against the tree's own pinch.
+
 ## Tree view jumped after a delete (found live 2026-11-29)
 
 - Fixed (not yet checked live): after deleting a relative from the side panel the tree redrew but the view stayed put, leaving the focus person and most of the family off screen. The canvas now keeps the focus person (or, if they were deleted, the nearest person left) at the same spot and zoom after any redraw. `TreeViewAfterDeleteTests` failed without the fix (moved 186px) and passes with it; the deleted-focus fallback has no test.

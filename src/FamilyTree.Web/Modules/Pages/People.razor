@@ -48,7 +48,7 @@
                 <MudToggleItem Value="@("deceased")" Text="Deceased" />
             </MudToggleGroup>
             <MudTooltip Text="Add person" Placement="Placement.Bottom">
-                <MudIconButton Icon="@Icons.Material.Outlined.PersonAdd"
+                <MudIconButton aria-label="Add person" Icon="@Icons.Material.Outlined.PersonAdd"
                                Color="Color.Success"
                                OnClick='() => Nav.NavigateTo("/people/add")' />
             </MudTooltip>
@@ -126,7 +126,7 @@
                 <MudTd DataLabel="Age">@person.Age</MudTd>
                 <MudTd>
                     <MudTooltip Text="Edit" Placement="Placement.Left">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                        <MudIconButton aria-label='@($"Edit {person.FullName}")' Icon="@Icons.Material.Filled.Edit"
                                        Size="Size.Small"
                                        Color="Color.Primary"
                                        OnClick="@(() => Nav.NavigateTo($"/people/{person.Id}/edit"))" />

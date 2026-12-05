@@ -5,6 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>ArborKin</title>
+    <meta name="description" content="ArborKin is a private family tree for sharing your family's people, photos and stories." />
     <base href="/" />
     <link rel="icon" type="image/svg+xml" href="/img/arborkin-favicon.svg" />
     <link rel="icon" type="image/png"     href="/img/arborkin-icon.png" sizes="32x32" />
@@ -72,8 +73,8 @@
     private static readonly IComponentRenderMode _interactiveNoPrerender =
         new InteractiveServerRenderMode(prerender: false);
 
-    // No Cache-Control header is set on static files (plain app.UseStaticFiles() in
-    // Program.cs), so browsers fall back to heuristic caching off Last-Modified — the
+    // Program.cs lets browsers keep a "?v=" URL for a year, and without that header they
+    // would fall back to heuristic caching off Last-Modified — the
     // longer it's been since a deploy touched a file, the longer a browser will trust
     // its cached copy without even revalidating. A production circuit that lived through
     // a deploy (or a browser that just hadn't revalidated in a while) could keep

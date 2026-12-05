@@ -42,11 +42,11 @@ else
                 <RowTemplate>
                     <MudTd>
                         <div style="display:flex; flex-direction:column;">
-                            <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowUp"
+                            <MudIconButton aria-label="Move story up" Icon="@Icons.Material.Outlined.KeyboardArrowUp"
                                            Size="Size.Small"
                                            Style="padding:0; min-width:24px; height:20px;"
                                            OnClick="@(() => MoveStoryAsync(context.Id, -1))" />
-                            <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowDown"
+                            <MudIconButton aria-label="Move story down" Icon="@Icons.Material.Outlined.KeyboardArrowDown"
                                            Size="Size.Small"
                                            Style="padding:0; min-width:24px; height:20px;"
                                            OnClick="@(() => MoveStoryAsync(context.Id, 1))" />
@@ -87,7 +87,7 @@ else
                             @if (!context.IsApproved)
                             {
                                 <MudTooltip Text="Approve">
-                                    <MudIconButton Icon="@Icons.Material.Outlined.CheckCircleOutline"
+                                    <MudIconButton aria-label="Approve story" Icon="@Icons.Material.Outlined.CheckCircleOutline"
                                                    Color="Color.Success"
                                                    Size="Size.Small"
                                                    OnClick="@(() => ApproveStoryAsync(context.Id))" />
@@ -96,13 +96,13 @@ else
                             else
                             {
                                 <MudTooltip Text="@(context.IsHidden ? "Show" : "Hide")">
-                                    <MudIconButton Icon="@(context.IsHidden ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                    <MudIconButton aria-label='@(context.IsHidden ? "Show story" : "Hide story")' Icon="@(context.IsHidden ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
                                                    Size="Size.Small"
                                                    OnClick="@(() => ToggleHiddenAsync(context.Id, !context.IsHidden))" />
                                 </MudTooltip>
                             }
                             <MudTooltip Text="Edit">
-                                <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                                <MudIconButton aria-label="Edit story" Icon="@Icons.Material.Outlined.Edit"
                                                Size="Size.Small"
                                                OnClick="@(() => EditStoryAsync(context))" />
                             </MudTooltip>
@@ -165,7 +165,7 @@ else
                     </MudTd>
                     <MudTd>
                         <MudTooltip Text="Link">
-                            <MudIconButton Icon="@Icons.Material.Outlined.Link"
+                            <MudIconButton aria-label="Link story to person" Icon="@Icons.Material.Outlined.Link"
                                            Size="Size.Small"
                                            Disabled="@(!_linkSelections.ContainsKey(context.Id))"
                                            OnClick="@(() => LinkStoryAsync(context.Id))" />
