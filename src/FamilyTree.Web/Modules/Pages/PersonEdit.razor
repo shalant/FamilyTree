@@ -183,7 +183,7 @@ else
     {
         var parameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message, $"This will remove {_person!.FullName} from your family tree. This action cannot be undone." },
+            { x => x.Message, $"This will remove {_person!.FullName} from your family tree. An admin can restore them later." },
             { x => x.ConfirmLabel, "Delete" }
         };
 
