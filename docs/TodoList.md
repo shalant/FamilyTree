@@ -13,7 +13,10 @@ could not be read.
 - [x] Fixed: the login limit was one counter for the whole site, so five requests blocked every
       password sign-in. Now five per 15 minutes per client address (`LoginRateLimit`). Check
       after deploy: a sixth attempt from one network is refused while another still gets in.
-- [ ] Update .NET packages to 10.0.16 (ASP.NET Core Identity denial of service, CVE-2026-136581).
+- [x] Updated .NET packages to 10.0.16 (ASP.NET Core Identity denial of service,
+      CVE-2026-136581). After deploy, check that App Service runs the 10.0.16 runtime or later.
+      Still flagged: ImageSharp (see Decisions), and two in test projects only (AngleSharp,
+      Microsoft.Extensions.Validation).
 - [ ] Limit password reset requests, so nobody can flood a member's inbox.
 - [ ] Add a `/health` endpoint for the App Service health check and an availability test.
 - [ ] GEDCOM export: strip line breaks from names and places (S9).
