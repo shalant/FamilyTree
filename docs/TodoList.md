@@ -2,6 +2,53 @@
 
 ---
 
+## Security and Azure Well-Architected plan (2026-12-10)
+
+From a review of the code and live settings on 2026-12-09 (OWASP Top 10:2025 and the Azure
+Well-Architected Framework). Not a penetration test; app setting names and the database login
+could not be read.
+
+**1. Code (branch `fix/security-hardening`)**
+
+- [x] Fixed: the login limit was one counter for the whole site, so five requests blocked every
+      password sign-in. Now five per 15 minutes per client address (`LoginRateLimit`). Check
+      after deploy: a sixth attempt from one network is refused while another still gets in.
+- [ ] Update .NET packages to 10.0.16 (ASP.NET Core Identity denial of service, CVE-2026-136581).
+- [ ] Limit password reset requests, so nobody can flood a member's inbox.
+- [ ] Add a `/health` endpoint for the App Service health check and an availability test.
+- [ ] GEDCOM export: strip line breaks from names and places (S9).
+- [ ] Send HSTS for a year (now 30 days).
+
+**2. GitHub settings (Doug's go-ahead needed)**
+
+- [ ] Branch protection requires a check called `ci`, which never reports. Require
+      `build-and-test` and `e2e-test`, and drop the one-review rule a sole developer can't meet.
+- [ ] Turn on Dependabot alerts and security updates (both off).
+- [ ] Deploy with OpenID Connect instead of the stored `AZURE_CREDENTIALS` secret; delete the
+      unused `AZURE_WEB_PUBLISH_PROFILE`.
+
+**3. Azure (Doug's go-ahead needed; each changes the live subscription)**
+
+- [ ] Alerts: availability test, HTTP 5xx and response time. The three that `CLAUDE.md` and
+      `docs/MONITORING.md` describe do not exist; correct those docs in the same change.
+- [ ] Turn on App Service logs (off), and decide on Application Insights (none for ArborKin).
+- [ ] Budget with an email alert (none).
+- [ ] Database backups: add weekly and monthly retention (only 7 days now).
+- [ ] Photos: LRS to GRS.
+- [ ] Remove the leftover Query Editor firewall rule on `arborkin-sql`.
+- [ ] Managed identity, then Key Vault and password-less storage and SQL.
+- [ ] Check which SQL login ArborKin uses; the server also holds other apps' databases.
+- [ ] SQL auditing on; decide on Defender for SQL (paid), and correct `docs/security.md`.
+
+**4. Decisions**
+
+- [ ] Two-factor sign-in, at least for the super-user.
+- [ ] Six Labors license key for ImageSharp 4 (five advisories, three high).
+- [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
+- [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
+
+---
+
 ## Lighthouse basics (2026-12-04)
 
 Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88/89, SEO 91.

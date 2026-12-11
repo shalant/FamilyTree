@@ -110,14 +110,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 // ── Rate limiting ─────────────────────────────────────────────
 builder.Services.AddRateLimiter(options =>
 {
-    // 5 login attempts per 15 min per IP
-    options.AddFixedWindowLimiter("login", opt =>
-    {
-        opt.PermitLimit = 5;
-        opt.Window = TimeSpan.FromMinutes(15);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        opt.QueueLimit = 0;
-    });
+    options.AddPolicy(LoginRateLimit.Policy, LoginRateLimit.Partition);
     options.OnRejected = async (ctx, _) =>
     {
         ctx.HttpContext.Response.Redirect("/?loginError=toomany");
@@ -391,6 +384,15 @@ async Task TryNotifyMigrationFailureAsync(
     }
 }
 
+// First, so everything after it sees the client's address and scheme. Skipped when the host
+// already does this (FORWARDEDHEADERS_ENABLED): running it twice would read a second entry,
+// one the client chose.
+if (!app.Environment.IsDevelopment()
+    && !string.Equals(app.Configuration["FORWARDEDHEADERS_ENABLED"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    app.UseForwardedHeaders(LoginRateLimit.ForwardedHeaders());
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -488,7 +490,7 @@ if (!devAuthEnabled)
         // focus person; LoginRedirect only honours paths on this site (S9, 2026-10-25).
         var user = await userManager.FindByEmailAsync(email);
         return Results.LocalRedirect(LoginRedirect.AfterSignIn(returnUrl, user?.FocusPersonId ?? user?.PersonId));
-    }).RequireRateLimiting("login");
+    }).RequireRateLimiting(LoginRateLimit.Policy);
 
     app.MapPost("/auth/do-logout", async (
         HttpContext ctx,
