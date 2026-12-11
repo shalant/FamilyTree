@@ -151,13 +151,14 @@ public class GedcomExportService : IGedcomExportService
 
             var given = string.Join(" ",
                 new[] { p.FirstName, p.MiddleName }
-                .Where(s => !string.IsNullOrWhiteSpace(s)));
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(OneLine));
 
-            sb.AppendLine($"1 NAME {given} /{p.LastName}/");
+            sb.AppendLine($"1 NAME {given} /{OneLine(p.LastName)}/");
             sb.AppendLine($"2 GIVN {given}");
-            sb.AppendLine($"2 SURN {p.LastName}");
+            sb.AppendLine($"2 SURN {OneLine(p.LastName)}");
             if (!string.IsNullOrWhiteSpace(p.MaidenName))
-                sb.AppendLine($"2 _MARN {p.MaidenName}");
+                sb.AppendLine($"2 _MARN {OneLine(p.MaidenName)}");
 
             sb.AppendLine($"1 SEX {p.Gender switch { Gender.Male => "M", Gender.Female => "F", _ => "U" }}");
 
@@ -165,14 +166,14 @@ public class GedcomExportService : IGedcomExportService
             {
                 sb.AppendLine("1 BIRT");
                 if (p.BirthDate is not null)        sb.AppendLine($"2 DATE {GedDate(p.BirthDate.Value)}");
-                if (!string.IsNullOrWhiteSpace(p.BirthPlace)) sb.AppendLine($"2 PLAC {p.BirthPlace}");
+                if (!string.IsNullOrWhiteSpace(p.BirthPlace)) sb.AppendLine($"2 PLAC {OneLine(p.BirthPlace)}");
             }
 
             if (p.DeathDate is not null || !string.IsNullOrWhiteSpace(p.DeathPlace))
             {
                 sb.AppendLine("1 DEAT");
                 if (p.DeathDate is not null)         sb.AppendLine($"2 DATE {GedDate(p.DeathDate.Value)}");
-                if (!string.IsNullOrWhiteSpace(p.DeathPlace)) sb.AppendLine($"2 PLAC {p.DeathPlace}");
+                if (!string.IsNullOrWhiteSpace(p.DeathPlace)) sb.AppendLine($"2 PLAC {OneLine(p.DeathPlace)}");
             }
 
             if (!string.IsNullOrWhiteSpace(p.BiographyNotes))
@@ -230,6 +231,10 @@ public class GedcomExportService : IGedcomExportService
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    // A line break typed into a name or place would start a new GEDCOM record.
+    private static string OneLine(string? value) =>
+        (value ?? "").ReplaceLineEndings(" ");
 
     private static string GedDate(DateOnly d)
     {

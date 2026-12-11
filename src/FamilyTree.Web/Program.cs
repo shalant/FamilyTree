@@ -44,6 +44,10 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddAntiforgery();
 
+// A year, not the 30-day default. No includeSubDomains: other hosts on the domain aren't this app's.
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
 builder.Services.AddMudServices();
 
 // Static assets only (CSS/JS/fonts/SVG) — deliberately excludes text/html and JSON.
@@ -447,6 +451,10 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
+
+// For the App Service health check and an outside availability test: "Healthy" or "Unhealthy",
+// nothing else.
+app.MapHealthChecks("/health");
 
 app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();

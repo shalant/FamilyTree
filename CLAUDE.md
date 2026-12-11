@@ -68,7 +68,7 @@ SQL Server (local) / Azure SQL Database (prod)
 
 **CI/CD:** Two separate workflows. `ci.yml` runs build + test automatically on every push/PR to `master`/`main`. `deploy-web.yml` is **manual only** (`workflow_dispatch`) — merging to `master` never deploys by itself; deploying to Azure App Service is a deliberate, separate trigger. The deploy workflow requires `AZURE_WEB_APP_NAME` and `AZURE_WEB_PUBLISH_PROFILE`/`AZURE_CREDENTIALS` secrets in the GitHub repo, and pushes straight to the live App Service (no deployment slot/swap, no health gate). EF migrations run automatically on every Web startup (dev and prod alike) via `ctx.Database.MigrateAsync()` in `Program.cs`, wrapped in try/catch: a failed migration logs `LogCritical`, best-effort emails `Ops:AlertEmail` (falls back to `SuperUser:Email`) with the exception via `IEmailSender`, then rethrows — the app deliberately fails to start rather than serve requests against a schema the code doesn't match.
 
-**Monitoring:** Azure Monitor alerts track app health via metric alerts (availability, HTTP 5xx errors, response time). Three alerts configured: availability < 95% (5 min window), any HTTP 5xx (1 min window), response time > 5 sec (5 min window). All alerts email the ops address (default: doug.rosenberg@gmail.com) via an Action Group. Setup script at `scripts/setup-azure-monitoring.sh`; see `docs/MONITORING.md` for details. Cost: free (included in App Service pricing). Complements in-app migration-failure emails and audit logging.
+**Monitoring:** There are **no Azure alerts** on ArborKin (checked 2026-12-09). `docs/MONITORING.md` and `scripts/setup-azure-monitoring.sh` describe three that were never created or have since gone. What exists: in-app migration-failure emails, Admin > Problems, and `/health` (added 2026-12-10, healthy when the database answers). Alerts are planned: `docs/TodoList.md`, "Security and Azure Well-Architected plan".
 
 ## Key Architectural Decisions
 
@@ -317,7 +317,8 @@ Sign-in follows the cookie challenge's `/?ReturnUrl=` (email/password and Google
 Every page requires sign-in via `@attribute [Authorize]` in `_Imports.razor`; public pages opt out with `[AllowAnonymous]` and must be listed in `PageAuthorizationTests.AnonymousRoutes`. Services scope every ID-taking path to the caller's `FamilyId` claim (super-user: all families; no claim: nothing), and a foreign ID gets the same message as a missing one. The Admin role is global, not per-family, so the cross-family admin surfaces (Users tab, password resets, invites, Audit log, Activity) are SuperUser-only in both the services and `Admin.razor`. Family Admins keep person/relationship/story moderation inside their own family. `CrossTenantMatrixTests` locks this in: **add a row for every new public method on a family-scoped service.** Findings, decisions and open items: `docs/security.md`, "Scoping and auth adversarial review".
 
 ### Rate Limiting & Lockout
-- `/auth/do-login` is protected by a fixed-window rate limiter: 5 requests per 15 min per IP (`RequireRateLimiting("login")`)
+- `/auth/do-login` is limited to 5 requests per 15 min per client address (`LoginRateLimit`; until 2026-12-10 it was one counter for the whole site). Behind App Service the address comes from the last `X-Forwarded-For` entry
+- Password reset requests: 3 per hour per email address (`AuthService.ResetRequestsPerHour`), with the same answer on screen either way
 - Identity lockout: 5 failed attempts → 15-minute account lock (`lockoutOnFailure: true`)
 - Error codes passed via `?loginError=` query param: `invalid`, `missing`, `locked`, `toomany`, `noinvite`, `closed`, `google_error`, `google_unavailable`
 

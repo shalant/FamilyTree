@@ -17,10 +17,13 @@ could not be read.
       CVE-2026-136581). After deploy, check that App Service runs the 10.0.16 runtime or later.
       Still flagged: ImageSharp (see Decisions), and two in test projects only (AngleSharp,
       Microsoft.Extensions.Validation).
-- [ ] Limit password reset requests, so nobody can flood a member's inbox.
-- [ ] Add a `/health` endpoint for the App Service health check and an availability test.
-- [ ] GEDCOM export: strip line breaks from names and places (S9).
-- [ ] Send HSTS for a year (now 30 days).
+- [x] Fixed: password reset requests are capped at three an hour per address (the answer on
+      screen is unchanged).
+- [x] Added `/health` ("Healthy" when the database answers). Still to do after deploy: set it as
+      the App Service health check path and point an availability test at it.
+- [x] Fixed: GEDCOM export turns line breaks in names and places into spaces (S9).
+- [x] HSTS is sent for a year (was 30 days), without `includeSubDomains`. Check the header
+      after deploy.
 
 **2. GitHub settings (Doug's go-ahead needed)**
 

@@ -57,6 +57,28 @@ public class AuthServiceTreeLinkingTests
         await ctx.SaveChangesAsync();
     }
 
+    [Fact]
+    public async Task RequestPasswordResetAsync_RepeatedForOneAddress_StopsAtTheHourlyCap()
+    {
+        var (service, factory, userManager) = CreateSut();
+        await CreateExistingUserAsync(userManager, "flooded@example.com");
+        userManager.RegisterTokenProvider(TokenOptions.DefaultProvider, new FixedTokenProvider());
+
+        for (var i = 0; i < AuthService.ResetRequestsPerHour + 2; i++)
+            (await service.RequestPasswordResetAsync("Flooded@example.com")).Success.Should().BeTrue();
+
+        await using var ctx = factory.CreateDbContext();
+        ctx.PasswordResetRequests.Count().Should().Be(AuthService.ResetRequestsPerHour);
+        ctx.PasswordResetRequests.Count(r => r.DismissedAt == null).Should().Be(1);
+    }
+
+    private sealed class FixedTokenProvider : IUserTwoFactorTokenProvider<AppUser>
+    {
+        public Task<string> GenerateAsync(string purpose, UserManager<AppUser> manager, AppUser user) => Task.FromResult("token");
+        public Task<bool> ValidateAsync(string purpose, string token, UserManager<AppUser> manager, AppUser user) => Task.FromResult(true);
+        public Task<bool> CanGenerateTwoFactorTokenAsync(UserManager<AppUser> manager, AppUser user) => Task.FromResult(false);
+    }
+
     // ── RegisterAsync ────────────────────────────────────────────────────────
 
     [Fact]
