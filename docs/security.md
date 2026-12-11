@@ -275,7 +275,7 @@ covered by `tests/FamilyTree.Web.Tests/ComponentTests/PageAuthorizationTests.cs`
 | S6 | Medium | Name/existence oracles: validators quoted another family's person (name, death date, marital status); different messages for "not found" vs "no permission"/"exists elsewhere". | **Fixed** on every path above. |
 | S7 | Medium | Role and `FamilyId` claims sit in a 14-day sliding cookie with no security-stamp validation, so demoting an Admin or resetting a password doesn't end existing sessions. `AppUser.IsAdmin` is a second, UI-invisible source of the Admin role. | **Fixed 2026-10-25** (A4). The cookie checks the security stamp (`SecurityStampValidator`) and `SecurityStampRevalidatingAuthStateProvider` re-checks open Blazor circuits, both every 5 minutes (`Auth:SessionCheckInterval`); a stale stamp signs the session out, a current one refreshes the claims. A password reset or an Admin change (`AdminUserService.SetAdminAsync`) rotates the stamp. `IsAdmin` is now the only Admin source: the Users tab read nothing and wrote Identity roles that were never created; migration `FoldAdminRoleIntoIsAdmin` moves any such membership onto `IsAdmin`. Limit: services read claims from the circuit's `HttpContext`, so a revoked circuit stops rendering protected pages but isn't torn down. |
 | S8 | Medium | Media are stored as raw blob URIs with no SAS token, in one shared container; anyone holding a URL can fetch the photo, including after the person is deleted. This contradicts "Blob Storage" under Infrastructure below. The live container's access level was **not** checked (no live Azure access in this review); it must allow anonymous blob reads, since the browser loads these unsigned URLs directly and photos display. | **Fixed in code 2026-10-25** (A4): media are served by the app, `/media/{blob}` to the person's own family and `/media/invite/{token}` for a story invite (`MediaAccessService`, `MediaPaths`); deleted people's media stop with them; only the four image types render inline. Checked 2026-10-25: a raw URL was readable with no credentials. **Closed 2026-10-25:** deployed, then the `media` container made private; two real photo URLs that returned 200 earlier now return 404 to an anonymous request. |
-| S9 | Low | `Auth:RegistrationMode` fails open (missing or mis-cased → Open); story-invite `IsUsed` check-then-set race; CR/LF in names/places injects GEDCOM records; a null MIME type skips the upload allow-list; `/auth/do-login` ignores `ReturnUrl`. | **Partly fixed 2026-10-25** (A4): the mode fails closed (unrecognised → InviteOnly, case-insensitive) and sign-in follows `ReturnUrl` for local paths only (`LoginRedirect`). The rest **Open**, TodoList. |
+| S9 | Low | `Auth:RegistrationMode` fails open (missing or mis-cased → Open); story-invite `IsUsed` check-then-set race; CR/LF in names/places injects GEDCOM records; a null MIME type skips the upload allow-list; `/auth/do-login` ignores `ReturnUrl`. | **Partly fixed 2026-10-25** (A4): the mode fails closed (unrecognised → InviteOnly, case-insensitive) and sign-in follows `ReturnUrl` for local paths only (`LoginRedirect`). GEDCOM line breaks fixed 2026-12-10. The rest **Open**, TodoList. |
 
 **Accepted by design (raise before changing):** any Member can send a story invite to any
 email, and a response offers that email a registration invite into the story's family.
@@ -305,6 +305,17 @@ empty tree. Fixed: Google signs in to the external cookie (`AuthSetup.AddArborKi
 the callback clears that cookie once read, and the app cookie is rejected on every request
 when its user ID isn't an account ID, which signs out the sessions made before the fix (the
 stamp check alone threw on them). `AuthSetupTests`, `SecurityStampRevalidationTests`.
+
+---
+
+## Abuse limits and Azure review (2026-12-10)
+
+- The sign-in limit was one counter for the whole site; it is now per client address.
+- Password reset requests are capped at three an hour per address.
+- The June audit above is out of date on headers, family scoping and packages. The current list
+  of open items is in `docs/TodoList.md`, "Security and Azure Well-Architected plan".
+- "Infrastructure (Azure)" above says Defender is enabled. It was off on 2026-12-09, and SQL
+  auditing with it.
 
 ---
 

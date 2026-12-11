@@ -44,6 +44,10 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddAntiforgery();
 
+// A year, not the 30-day default. No includeSubDomains: other hosts on the domain aren't this app's.
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
 builder.Services.AddMudServices();
 
 // Static assets only (CSS/JS/fonts/SVG) — deliberately excludes text/html and JSON.
@@ -110,14 +114,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 // ── Rate limiting ─────────────────────────────────────────────
 builder.Services.AddRateLimiter(options =>
 {
-    // 5 login attempts per 15 min per IP
-    options.AddFixedWindowLimiter("login", opt =>
-    {
-        opt.PermitLimit = 5;
-        opt.Window = TimeSpan.FromMinutes(15);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        opt.QueueLimit = 0;
-    });
+    options.AddPolicy(LoginRateLimit.Policy, LoginRateLimit.Partition);
     options.OnRejected = async (ctx, _) =>
     {
         ctx.HttpContext.Response.Redirect("/?loginError=toomany");
@@ -391,6 +388,15 @@ async Task TryNotifyMigrationFailureAsync(
     }
 }
 
+// First, so everything after it sees the client's address and scheme. Skipped when the host
+// already does this (FORWARDEDHEADERS_ENABLED): running it twice would read a second entry,
+// one the client chose.
+if (!app.Environment.IsDevelopment()
+    && !string.Equals(app.Configuration["FORWARDEDHEADERS_ENABLED"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    app.UseForwardedHeaders(LoginRateLimit.ForwardedHeaders());
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -446,6 +452,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+// For the App Service health check and an outside availability test: "Healthy" or "Unhealthy",
+// nothing else.
+app.MapHealthChecks("/health");
+
 app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();
 
@@ -488,7 +498,7 @@ if (!devAuthEnabled)
         // focus person; LoginRedirect only honours paths on this site (S9, 2026-10-25).
         var user = await userManager.FindByEmailAsync(email);
         return Results.LocalRedirect(LoginRedirect.AfterSignIn(returnUrl, user?.FocusPersonId ?? user?.PersonId));
-    }).RequireRateLimiting("login");
+    }).RequireRateLimiting(LoginRateLimit.Policy);
 
     app.MapPost("/auth/do-logout", async (
         HttpContext ctx,

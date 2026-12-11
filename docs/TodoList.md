@@ -2,6 +2,59 @@
 
 ---
 
+## Security and Azure Well-Architected plan (2026-12-10)
+
+From a review of the code and live settings on 2026-12-09 (OWASP Top 10:2025 and the Azure
+Well-Architected Framework). Not a penetration test; app setting names and the database login
+could not be read.
+
+**1. Code (branch `fix/security-hardening`)**
+
+- [x] Fixed: the login limit was one counter for the whole site, so five requests blocked every
+      password sign-in. Now five per 15 minutes per client address (`LoginRateLimit`). Check
+      after deploy: a sixth attempt from one network is refused while another still gets in.
+- [x] Updated .NET packages to 10.0.16 (ASP.NET Core Identity denial of service,
+      CVE-2026-136581). After deploy, check that App Service runs the 10.0.16 runtime or later.
+      Still flagged: ImageSharp (see Decisions), and two in test projects only (AngleSharp,
+      Microsoft.Extensions.Validation).
+- [x] Fixed: password reset requests are capped at three an hour per address (the answer on
+      screen is unchanged).
+- [x] Added `/health` ("Healthy" when the database answers). Still to do after deploy: set it as
+      the App Service health check path and point an availability test at it.
+- [x] Fixed: GEDCOM export turns line breaks in names and places into spaces (S9).
+- [x] HSTS is sent for a year (was 30 days), without `includeSubDomains`. Check the header
+      after deploy.
+
+**2. GitHub settings**
+
+- [x] Branch protection on `master` required a check called `ci`, which never reported. It now
+      requires `build-and-test` and `e2e-test`, and a pull request with no approval needed.
+- [x] Turned on Dependabot alerts and security updates.
+- [ ] Deploy with OpenID Connect instead of the stored `AZURE_CREDENTIALS` secret; delete the
+      unused `AZURE_WEB_PUBLISH_PROFILE`.
+
+**3. Azure (Doug's go-ahead needed; each changes the live subscription)**
+
+- [ ] Alerts: availability test, HTTP 5xx and response time. The three that `CLAUDE.md` and
+      `docs/MONITORING.md` describe do not exist; correct those docs in the same change.
+- [ ] Turn on App Service logs (off), and decide on Application Insights (none for ArborKin).
+- [ ] Budget with an email alert (none).
+- [ ] Database backups: add weekly and monthly retention (only 7 days now).
+- [ ] Photos: LRS to GRS.
+- [ ] Remove the leftover Query Editor firewall rule on `arborkin-sql`.
+- [ ] Managed identity, then Key Vault and password-less storage and SQL.
+- [ ] Check which SQL login ArborKin uses; the server also holds other apps' databases.
+- [ ] SQL auditing on; decide on Defender for SQL (paid), and correct `docs/security.md`.
+
+**4. Decisions**
+
+- [ ] Two-factor sign-in, at least for the super-user.
+- [ ] Six Labors license key for ImageSharp 4 (five advisories, three high).
+- [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
+- [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
+
+---
+
 ## Lighthouse basics (2026-12-04)
 
 Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88/89, SEO 91.

@@ -863,6 +863,25 @@ public class CrossTenantMatrixTests
         ged.Should().NotContainAny(BNames);
     }
 
+    [Fact]
+    public async Task Gedcom_ExportAsync_LineBreakInANameOrPlace_AddsNoRecord()
+    {
+        var w = await SeedAsync();
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            var person = await ctx.People.SingleAsync(p => p.Id == w.A1);
+            person.LastName = "Anders\r\n0 @X1@ INDI";
+            person.BirthPlace = "Here\n0 TRLR";
+            await ctx.SaveChangesAsync();
+        }
+
+        var ged = await GedcomSvc(w, w.As(Caller.AdminA)).ExportAsync();
+
+        var lines = ged.ReplaceLineEndings("\n").Split('\n');
+        lines.Should().NotContain("0 @X1@ INDI");
+        lines.Count(l => l == "0 TRLR").Should().Be(1);
+    }
+
     // ── AuthService (tree linking) ──────────────────────────────────────────────
 
     [Fact]

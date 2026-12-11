@@ -1,5 +1,8 @@
 # Azure Monitoring & Alerts
 
+> **Not in place (checked 2026-12-09):** none of the alerts below exist in Azure. Setting them up
+> is in `docs/TodoList.md`, "Security and Azure Well-Architected plan".
+
 ArborKin uses Azure Monitor to track app health and alert on critical issues.
 
 ## Alerts Configured

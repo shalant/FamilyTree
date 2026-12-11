@@ -516,6 +516,8 @@ public class AuthService(
         }
     }
 
+    public const int ResetRequestsPerHour = 3;
+
     public async Task<ServiceResponse> RequestPasswordResetAsync(string email, string? baseUrl = null)
     {
         try
@@ -523,9 +525,17 @@ public class AuthService(
             var user = await userManager.FindByEmailAsync(email.Trim());
             if (user != null)
             {
-                var token = await userManager.GeneratePasswordResetTokenAsync(user);
-
                 await using var ctx = await dbFactory.CreateDbContextAsync();
+
+                // Anyone can type any address here, so cap what one inbox can be sent. The answer
+                // is the same either way, and the link already sent stays valid.
+                var hourAgo = DateTime.UtcNow.AddHours(-1);
+                var recent = await ctx.PasswordResetRequests
+                    .CountAsync(r => r.Email == email.Trim().ToLower() && r.CreatedAt > hourAgo);
+                if (recent >= ResetRequestsPerHour)
+                    return ServiceResponse.Ok();
+
+                var token = await userManager.GeneratePasswordResetTokenAsync(user);
 
                 var existing = await ctx.PasswordResetRequests
                     .Where(r => r.Email == email.Trim().ToLower()
