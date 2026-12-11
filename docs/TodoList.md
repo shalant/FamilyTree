@@ -25,11 +25,11 @@ could not be read.
 - [x] HSTS is sent for a year (was 30 days), without `includeSubDomains`. Check the header
       after deploy.
 
-**2. GitHub settings (Doug's go-ahead needed)**
+**2. GitHub settings**
 
-- [ ] Branch protection requires a check called `ci`, which never reports. Require
-      `build-and-test` and `e2e-test`, and drop the one-review rule a sole developer can't meet.
-- [ ] Turn on Dependabot alerts and security updates (both off).
+- [x] Branch protection on `master` required a check called `ci`, which never reported. It now
+      requires `build-and-test` and `e2e-test`, and a pull request with no approval needed.
+- [x] Turned on Dependabot alerts and security updates.
 - [ ] Deploy with OpenID Connect instead of the stored `AZURE_CREDENTIALS` secret; delete the
       unused `AZURE_WEB_PUBLISH_PROFILE`.
 
