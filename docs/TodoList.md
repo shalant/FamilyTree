@@ -32,6 +32,7 @@ In order. Details are in the sections below.
 - [ ] Dismiss the six ImageSharp alerts as accepted risk.
 - [ ] README: reset-email cap, `/health`, HSTS.
 - [ ] Decide on `feat/photo-thumbnails` (pushed, no PR).
+- [ ] Rehearse the .NET 11 upgrade on a branch (see ".NET 11 upgrade rehearsal").
 
 ---
 
@@ -85,6 +86,38 @@ could not be read.
 - [ ] Six Labors license key for ImageSharp 4 (five advisories, three high).
 - [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
 - [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
+
+---
+
+## .NET 11 upgrade rehearsal (planned 2026-12-12)
+
+Practice for the same upgrade at work. Little gain for ArborKin itself: .NET 11 is STS, .NET 10
+is LTS, and both are supported until 2028-11-14. Do it after the privacy page and Google
+publishing. Branch `chore/dotnet-11` from `master`; **no deploy** until decided at the end.
+Write every snag under "Notes for work" as it happens. The risks below come partly from
+third-party write-ups: confirm each against Microsoft Learn's .NET 11 breaking-changes pages.
+
+- [ ] 0. Baseline on .NET 10: Release build and all tests, E2E included. Record test counts,
+      warning count and `dotnet list package --vulnerable`.
+- [ ] 1. Read the breaking changes (runtime, ASP.NET Core, EF Core) against this code:
+      `DateOnly` parsing (dates, GEDCOM import), removed Blazor APIs, rate limiting, EF's SQL
+      Server compatibility level (assumed 160: check SQL Express, the CI container and Azure
+      SQL), `MigrateAsync` on startup.
+- [ ] 2. Check that MudBlazor, bUnit, Playwright, Blazored.LocalStorage and ImageSharp 3.1.12
+      work on .NET 11. Check whether App Service offers the .NET 11 runtime.
+- [ ] 3. Install the .NET 11 SDK (this laptop has up to 10.0.402). Change `TargetFramework`
+      in the six `.csproj` files and build before touching any package.
+- [ ] 4. Update the Microsoft packages to 11.x, then third-party ones only where needed.
+      Regenerate the `packages.lock.json` files.
+- [ ] 5. Change `10.0.x` to `11.0.x` in `ci.yml` (two places) and `deploy-web.yml`.
+- [ ] 6. Run everything from step 0 and compare. Run the app and try sign-in, the tree, a
+      photo upload and the Data check. `dotnet ef migrations has-pending-model-changes`.
+- [ ] 7. Update `CLAUDE.md` and `README.md` version lines. Open the PR.
+- [ ] 8. Decide: merge and deploy (only if App Service has the runtime), or close the branch
+      and keep the notes. Roll back by redeploying the last .NET 10 commit.
+
+Notes for work:
+- (none yet)
 
 ---
 
