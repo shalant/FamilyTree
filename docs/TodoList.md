@@ -2,6 +2,39 @@
 
 ---
 
+## Next up (2026-12-12)
+
+In order. Details are in the sections below.
+
+**Ship the privacy page**
+- [ ] Push `feat/privacy-page` (blocked on the school Wi-Fi), open the PR, merge, deploy.
+- [ ] Set `Privacy__ContactEmail` on App Service (Gmail is fine for now).
+
+**Turn on Google sign-in for relatives**
+- [ ] Google Auth Platform (project `arborkin`) > Branding: home page, privacy link,
+      authorized domain. Then Audience > Publish app.
+- [ ] Try a second Google account with no invite: it should be refused.
+
+**Check what was deployed 2026-12-11**
+- [ ] Six wrong logins from one network are refused; another network still gets in.
+- [ ] App Service runs .NET 10.0.16 or later.
+- [ ] Photo viewer: Photos page and person drawer, on a phone in both orientations.
+
+**Before inviting one relative**
+- [ ] Remove the test accounts, invites and test people from production.
+- [ ] Add some photos.
+- [ ] Invite one person with "Who is this?", at the address they will sign in with.
+
+**Then**
+- [ ] Strip location data from uploaded photos (then update `/privacy`).
+- [ ] Azure phase 1 in Bicep: budget with an email alert first.
+- [ ] Find which service made the refunded charge.
+- [ ] Dismiss the six ImageSharp alerts as accepted risk.
+- [ ] README: reset-email cap, `/health`, HSTS.
+- [ ] Decide on `feat/photo-thumbnails` (pushed, no PR).
+
+---
+
 ## Security and Azure Well-Architected plan (2026-12-10)
 
 From a review of the code and live settings on 2026-12-09 (OWASP Top 10:2025 and the Azure
