@@ -25,7 +25,10 @@ In order. Details are in the sections below.
 - [ ] Add some photos.
 - [ ] Invite one person with "Who is this?", at the address they will sign in with.
 
-**Then**
+**Then: the story invite, tested on Sarah** (see "Story invite for Sarah")
+- [ ] Phases 1-4, before sending her anything.
+
+**Later**
 - [ ] Strip location data from uploaded photos (then update `/privacy`).
 - [ ] Azure phase 1 in Bicep: budget with an email alert first.
 - [ ] Find which service made the refunded charge.
@@ -86,6 +89,47 @@ could not be read.
 - [ ] Six Labors license key for ImageSharp 4 (five advisories, three high).
 - [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
 - [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
+
+---
+
+## Story invite for Sarah (planned 2026-12-12)
+
+Goal: Sarah, who finds technology hard, writes one memory with no help, on her phone, and
+wants to see more. Start after `feat/privacy-page` and `fix/zoom-and-toolbar` are merged and
+deployed and Google sign-in is published. Story first, account invite only after she writes.
+
+**Phase 1: walk it as Sarah (change nothing yet)**
+- [ ] Send a story invite to a `+test` address. On a phone, screenshot every step: inbox row
+      and subject, email, page load, typing, submit, thank-you, account sign-up, first tree view.
+- [ ] Repeat with large system text, and by leaving for another app halfway through typing.
+- [ ] List every place she could stop or be unsure. Fix in that order.
+
+**Phase 2: fix the page and email** (from reading the code 2026-12-12; confirm in phase 1)
+- [ ] Don't lose her words: the page is Blazor Server, so a dropped connection or app switch
+      may wipe the text. Keep a draft in the browser. Highest priority if phase 1 shows loss.
+- [ ] One box and one button: fill in her name from the invite, drop or hide "Title", larger
+      text and controls.
+- [ ] Show the question (the personal note) and the photo above the box, not only in the email.
+- [ ] Remove dead ends: "No thanks, I'm done" goes to the sign-in card; "See ...'s tree" on a
+      used link needs an account she doesn't have.
+- [ ] Email: one question, one large button, subject naming Doug and the person.
+
+**Phase 3: close the loop**
+- [ ] Email Doug when a story arrives (check whether anything does today), approve it, and
+      send her a link that shows it in place.
+- [ ] Decide what her first tree view shows: her story and the people she knows, not the
+      whole tree. Check where sign-up lands her.
+
+**Phase 4: the six steps, for Sarah**
+- [ ] 1. Tell her first: draft the text message; say it may be in spam.
+- [ ] 2. One person, one question: pick someone she has feelings about.
+- [ ] 3. Something worth opening: a photo of that person she may not have seen.
+- [ ] 4. Ask for little: "two sentences is plenty".
+- [ ] 5. Reward fast: approve the same day and send the link.
+- [ ] 6. One follow-up after a week, with a different question or photo.
+
+**Done when:** a second test person who finds technology hard gets from the text message to a
+submitted story without help. Then send Sarah's. Note where she stops, if she does.
 
 ---
 
