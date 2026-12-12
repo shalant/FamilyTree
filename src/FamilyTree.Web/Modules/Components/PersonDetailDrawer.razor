@@ -4,6 +4,7 @@
 @using MudBlazor
 
 @using FamilyTree.Shared.DTOs.Story
+@using FamilyTree.Web.Modules.Dialogs
 
 @inject NavigationManager Nav
 @inject IMediumService MediumService
@@ -311,8 +312,10 @@
                                     }
                                     else
                                     {
-                                        <img class="ft-photo" src="@url" alt="Photo" @onerror="() => MarkBroken(url)"
-                                             style="width:100%; height:100%; object-fit:cover;" />
+                                        <button type="button" class="ft-photo-open" aria-label="View larger photo"
+                                                @onclick="() => OpenPreviewPhoto(url)">
+                                            <img class="ft-photo" src="@url" alt="Photo" @onerror="() => MarkBroken(url)" />
+                                        </button>
                                     }
                                 </div>
                             }
@@ -404,6 +407,18 @@
         }
 
         await LoadStories();
+    }
+
+    private async Task OpenPreviewPhoto(string url)
+    {
+        var shown = _previewPhotos.Where(u => !IsBroken(u)).ToList();
+        var parameters = new DialogParameters<PhotoViewerDialog>
+        {
+            { x => x.Photos, shown.Select(u => new PhotoViewerDialog.PhotoViewItem(u, null)).ToList() },
+            { x => x.StartIndex, Math.Max(0, shown.IndexOf(url)) },
+        };
+        await DialogService.ShowAsync<PhotoViewerDialog>("", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
     }
 
     private async Task LoadStories()

@@ -55,6 +55,22 @@ could not be read.
 
 ---
 
+## Photo viewer (2026-12-11)
+
+- [x] Added (`feat/photo-viewer`): clicking a photo opens a larger, uncropped view
+      (`PhotoViewerDialog`). The tiles on a person's Photos page and the thumbnails in the
+      person drawer are now buttons ("View larger: ..."). The viewer shows the caption,
+      steps through that person's photos with Previous/Next or the arrow keys (wrapping at
+      the ends), and closes with Close or Escape. A photo that won't load is left out of
+      the set. Tests: `PhotoViewerTests` (5). Not yet seen in a browser or on a phone.
+- [ ] Not done: the drawer's round profile photo isn't clickable; no pinch-zoom; the
+      viewer loads the full-size file (the thumbnail branch `feat/photo-thumbnails` is
+      separate and unmerged).
+- [ ] After deploy: click a photo on the Photos page and in the drawer, step with the
+      arrows and the buttons, and check it fits a phone in both orientations.
+
+---
+
 ## Lighthouse basics (2026-12-04)
 
 Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88/89, SEO 91.
