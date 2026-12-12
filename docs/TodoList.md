@@ -55,6 +55,19 @@ could not be read.
 
 ---
 
+## Trackpad zoom and lost toolbar (2026-12-12)
+
+- [x] Fixed (`fix/zoom-and-toolbar`), both seen live on a laptop. (1) Every wheel event was a
+      10% zoom step down to 5%, so one trackpad swipe shrank the tree to almost nothing. Zoom now
+      follows the distance scrolled and stops at 30% (lower only for a tree too big to fit).
+      (2) A dragged toolbar or focus card could sit off screen after the window shrank or the
+      toolbar grew: its position was only clamped at load and while dragging. Test:
+      `CanvasZoomAndToolbarTests` (real browser; failed before the fix).
+- [ ] After deploy: swipe to zoom on a laptop trackpad and pinch, check the speed feels right,
+      and resize the window with the toolbar dragged near the bottom.
+
+---
+
 ## Lighthouse basics (2026-12-04)
 
 Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88/89, SEO 91.

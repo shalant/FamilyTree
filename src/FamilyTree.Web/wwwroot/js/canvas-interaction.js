@@ -159,19 +159,36 @@ export function centerOn(focusX, focusY) {
 
 function _onWheel(e) {
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    // Zoom by how far the wheel or fingers actually moved. A mouse notch (about 100) is one 1.1
+    // step; a trackpad sends many tiny events, which used to be a full step each and ran to the
+    // limit in one swipe. A trackpad pinch arrives as ctrl+wheel with small deltas, so it counts
+    // for more; some browsers report lines rather than pixels.
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    const perPixel = e.ctrlKey ? 0.01 : Math.log(1.1) / 100;
+    const factor = Math.exp(-Math.max(-100, Math.min(100, pixels)) * perPixel);
     const rect = _viewport.getBoundingClientRect();
     _applyZoomAt(factor, e.clientX - rect.left, e.clientY - rect.top);
 }
 
 function _applyZoomAt(factor, mx, my) {
-    const newZoom = Math.min(Math.max(_zoom * factor, 0.05), 8);
+    // Math.min with _zoom: a view already below the floor must not jump up when zooming out.
+    const newZoom = Math.min(Math.max(_zoom * factor, Math.min(_minZoom(), _zoom)), 8);
     const scale = newZoom / _zoom;
     _panX = mx - scale * (mx - _panX);
     _panY = my - scale * (my - _panY);
     _zoom = newZoom;
     _clampPan();
     _applyTransform();
+}
+
+// The furthest you can zoom out: 30%, or for a tree too big to fit at that size, a little past
+// the zoom that shows all of it. Never below 5%.
+function _minZoom() {
+    const content = _transform?.firstElementChild;
+    if (!content || !content.offsetWidth || !content.offsetHeight) return 0.3;
+    const fitAll = Math.min(_viewport.clientWidth / content.offsetWidth,
+                            _viewport.clientHeight / content.offsetHeight);
+    return Math.max(0.05, Math.min(0.3, fitAll * 0.8));
 }
 
 function _distance(p1, p2) {
