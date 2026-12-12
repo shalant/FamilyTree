@@ -55,6 +55,28 @@ could not be read.
 
 ---
 
+## Privacy page and Google sign-in for relatives (2026-12-12)
+
+Found 2026-12-12: the Google OAuth app (project `arborkin`) is in **Testing** with no test
+users, so only the owner can use "Continue with Google". Publishing it is free.
+
+- [x] Added (`feat/privacy-page`): public `/privacy` page, linked from the sign-in card and
+      the page footer. Every statement describes what the code does, so change the page in
+      the same PR as any change to stored data, visibility or outside services. Contact
+      address: config `Privacy:ContactEmail` (`Privacy__ContactEmail` on App Service);
+      without it the page says to ask the inviter or use "Contact the admin". Tests:
+      `PrivacyPageTests`, `PageAuthorizationTests`. Not yet seen in a browser.
+- [ ] Doug reads the wording and confirms it is true, then merge and deploy.
+- [ ] Choose a contact address and set `Privacy__ContactEmail`.
+- [ ] Google Auth Platform > Branding: home page `https://arborkin.com`, privacy link
+      `https://arborkin.com/privacy`, authorized domain `arborkin.com`. Then Audience >
+      Publish app.
+- [ ] Then try Google sign-in with a second account that has no invite: it should be refused.
+- [ ] Found while writing the page: uploaded photos keep EXIF data, including location,
+      unless the browser's resize happens to drop it. Consider stripping it on the server.
+
+---
+
 ## Lighthouse basics (2026-12-04)
 
 Lighthouse on arborkin.com: mobile 81 / desktop 95 performance, accessibility 88/89, SEO 91.

@@ -23,6 +23,7 @@ public class PageAuthorizationTests
         "/story/respond/{Token}",  // emailed, no-login story invite
         "/about",
         "/faq",
+        "/privacy",                // Google requires the privacy policy to be public
         "/Error",
         "/not-found",
     ];

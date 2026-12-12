@@ -1,0 +1,95 @@
+@page "/privacy"
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@rendermode InteractiveServer
+
+@* Public privacy policy (2026-12-12), linked from the sign-in card and the page footer, and
+   given to Google as the app's privacy policy. Every statement here describes what the code
+   does: change this page in the same PR as any change to what is stored, who can see it, or
+   which outside services get data.
+   AuthLayout, not MainLayout: signed-out visitors read it, and must not see the app bar.
+   The contact address comes from Privacy:ContactEmail so it stays out of the public repo. *@
+
+@using FamilyTree.Web.Modules.Components
+@using Microsoft.Extensions.Configuration
+
+@inject IConfiguration Config
+
+<PageTitle>Privacy — ArborKin</PageTitle>
+
+<div class="ft-privacy">
+    <h1>Privacy</h1>
+    <p>Last updated: December 12, 2026</p>
+    <p>
+        ArborKin is a private family tree, run by one person for their family. It has no ads and no
+        tracking or analytics tools, and nobody's information is sold.
+    </p>
+
+    <h2>What ArborKin keeps</h2>
+    <ul>
+        <li><strong>Your account:</strong> your name, email address and, if you set one, a password (stored only as a scrambled hash).</li>
+        <li><strong>The family tree:</strong> people's names, dates and places of birth and death, gender, email address if entered, notes, and how they are related. This includes people who don't have an account.</li>
+        <li><strong>What family members add:</strong> photos, documents, stories and messages.</li>
+        <li><strong>Invitations:</strong> the email address invited and any note sent with it.</li>
+        <li><strong>Records for running the site:</strong> who changed what and when, how many actions each account makes per day, and details of errors, which can include your email address and the page you were on. Your network address is used to limit repeated sign-in attempts.</li>
+    </ul>
+
+    <h2>Signing in with Google</h2>
+    <p>
+        If you choose "Continue with Google", Google tells ArborKin your name and email address. They are
+        used only to create your account and sign you in. ArborKin can't see your Gmail, your files or
+        your contacts, and never receives your Google password.
+    </p>
+
+    <h2>Who can see it</h2>
+    <ul>
+        <li>Members who have been invited to your family's tree and have signed in. Other families can't see it.</li>
+        <li>Your family's admin and the site owner, who can see everything in the tree.</li>
+        <li>Someone sent a link asking them to write a story can see the name and photo of the person it is about, without signing in.</li>
+    </ul>
+
+    <h2>Other companies involved</h2>
+    <ul>
+        <li>Microsoft Azure hosts the site, its database and its photos.</li>
+        <li>An email service delivers invitations and password resets.</li>
+        <li>Google handles Google sign-in, and your browser loads the site's fonts from Google.</li>
+    </ul>
+
+    <h2>Cookies and your browser</h2>
+    <p>
+        A cookie keeps you signed in. Your browser also remembers a few display choices, such as light or
+        dark mode and the person you were last looking at.
+    </p>
+
+    <h2>Photos</h2>
+    <p>
+        Photo files can carry hidden details from the camera, including where the photo was taken.
+        ArborKin doesn't reliably remove them, so check a photo before uploading it if that matters.
+    </p>
+
+    <h2>Removing information</h2>
+    <p>
+        Deleting a person from the tree hides them, and an admin can bring them back. There is no
+        self-service way to delete your account. To have your account or information about you removed
+        for good, ask us, even if you don't have an account. Backup copies can keep removed information
+        for a while.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+        @if (string.IsNullOrWhiteSpace(ContactEmail))
+        {
+            <text>Ask the family member who invited you, or, if you are signed in, use "Contact the admin" on the Dashboard.</text>
+        }
+        else
+        {
+            <text>Email <a href="@($"mailto:{ContactEmail}")">@ContactEmail</a>, or, if you are signed in, use "Contact the admin" on the Dashboard.</text>
+        }
+    </p>
+</div>
+
+<PageFooter />
+
+@code {
+    private string? ContactEmail => Config["Privacy:ContactEmail"];
+}
