@@ -66,7 +66,8 @@ users, so only the owner can use "Continue with Google". Publishing it is free.
       address: config `Privacy:ContactEmail` (`Privacy__ContactEmail` on App Service);
       without it the page says to ask the inviter or use "Contact the admin". Tests:
       `PrivacyPageTests`, `PageAuthorizationTests`. Not yet seen in a browser.
-- [ ] Doug reads the wording and confirms it is true, then merge and deploy.
+- [x] Doug read the wording and approved it (2026-12-12).
+- [ ] Merge and deploy.
 - [ ] Choose a contact address and set `Privacy__ContactEmail`.
 - [ ] Google Auth Platform > Branding: home page `https://arborkin.com`, privacy link
       `https://arborkin.com/privacy`, authorized domain `arborkin.com`. Then Audience >
