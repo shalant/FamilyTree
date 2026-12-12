@@ -2657,3 +2657,30 @@ img.ft-photo { color: transparent; font-size: 0; }
 @media (hover: none) and (pointer: coarse) {
     .ft-browse-pill { display: none !important; }
 }
+
+/* ── Photo viewer (click a photo for a larger view) ───────────────────────────
+   The photo is fitted, never cropped like the square tiles; the clickable tile and
+   thumbnail get a zoom-in cursor and a focus ring, since they are real buttons. */
+.ft-photo-open {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+}
+.ft-photo-open:focus-visible { outline: 3px solid var(--ft-green-600); outline-offset: -3px; }
+.ft-photo-open > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.ft-photo-viewer { outline: none; text-align: center; }
+.ft-photo-viewer__img {
+    max-width: 100%;
+    max-height: 70dvh;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+}
+.ft-photo-viewer__broken { flex-direction: column; gap: 8px; min-height: 200px; }
+.ft-photo-viewer__caption { margin-top: 12px; font-size: 14px; color: var(--ft-text-secondary, var(--ft-gray-600)); }
+.ft-photo-viewer__count { font-size: 13px; color: var(--ft-text-secondary, var(--ft-gray-600)); padding: 0 8px; }
