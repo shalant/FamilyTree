@@ -1,0 +1,69 @@
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace FamilyTree.E2E.Tests;
+
+// Seen live 2026-12-12 on a laptop: a trackpad swipe shrank the tree to almost nothing (every
+// wheel event was a 10% step, down to 5%), and a dragged toolbar sat off the bottom of the window,
+// because its saved position was only kept on screen at page load and while dragging.
+// In the invite-only collection only for its separate app process: it signs in a seeded user, and
+// the main app is already at the 5-per-15-minutes sign-in limit.
+[Collection("E2E-InviteOnly")]
+public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture)
+{
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task WheelZoomIsProportionalAndBounded_AndADraggedToolbarStaysOnScreen()
+    {
+        var familyId = await Fixture.Seeder.CreateFamilyAsync();
+        var parent = await Fixture.Seeder.CreatePersonAsync("Pat", "Zoomer", familyId);
+        var focus = await Fixture.Seeder.CreatePersonAsync("Zoe", "Zoomer", familyId);
+        await Fixture.Seeder.CreateParentLinkAsync(parent, focus);
+        var email = $"zoom-{Guid.NewGuid():N}@example.com";
+        const string password = "CorrectHorseBatteryStaple9!";
+        await Fixture.Seeder.CreateLinkedUserAsync(email, password, focus, familyId, isAdmin: true);
+
+        var page = await NewPageAsync();
+        await page.GotoAsync(Fixture.BaseUrl);
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.GetByPlaceholder("your@email.com").FillAsync(email);
+        await page.GetByPlaceholder("Your password").FillAsync(password);
+        await Expect(page.Locator("input[name='email']")).ToHaveValueAsync(email);
+        await Expect(page.Locator("input[name='password']")).ToHaveValueAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Expect(page.Locator("#ft-viewport")).ToHaveCSSAsync("opacity", "1");
+
+        Task<double> ZoomAsync() => page.EvaluateAsync<double>(
+            "() => new DOMMatrix(getComputedStyle(document.getElementById('ft-transform')).transform).a");
+
+        await page.Mouse.MoveAsync(640, 360);
+
+        // A trackpad's tiny scroll moves the zoom a little, not a whole step.
+        var start = await ZoomAsync();
+        await page.Mouse.WheelAsync(0, 4);
+        await page.WaitForTimeoutAsync(200);
+        Assert.InRange(await ZoomAsync(), start * 0.98, start * 0.999);
+
+        // However long the swipe, a small tree never gets smaller than 30%.
+        for (var i = 0; i < 60; i++) await page.Mouse.WheelAsync(0, 100);
+        await page.WaitForTimeoutAsync(300);
+        Assert.InRange(await ZoomAsync(), 0.299, 0.301);
+
+        // Drag the toolbar to the bottom of the window, then make the window shorter.
+        var toolbar = page.Locator("#ft-toolbar");
+        var grip = (await toolbar.Locator("[data-drag-handle]").First.BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(grip.X + grip.Width / 2, grip.Y + grip.Height / 2);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(300, 719, new() { Steps = 5 });
+        await page.Mouse.UpAsync();
+        await page.WaitForTimeoutAsync(500);
+
+        await page.SetViewportSizeAsync(1000, 450);
+        await page.WaitForTimeoutAsync(800);
+
+        var box = (await toolbar.BoundingBoxAsync())!;
+        Assert.InRange(box.X, 0, 1000 - box.Width);
+        Assert.InRange(box.Y, 0, 450 - box.Height + 1);
+    }
+}

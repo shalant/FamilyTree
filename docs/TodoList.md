@@ -7,7 +7,7 @@
 In order. Details are in the sections below.
 
 **Ship the privacy page**
-- [ ] Push `feat/privacy-page` (blocked on the school Wi-Fi), open the PR, merge, deploy.
+- [ ] Merge PR #143 (privacy page), then the zoom and toolbar fix, then deploy.
 - [ ] Set `Privacy__ContactEmail` on App Service (Gmail is fine for now).
 
 **Turn on Google sign-in for relatives**
@@ -97,6 +97,19 @@ could not be read.
       library becomes worth it. Details: `docs/security.md`, A03.
 - [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
 - [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
+
+---
+
+## Trackpad zoom and lost toolbar (2026-12-12)
+
+- [x] Fixed (`fix/zoom-and-toolbar`), both seen live on a laptop. (1) Every wheel event was a
+      10% zoom step down to 5%, so one trackpad swipe shrank the tree to almost nothing. Zoom now
+      follows the distance scrolled and stops at 30% (lower only for a tree too big to fit).
+      (2) A dragged toolbar or focus card could sit off screen after the window shrank or the
+      toolbar grew: its position was only clamped at load and while dragging. Test:
+      `CanvasZoomAndToolbarTests` (real browser; failed before the fix).
+- [ ] After deploy: swipe to zoom on a laptop trackpad and pinch, check the speed feels right,
+      and resize the window with the toolbar dragged near the bottom.
 
 ---
 

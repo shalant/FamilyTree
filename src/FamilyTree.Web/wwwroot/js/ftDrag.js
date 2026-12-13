@@ -59,10 +59,26 @@ function watchViewport(dotNetRef) {
     });
 }
 
+// A dragged widget's position is absolute pixels, so it can end up off screen when the window
+// shrinks (or browser zoom changes) or the widget itself grows (the toolbar expanding). Pull it
+// back whenever either changes size. An undragged widget has no inline left and is left to CSS.
+function keepOnScreen(el, minTop) {
+    if (!el.isConnected || !el.style.left || !el.offsetWidth) return;
+    const r = el.getBoundingClientRect();
+    const left = Math.max(0, Math.min(window.innerWidth - r.width, r.left));
+    const top  = Math.max(minTop, Math.min(window.innerHeight - r.height, r.top));
+    if (Math.abs(left - r.left) > 0.5) el.style.left = Math.round(left) + 'px';
+    if (Math.abs(top - r.top) > 0.5)   el.style.top  = Math.round(top) + 'px';
+}
+
 function setup(dotNetRef, elId, handleSel, key, minTop) {
     const el = document.getElementById(elId);
     if (!el || el._ftDragReady) return;
     el._ftDragReady = true;
+
+    const keep = () => keepOnScreen(el, minTop);
+    window.addEventListener('resize', keep);
+    new ResizeObserver(keep).observe(el);
 
     el.addEventListener('mousedown', e => {
         if (e.button !== 0) return;
