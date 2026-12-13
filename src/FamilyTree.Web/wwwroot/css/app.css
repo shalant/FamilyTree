@@ -2658,6 +2658,13 @@ img.ft-photo { color: transparent; font-size: 0; }
     .ft-browse-pill { display: none !important; }
 }
 
+/* Privacy policy (2026-12-12): a plain reading column. */
+.ft-privacy { max-width: 720px; margin: 0 auto; padding: 48px 24px 24px; font-size: 16px; line-height: 1.7; }
+.ft-privacy h1 { font-family: var(--ft-font-display); font-size: 32px; margin: 0 0 4px; }
+.ft-privacy h2 { font-family: var(--ft-font-display); font-size: 20px; margin: 28px 0 8px; }
+.ft-privacy ul { padding-left: 22px; }
+.ft-privacy a { color: var(--ft-green-700); }
+
 /* ── Photo viewer (click a photo for a larger view) ───────────────────────────
    The photo is fitted, never cropped like the square tiles; the clickable tile and
    thumbnail get a zoom-in cursor and a focus ring, since they are real buttons. */
