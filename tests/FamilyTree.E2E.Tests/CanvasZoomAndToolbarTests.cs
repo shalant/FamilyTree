@@ -6,7 +6,10 @@ namespace FamilyTree.E2E.Tests;
 // Seen live 2026-12-12 on a laptop: a trackpad swipe shrank the tree to almost nothing (every
 // wheel event was a 10% step, down to 5%), and a dragged toolbar sat off the bottom of the window,
 // because its saved position was only kept on screen at page load and while dragging.
-public class CanvasZoomAndToolbarTests(E2eAppFixture fixture) : E2eTestBase(fixture)
+// In the invite-only collection only for its separate app process: it signs in a seeded user, and
+// the main app is already at the 5-per-15-minutes sign-in limit.
+[Collection("E2E-InviteOnly")]
+public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture)
 {
     [Fact]
     [Trait("Category", "Regression")]
