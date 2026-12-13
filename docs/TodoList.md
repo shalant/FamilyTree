@@ -86,7 +86,15 @@ could not be read.
 **4. Decisions**
 
 - [ ] Two-factor sign-in, at least for the super-user.
-- [ ] Six Labors license key for ImageSharp 4 (five advisories, three high).
+- [x] Six Labors license key for ImageSharp: **decided 2026-12-11, not buying one; staying on
+      3.1.12.** Dependabot PR #140 (3.2.0) was closed because 3.2.0 also fails the Release
+      build without a license (`error: No Six Labors license found`), so CI and deploy cannot
+      build it. Accepted risk: the six open ImageSharp alerts. Five are TIFF/histogram bugs
+      that cannot be reached (uploads are checked by their bytes and only JPEG, PNG, WebP and
+      GIF are decoded; `HistogramEqualization` is never called). One is reachable: the ICC
+      profile allocation bug, through a JPEG or PNG upload by a signed-in family member.
+      Revisit if uploads open to people we don't know, or if a license or another image
+      library becomes worth it. Details: `docs/security.md`, A03.
 - [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
 - [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
 
@@ -185,6 +193,22 @@ users, so only the owner can use "Continue with Google". Publishing it is free.
 - [ ] Then try Google sign-in with a second account that has no invite: it should be refused.
 - [ ] Found while writing the page: uploaded photos keep EXIF data, including location,
       unless the browser's resize happens to drop it. Consider stripping it on the server.
+
+---
+
+## Photo viewer (2026-12-11)
+
+- [x] Added (`feat/photo-viewer`): clicking a photo opens a larger, uncropped view
+      (`PhotoViewerDialog`). The tiles on a person's Photos page and the thumbnails in the
+      person drawer are now buttons ("View larger: ..."). The viewer shows the caption,
+      steps through that person's photos with Previous/Next or the arrow keys (wrapping at
+      the ends), and closes with Close or Escape. A photo that won't load is left out of
+      the set. Tests: `PhotoViewerTests` (5). Not yet seen in a browser or on a phone.
+- [ ] Not done: the drawer's round profile photo isn't clickable; no pinch-zoom; the
+      viewer loads the full-size file (the thumbnail branch `feat/photo-thumbnails` is
+      separate and unmerged).
+- [ ] After deploy: click a photo on the Photos page and in the drawer, step with the
+      arrows and the buttons, and check it fits a phone in both orientations.
 
 ---
 
@@ -1253,9 +1277,9 @@ PR #43).
       decoder. Regression test:
       `MediumServiceTests.CreateAsync_DisallowedFormatLabelledAsJpeg_IsRejectedAndNotUploaded`.
 - [ ] **Package advisories, still open:** ImageSharp's ICC-profile allocation advisory is
-      still reachable through ordinary JPEG/PNG uploads; only 4.1.2+ fixes it, and 4.x
-      fails the build without a Six Labors license key (Doug to get one from
-      sixlabors.com). `AngleSharp` 1.1.2 (moderate, via bUnit) is tests only, never
+      still reachable through ordinary JPEG/PNG uploads; only a licensed ImageSharp (3.2.0
+      or 4.1.2+) fixes it, and both fail the build without a Six Labors license key. Doug
+      decided 2026-12-11 to accept this and stay on 3.1.12 (see Decisions). `AngleSharp` 1.1.2 (moderate, via bUnit) is tests only, never
       deployed. Details: `docs/security.md`, A03.
 - [ ] **Non-security bugs found by the same review (not fixed, not verified by test):**
       ~~PersonAdd's post-create `UpdateAsync` (photo back-fill, sibling linking) fails
