@@ -7,7 +7,7 @@
 In order. Details are in the sections below.
 
 **Ship the privacy page**
-- [ ] Merge PR #143 (privacy page), then the zoom and toolbar fix, then deploy.
+- [x] Merged #143 (privacy page) and #144 (zoom and toolbar), deployed 2026-12-12.
 - [ ] Set `Privacy__ContactEmail` on App Service (Gmail is fine for now).
 
 **Turn on Google sign-in for relatives**
@@ -97,6 +97,16 @@ could not be read.
       library becomes worth it. Details: `docs/security.md`, A03.
 - [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
 - [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
+
+---
+
+## Application Insights (found 2026-12-12)
+
+The App Service has Application Insights attached (no code in the app for it), which the
+privacy page didn't say. Fixed the wording (`fix/privacy-monitoring`).
+
+- [ ] In the Azure phase 1 work: check what it collects and how long it keeps it. Request
+      addresses can include story-invite and account-invite tokens.
 
 ---
 
