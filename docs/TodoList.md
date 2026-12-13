@@ -100,6 +100,18 @@ could not be read.
 
 ---
 
+## Footer and About page (2026-12-12)
+
+- [x] Changed (`feat/footer-and-about`): the page footer is a soft green band with a "Back to
+      the family tree" button, links to Stories, About, Questions and Privacy, and the tag line.
+- [x] Fixed on About: it called the app "FamilyTree", advertised genealogy import (switched
+      off), listed finished work as coming, and promised that deleting an account removes all
+      data within 30 days, which nothing does. Its privacy list is now a short paragraph
+      pointing at `/privacy`, the one place that states the facts.
+- [ ] Decide whether the Venmo "Support this project" box should stay for invited relatives.
+
+---
+
 ## Application Insights (found 2026-12-12)
 
 The App Service has Application Insights attached (no code in the app for it), which the

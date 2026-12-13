@@ -15,11 +15,11 @@
     @* ── Hero ─────────────────────────────────────────────────────────────── *@
     <div style="text-align:center; margin-bottom:56px;">
         <MudIcon Icon="@Icons.Material.Outlined.Park"
-                 Style="font-size:52px; color:var(--ft-green-600); margin-bottom:14px; display:block;" />
+                 Style="font-size:52px; color:var(--ft-green-600); margin:0 auto 14px; display:block;" />
         <div style="font-size:36px; font-weight:700; font-style:italic;
             font-family:var(--ft-font-display); color:var(--ft-green-800);
             line-height:1.15; margin-bottom:10px;">
-            FamilyTree
+            ArborKin
         </div>
         <div style="font-size:16px; color:var(--ft-gray-400); max-width:480px;
             margin:0 auto; line-height:1.7;">
@@ -31,14 +31,13 @@
     @* ── The project ──────────────────────────────────────────────────────── *@
     <CustomSection Title="The project">
         <p style="font-size:15px; color:var(--ft-gray-600); line-height:1.8; margin:0 0 14px;">
-            FamilyTree is a personal project built to solve a real frustration: existing genealogy tools
-            are either locked behind expensive subscriptions, hard to use, or require surrendering your
-            family's data to a commercial platform.
+            ArborKin is a private family tree for keeping names, photos and stories where your
+            family can find them. It's a personal project, built because existing genealogy tools
+            are expensive, hard to use, or ask you to hand your family's information to a company.
         </p>
         <p style="font-size:15px; color:var(--ft-gray-600); line-height:1.8; margin:0;">
-            This app is free, self-hostable, and designed from the ground up for clarity —
-            a clean visual tree, simple data entry, and first-class support for importing
-            from common genealogy formats.
+            It's free, and designed for clarity: a visual tree, simple forms, and a place for the
+            stories behind the names.
         </p>
     </CustomSection>
 
@@ -99,61 +98,27 @@
         </div>
     </CustomSection>
 
-    @* ── Privacy commitment ───────────────────────────────────────────────── *@
-    <CustomSection Title="Privacy commitment">
-        <div style="display:flex; flex-direction:column; gap:12px;">
-            @foreach (var (icon, text) in new (string,string)[]{
-                (Icons.Material.Outlined.Lock, "Your data is yours. We do not sell, share, or mine your family information."),
-                (Icons.Material.Outlined.VisibilityOff, "No ads, no tracking pixels, no third-party analytics on your tree data."),
-                (Icons.Material.Outlined.Security, "Data is encrypted at rest (Azure SQL TDE) and in transit (TLS 1.3)."),
-                (Icons.Material.Outlined.Download, "You can export your complete data at any time in standard formats."),
-                (Icons.Material.Outlined.DeleteOutline, "Account deletion removes all your data permanently within 30 days.")
-            })
-            {
-                <div style="display:flex; gap:12px; align-items:flex-start;">
-                    <MudIcon Icon="@icon"
-                             Style="font-size:18px; color:var(--ft-green-600); flex-shrink:0; margin-top:2px;" />
-                    <span style="font-size:14px; color:var(--ft-gray-600); line-height:1.6;">@text</span>
-                </div>
-            }
-        </div>
-    </CustomSection>
-
-    @* ── Roadmap highlights ───────────────────────────────────────────────── *@
-    <CustomSection Title="What's coming">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            @foreach (var (label, done) in new (string,bool)[]{
-                ("User accounts & authentication", false),
-                ("AI-powered document import", false),
-                ("GEDCOM import & export", false),
-                ("Excel / CSV import & export", false),
-                ("Advanced tree visualizations", false),
-                ("Family statistics & insights", false),
-                ("Shared family trees (multi-user)", false),
-                ("Mobile-friendly layout", false)
-            })
-            {
-                <div style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ft-gray-600);">
-                    <MudIcon Icon="@(done ? Icons.Material.Outlined.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)"
-                             Style="@RoadmapIconStyle(done)" />
-                    @label
-                </div>
-            }
-        </div>
+    @* ── Privacy ──────────────────────────────────────────────────────────── *@
+    <CustomSection Title="Your information">
+        <p style="font-size:15px; color:var(--ft-gray-600); line-height:1.8; margin:0;">
+            Only people invited to your family's tree can see it. There are no ads, and nothing is
+            sold. The <a href="/privacy" style="color:var(--ft-green-700); font-weight:600;">privacy page</a>
+            says what is kept and how to have it removed.
+        </p>
     </CustomSection>
 
     @* ── Donate ───────────────────────────────────────────────────────────── *@
     <div style="background:var(--ft-brown-50); border:1px solid var(--ft-brown-200);
         border-radius:var(--ft-radius-card); padding:32px; text-align:center; margin-bottom:32px;">
         <MudIcon Icon="@Icons.Material.Outlined.VolunteerActivism"
-                 Style="font-size:36px; color:var(--ft-brown-400); margin-bottom:10px; display:block;" />
+                 Style="font-size:36px; color:var(--ft-brown-400); margin:0 auto 10px; display:block;" />
         <div style="font-size:20px; font-weight:600; font-style:italic;
             font-family:var(--ft-font-display); color:var(--ft-brown-800); margin-bottom:8px;">
             Support this project
         </div>
         <div style="font-size:14px; color:var(--ft-gray-500); line-height:1.7;
             max-width:420px; margin:0 auto 20px;">
-            FamilyTree is free to use. If it's helped you preserve your family's history,
+            ArborKin is free to use. If it's helped you preserve your family's history,
             a small donation covers hosting costs and keeps development going.
         </div>
         <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
@@ -181,20 +146,9 @@
         </div>
     </div>
 
-    @* ── Footer links ─────────────────────────────────────────────────────── *@
-    <div style="display:flex; justify-content:center; gap:20px; flex-wrap:wrap;">
-        <a href="/faq" style="font-size:13px; color:var(--ft-green-600); text-decoration:none;">FAQ & security</a>
-        <a href="/dashboard" style="font-size:13px; color:var(--ft-green-600); text-decoration:none;">Dashboard</a>
-        <a href="/" style="font-size:13px; color:var(--ft-green-600); text-decoration:none;">Family tree</a>
-    </div>
-
 </div>
 
 @code {
-    private static string RoadmapIconStyle(bool done) =>
-        done ? "font-size:16px; color:var(--ft-green-600);"
-             : "font-size:16px; color:var(--ft-gray-200);";
-
     // IsGitHub picks the hand-drawn octocat mark below instead of a MudIcon —
     // a generic Material icon there would read as "not really GitHub", and
     // the octocat silhouette is simple/iconic enough to inline accurately.
