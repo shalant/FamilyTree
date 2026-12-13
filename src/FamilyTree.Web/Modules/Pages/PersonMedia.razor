@@ -133,8 +133,12 @@ else
                                 }
                                 else
                                 {
-                                    <img src="@photo.Url" alt="@photo.Caption"
-                                         @onerror="() => photo.Broken = true" />
+                                    <button type="button" class="ft-photo-open"
+                                            aria-label="@($"View larger: {PhotoName(photo)}")"
+                                            @onclick="@(() => OpenPhoto(photo))">
+                                        <img src="@photo.Url" alt="@photo.Caption"
+                                             @onerror="() => photo.Broken = true" />
+                                    </button>
                                 }
                                 @if (isPrimary)
                                 {
@@ -523,6 +527,18 @@ else
         using var ms = new MemoryStream();
         await file.OpenReadStream(MaxPhotoBytes).CopyToAsync(ms);
         return (ms.ToArray(), file.ContentType);
+    }
+
+    private async Task OpenPhoto(PhotoItem photo)
+    {
+        var viewable = _photos.Where(p => !p.Broken).ToList();
+        var parameters = new DialogParameters<PhotoViewerDialog>
+        {
+            { x => x.Photos, viewable.Select(p => new PhotoViewerDialog.PhotoViewItem(p.Url, p.Caption)).ToList() },
+            { x => x.StartIndex, Math.Max(0, viewable.IndexOf(photo)) },
+        };
+        await DialogService.ShowAsync<PhotoViewerDialog>("", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
     }
 
     private async Task EditPhoto(PhotoItem photo)

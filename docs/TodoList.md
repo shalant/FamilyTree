@@ -2,6 +2,43 @@
 
 ---
 
+## Next up (2026-12-12)
+
+In order. Details are in the sections below.
+
+**Ship the privacy page**
+- [ ] Merge PR #143 (privacy page), then the zoom and toolbar fix, then deploy.
+- [ ] Set `Privacy__ContactEmail` on App Service (Gmail is fine for now).
+
+**Turn on Google sign-in for relatives**
+- [ ] Google Auth Platform (project `arborkin`) > Branding: home page, privacy link,
+      authorized domain. Then Audience > Publish app.
+- [ ] Try a second Google account with no invite: it should be refused.
+
+**Check what was deployed 2026-12-11**
+- [ ] Six wrong logins from one network are refused; another network still gets in.
+- [ ] App Service runs .NET 10.0.16 or later.
+- [ ] Photo viewer: Photos page and person drawer, on a phone in both orientations.
+
+**Before inviting one relative**
+- [ ] Remove the test accounts, invites and test people from production.
+- [ ] Add some photos.
+- [ ] Invite one person with "Who is this?", at the address they will sign in with.
+
+**Then: the story invite, tested on Sarah** (see "Story invite for Sarah")
+- [ ] Phases 1-4, before sending her anything.
+
+**Later**
+- [ ] Strip location data from uploaded photos (then update `/privacy`).
+- [ ] Azure phase 1 in Bicep: budget with an email alert first.
+- [ ] Find which service made the refunded charge.
+- [ ] Dismiss the six ImageSharp alerts as accepted risk.
+- [ ] README: reset-email cap, `/health`, HSTS.
+- [ ] Decide on `feat/photo-thumbnails` (pushed, no PR).
+- [ ] Rehearse the .NET 11 upgrade on a branch (see ".NET 11 upgrade rehearsal").
+
+---
+
 ## Security and Azure Well-Architected plan (2026-12-10)
 
 From a review of the code and live settings on 2026-12-09 (OWASP Top 10:2025 and the Azure
@@ -49,7 +86,15 @@ could not be read.
 **4. Decisions**
 
 - [ ] Two-factor sign-in, at least for the super-user.
-- [ ] Six Labors license key for ImageSharp 4 (five advisories, three high).
+- [x] Six Labors license key for ImageSharp: **decided 2026-12-11, not buying one; staying on
+      3.1.12.** Dependabot PR #140 (3.2.0) was closed because 3.2.0 also fails the Release
+      build without a license (`error: No Six Labors license found`), so CI and deploy cannot
+      build it. Accepted risk: the six open ImageSharp alerts. Five are TIFF/histogram bugs
+      that cannot be reached (uploads are checked by their bytes and only JPEG, PNG, WebP and
+      GIF are decoded; `HistogramEqualization` is never called). One is reachable: the ICC
+      profile allocation bug, through a JPEG or PNG upload by a signed-in family member.
+      Revisit if uploads open to people we don't know, or if a license or another image
+      library becomes worth it. Details: `docs/security.md`, A03.
 - [ ] Approval before an unlinked account can claim a person (see 2026-11-26 findings).
 - [ ] Separate App Service plan from `customer-intake-backend`, or accept sharing one B1.
 
@@ -65,6 +110,118 @@ could not be read.
       `CanvasZoomAndToolbarTests` (real browser; failed before the fix).
 - [ ] After deploy: swipe to zoom on a laptop trackpad and pinch, check the speed feels right,
       and resize the window with the toolbar dragged near the bottom.
+
+---
+
+## Story invite for Sarah (planned 2026-12-12)
+
+Goal: Sarah, who finds technology hard, writes one memory with no help, on her phone, and
+wants to see more. Start after `feat/privacy-page` and `fix/zoom-and-toolbar` are merged and
+deployed and Google sign-in is published. Story first, account invite only after she writes.
+
+**Phase 1: walk it as Sarah (change nothing yet)**
+- [ ] Send a story invite to a `+test` address. On a phone, screenshot every step: inbox row
+      and subject, email, page load, typing, submit, thank-you, account sign-up, first tree view.
+- [ ] Repeat with large system text, and by leaving for another app halfway through typing.
+- [ ] List every place she could stop or be unsure. Fix in that order.
+
+**Phase 2: fix the page and email** (from reading the code 2026-12-12; confirm in phase 1)
+- [ ] Don't lose her words: the page is Blazor Server, so a dropped connection or app switch
+      may wipe the text. Keep a draft in the browser. Highest priority if phase 1 shows loss.
+- [ ] One box and one button: fill in her name from the invite, drop or hide "Title", larger
+      text and controls.
+- [ ] Show the question (the personal note) and the photo above the box, not only in the email.
+- [ ] Remove dead ends: "No thanks, I'm done" goes to the sign-in card; "See ...'s tree" on a
+      used link needs an account she doesn't have.
+- [ ] Email: one question, one large button, subject naming Doug and the person.
+
+**Phase 3: close the loop**
+- [ ] Email Doug when a story arrives (check whether anything does today), approve it, and
+      send her a link that shows it in place.
+- [ ] Decide what her first tree view shows: her story and the people she knows, not the
+      whole tree. Check where sign-up lands her.
+
+**Phase 4: the six steps, for Sarah**
+- [ ] 1. Tell her first: draft the text message; say it may be in spam.
+- [ ] 2. One person, one question: pick someone she has feelings about.
+- [ ] 3. Something worth opening: a photo of that person she may not have seen.
+- [ ] 4. Ask for little: "two sentences is plenty".
+- [ ] 5. Reward fast: approve the same day and send the link.
+- [ ] 6. One follow-up after a week, with a different question or photo.
+
+**Done when:** a second test person who finds technology hard gets from the text message to a
+submitted story without help. Then send Sarah's. Note where she stops, if she does.
+
+---
+
+## .NET 11 upgrade rehearsal (planned 2026-12-12)
+
+Practice for the same upgrade at work. Little gain for ArborKin itself: .NET 11 is STS, .NET 10
+is LTS, and both are supported until 2028-11-14. Do it after the privacy page and Google
+publishing. Branch `chore/dotnet-11` from `master`; **no deploy** until decided at the end.
+Write every snag under "Notes for work" as it happens. The risks below come partly from
+third-party write-ups: confirm each against Microsoft Learn's .NET 11 breaking-changes pages.
+
+- [ ] 0. Baseline on .NET 10: Release build and all tests, E2E included. Record test counts,
+      warning count and `dotnet list package --vulnerable`.
+- [ ] 1. Read the breaking changes (runtime, ASP.NET Core, EF Core) against this code:
+      `DateOnly` parsing (dates, GEDCOM import), removed Blazor APIs, rate limiting, EF's SQL
+      Server compatibility level (assumed 160: check SQL Express, the CI container and Azure
+      SQL), `MigrateAsync` on startup.
+- [ ] 2. Check that MudBlazor, bUnit, Playwright, Blazored.LocalStorage and ImageSharp 3.1.12
+      work on .NET 11. Check whether App Service offers the .NET 11 runtime.
+- [ ] 3. Install the .NET 11 SDK (this laptop has up to 10.0.402). Change `TargetFramework`
+      in the six `.csproj` files and build before touching any package.
+- [ ] 4. Update the Microsoft packages to 11.x, then third-party ones only where needed.
+      Regenerate the `packages.lock.json` files.
+- [ ] 5. Change `10.0.x` to `11.0.x` in `ci.yml` (two places) and `deploy-web.yml`.
+- [ ] 6. Run everything from step 0 and compare. Run the app and try sign-in, the tree, a
+      photo upload and the Data check. `dotnet ef migrations has-pending-model-changes`.
+- [ ] 7. Update `CLAUDE.md` and `README.md` version lines. Open the PR.
+- [ ] 8. Decide: merge and deploy (only if App Service has the runtime), or close the branch
+      and keep the notes. Roll back by redeploying the last .NET 10 commit.
+
+Notes for work:
+- (none yet)
+
+---
+
+## Privacy page and Google sign-in for relatives (2026-12-12)
+
+Found 2026-12-12: the Google OAuth app (project `arborkin`) is in **Testing** with no test
+users, so only the owner can use "Continue with Google". Publishing it is free.
+
+- [x] Added (`feat/privacy-page`): public `/privacy` page, linked from the sign-in card and
+      the page footer. Every statement describes what the code does, so change the page in
+      the same PR as any change to stored data, visibility or outside services. Contact
+      address: config `Privacy:ContactEmail` (`Privacy__ContactEmail` on App Service);
+      without it the page says to ask the inviter or use "Contact the admin". Tests:
+      `PrivacyPageTests`, `PageAuthorizationTests`. Not yet seen in a browser.
+- [x] Doug read the wording and approved it (2026-12-12).
+- [ ] Merge and deploy.
+- [ ] Choose a contact address and set `Privacy__ContactEmail`.
+- [ ] Google Auth Platform > Branding: home page `https://arborkin.com`, privacy link
+      `https://arborkin.com/privacy`, authorized domain `arborkin.com`. Then Audience >
+      Publish app.
+- [ ] Then try Google sign-in with a second account that has no invite: it should be refused.
+- [ ] Found while writing the page: uploaded photos keep EXIF data, including location,
+      unless the browser's resize happens to drop it. Consider stripping it on the server.
+
+---
+
+## Photo viewer (2026-12-11)
+
+- [x] Added (`feat/photo-viewer`): clicking a photo opens a larger, uncropped view
+      (`PhotoViewerDialog`). The tiles on a person's Photos page and the thumbnails in the
+      person drawer are now buttons ("View larger: ..."). The viewer shows the caption,
+      steps through that person's photos with Previous/Next or the arrow keys (wrapping at
+      the ends), and closes with Close or Escape. A photo that won't load is left out of
+      the set. Tests: `PhotoViewerTests` (5). Not yet seen in a browser or on a phone.
+- [ ] Not done: the drawer's round profile photo isn't clickable; no pinch-zoom; the
+      viewer loads the full-size file (the thumbnail branch `feat/photo-thumbnails` is
+      separate and unmerged).
+- [ ] After deploy: click a photo on the Photos page and in the drawer, step with the
+      arrows and the buttons, and check it fits a phone in both orientations.
 
 ---
 
@@ -1133,9 +1290,9 @@ PR #43).
       decoder. Regression test:
       `MediumServiceTests.CreateAsync_DisallowedFormatLabelledAsJpeg_IsRejectedAndNotUploaded`.
 - [ ] **Package advisories, still open:** ImageSharp's ICC-profile allocation advisory is
-      still reachable through ordinary JPEG/PNG uploads; only 4.1.2+ fixes it, and 4.x
-      fails the build without a Six Labors license key (Doug to get one from
-      sixlabors.com). `AngleSharp` 1.1.2 (moderate, via bUnit) is tests only, never
+      still reachable through ordinary JPEG/PNG uploads; only a licensed ImageSharp (3.2.0
+      or 4.1.2+) fixes it, and both fail the build without a Six Labors license key. Doug
+      decided 2026-12-11 to accept this and stay on 3.1.12 (see Decisions). `AngleSharp` 1.1.2 (moderate, via bUnit) is tests only, never
       deployed. Details: `docs/security.md`, A03.
 - [ ] **Non-security bugs found by the same review (not fixed, not verified by test):**
       ~~PersonAdd's post-create `UpdateAsync` (photo back-fill, sibling linking) fails

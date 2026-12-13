@@ -1,0 +1,84 @@
+@using MudBlazor
+
+@* Larger view of a photo, opened by clicking a photo tile or thumbnail. Photos are the
+   person's own photos in display order; Previous/Next (and the arrow keys) step through
+   them, Escape or Close dismisses. The image is fitted to the dialog (object-fit: contain),
+   never cropped like the square tiles. *@
+<MudDialog>
+    <DialogContent>
+        <div class="ft-photo-viewer" tabindex="0" @ref="_root" @onkeydown="OnKeyDown">
+            @if (_broken)
+            {
+                <div class="ft-photo-broken-tile ft-photo-viewer__broken">
+                    <MudIcon Icon="@Icons.Material.Outlined.BrokenImage" Style="font-size:40px;" />
+                    <span>Photo couldn't be loaded</span>
+                </div>
+            }
+            else
+            {
+                <img class="ft-photo-viewer__img" src="@Current.Url" alt="@(Current.Caption ?? "Photo")"
+                     @onerror="() => _broken = true" />
+            }
+            @if (!string.IsNullOrWhiteSpace(Current.Caption))
+            {
+                <div class="ft-photo-viewer__caption">@Current.Caption</div>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        @if (Photos.Count > 1)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Previous"
+                       StartIcon="@Icons.Material.Filled.ChevronLeft">Previous</MudButton>
+            <span class="ft-photo-viewer__count" aria-live="polite">@(_index + 1) of @Photos.Count</span>
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Next"
+                       EndIcon="@Icons.Material.Filled.ChevronRight">Next</MudButton>
+        }
+        <MudSpacer />
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    public sealed record PhotoViewItem(string Url, string? Caption);
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public List<PhotoViewItem> Photos { get; set; } = [];
+    [Parameter] public int StartIndex { get; set; }
+
+    private ElementReference _root;
+    private int _index;
+    private bool _broken;
+
+    private PhotoViewItem Current => Photos[_index];
+
+    protected override void OnParametersSet()
+    {
+        if (Photos.Count == 0) { MudDialog.Cancel(); return; }
+        _index = Math.Clamp(StartIndex, 0, Photos.Count - 1);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Focus the viewer so the arrow keys work without a click first.
+        if (firstRender) await _root.FocusAsync();
+    }
+
+    private void Previous() => Step(-1);
+    private void Next() => Step(1);
+
+    private void Step(int by)
+    {
+        if (Photos.Count < 2) return;
+        _index = (_index + by + Photos.Count) % Photos.Count;
+        _broken = false;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft") Previous();
+        else if (e.Key == "ArrowRight") Next();
+    }
+
+    private void Close() => MudDialog.Cancel();
+}
