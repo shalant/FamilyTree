@@ -1,8 +1,20 @@
-@* The quiet end of every ordinary page (People, Stories, Admin, About, FAQ, the forms).
+@using MudBlazor
+
+@* The quiet end of every ordinary page (People, Stories, Admin, About, FAQ, Privacy, the forms).
    Short pages used to stop and leave the rest of the screen blank, with the only way back to the tree
    being the app bar's icon row at the top (UX/UI review #10, 2026-11-18). The layout keeps this at the
-   bottom of the screen on a short page and after the content on a long one. *@
+   bottom of the screen on a short page and after the content on a long one.
+   A soft band since 2026-12-12: the way back is a button, and About and FAQ have somewhere to be found. *@
 <footer class="ft-page-footer">
     <a href="/" class="ft-page-footer__back">&larr; Back to the family tree</a>
-    <span class="ft-page-footer__tag">ArborKin &middot; your family&rsquo;s story &middot; <a href="/privacy">Privacy</a></span>
+    <nav class="ft-page-footer__links" aria-label="More pages">
+        <a href="/stories">Stories</a>
+        <a href="/about">About</a>
+        <a href="/faq">Questions</a>
+        <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="ft-page-footer__tag">
+        <MudIcon Icon="@Icons.Material.Outlined.Park" Size="Size.Small" />
+        <span>ArborKin &middot; your family&rsquo;s story</span>
+    </div>
 </footer>
