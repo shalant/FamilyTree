@@ -7,7 +7,9 @@
 - [x] The chosen profile photo saves at once, like the upload itself. Before, the card said it was set
       but it was lost unless "Save changes" was pressed (2026-12-14, branch `fix/edit-page-photo-save`).
 - [x] Cancel and Save are pinned to the bottom of the window on Add and Edit person.
-- [ ] Restyle the buttons site-wide (five choices: https://claude.ai/artifact/TCUZ1Y5dmk3AdiBtokNwAr).
+- [x] Restyled the buttons: pills, lit bevel on the main action, turning ring on Invite and Delete
+      (2026-12-14, branch `feat/button-style`; choice: https://claude.ai/artifact/MHrKp7TisMcRPtuEFqKSGK).
+- [ ] Look at the date picker, dialogs, dark mode and the phone layout by hand with the new buttons.
 - [ ] Maybe: two columns on desktop, to shorten the page.
 
 ---

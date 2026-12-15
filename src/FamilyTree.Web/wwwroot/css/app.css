@@ -2725,3 +2725,129 @@ body:has(.ft-person-form) { overflow: visible; }
 .ft-photo-viewer__broken { flex-direction: column; gap: 8px; min-height: 200px; }
 .ft-photo-viewer__caption { margin-top: 12px; font-size: 14px; color: var(--ft-text-secondary, var(--ft-gray-600)); }
 .ft-photo-viewer__count { font-size: 13px; color: var(--ft-text-secondary, var(--ft-gray-600)); padding: 0 8px; }
+
+/* ── Buttons (chosen 2026-12-14) ─────────────────────────────────────────────
+   Shape and depth only: which button is primary, secondary or destructive still comes from
+   Color and Variant (ButtonTreatmentTests). Pickers and toggle groups keep MudBlazor's shape. */
+:root {
+    --ft-bevel-top: #2a875a;
+    --ft-bevel-mid: #1e7449;
+    --ft-bevel-bot: #155c39;
+    --ft-bevel-text-shadow: rgba(4, 30, 18, 0.45);
+    --ft-press-shade: #0d3a27;
+}
+[data-theme="dark"] {
+    --ft-bevel-top: #8ce0b1;
+    --ft-bevel-mid: #6fd19b;
+    --ft-bevel-bot: #52b581;
+    --ft-bevel-text-shadow: transparent;
+}
+
+.mud-button.mud-button-root:not(.mud-toggle-item) {
+    border-radius: 999px;
+    text-transform: none;
+    font-weight: 600;
+}
+.mud-picker .mud-button.mud-button-root { border-radius: var(--mud-default-borderradius); }
+.mud-button.mud-button-root:not(.mud-toggle-item):active:not(:disabled) { transform: scale(0.97); }
+
+/* The main action: a lit pill. */
+.mud-button.mud-button-filled.mud-button-filled-primary:not(:disabled) {
+    background-image: linear-gradient(180deg, var(--ft-bevel-top) 0%, var(--ft-bevel-mid) 52%, var(--ft-bevel-bot) 100%);
+    text-shadow: 0 1px 0 var(--ft-bevel-text-shadow);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(4, 30, 18, 0.35), 0 8px 16px -10px rgba(5, 35, 22, 0.75);
+}
+@media (hover: hover) {
+    .mud-button.mud-button-filled.mud-button-filled-primary:not(:disabled):hover {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(4, 30, 18, 0.35), 0 14px 22px -10px rgba(5, 35, 22, 0.8);
+    }
+}
+.mud-button.mud-button-filled.mud-button-filled-primary:not(:disabled):active {
+    box-shadow: inset 0 2px 4px rgba(4, 30, 18, 0.5);
+}
+
+/* Turning ring, for inviting someone and for deleting. --ft-mix is how much of the louder
+   second set of colours shows: none at rest, 20% on hover and keyboard focus. These buttons
+   turn MudBlazor's ripple off, which uses the same ::after as the glow. */
+@property --ft-ring-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+@keyframes ft-ring-turn { to { --ft-ring-angle: 360deg; } }
+
+.mud-button.mud-button-root.ft-ring {
+    --ft-mix: 0%;
+    --ft-ring-speed: 3.5s;
+    --ft-ring-rest: #0d5b38, #3fbf6e, #f2b424, #3fbf6e, #0d5b38;
+    --ft-loud-1: #11693f;
+    --ft-loud-2: #ffc21f;
+    --ft-loud-3: #ff7a3d;
+    --ft-loud-4: #27d3a2;
+    --ft-loud-5: #c8f25a;
+    position: relative;
+    isolation: isolate;
+    border: 0;
+    min-height: 44px;
+    padding-left: 22px;
+    padding-right: 22px;
+}
+.mud-button.mud-button-root.ft-ring--danger {
+    --ft-ring-rest: #7a1810, #e0554a, #f2a03d, #e0554a, #7a1810;
+    --ft-loud-1: #9c1d12;
+    --ft-loud-2: #ffab1f;
+    --ft-loud-3: #ff5a7a;
+    --ft-loud-4: #ff7a3d;
+    --ft-loud-5: #ffd15a;
+}
+.ft-ring::before,
+.ft-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+        conic-gradient(from var(--ft-ring-angle),
+            color-mix(in srgb, var(--ft-loud-1) var(--ft-mix), transparent) 0 8%,
+            color-mix(in srgb, var(--ft-loud-2) var(--ft-mix), transparent) 17%,
+            color-mix(in srgb, var(--ft-loud-3) var(--ft-mix), transparent) 24%,
+            color-mix(in srgb, var(--ft-loud-1) var(--ft-mix), transparent) 36% 58%,
+            color-mix(in srgb, var(--ft-loud-4) var(--ft-mix), transparent) 67%,
+            color-mix(in srgb, var(--ft-loud-5) var(--ft-mix), transparent) 74%,
+            color-mix(in srgb, var(--ft-loud-1) var(--ft-mix), transparent) 86%),
+        conic-gradient(from var(--ft-ring-angle), var(--ft-ring-rest));
+    animation: ft-ring-turn var(--ft-ring-speed) linear infinite;
+}
+.ft-ring::before {
+    padding: 4px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+}
+.ft-ring::after {
+    z-index: -1;
+    filter: blur(14px);
+    opacity: 0;
+    transition: opacity 0.25s;
+}
+.mud-button.mud-button-root.ft-ring:focus-visible { --ft-mix: 20%; --ft-ring-speed: 3.32s; }
+.ft-ring:focus-visible::after { opacity: 0.15; }
+@media (hover: hover) {
+    .mud-button.mud-button-root.ft-ring:hover { --ft-mix: 20%; --ft-ring-speed: 3.32s; }
+    .ft-ring:hover::after { opacity: 0.15; }
+}
+.mud-button.mud-button-root.ft-ring:active {
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--ft-surface), var(--ft-press-shade) 18%), var(--ft-surface) 70%);
+    box-shadow: inset 0 3px 6px rgba(4, 30, 18, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.35), 0 8px 16px -10px rgba(5, 35, 22, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ft-ring::before, .ft-ring::after { animation: none; }
+    .mud-button.mud-button-root:active { transform: none !important; }
+}
+@media (forced-colors: active) {
+    .mud-button.mud-button-root.ft-ring { border: 2px solid; }
+    .ft-ring::before, .ft-ring::after { display: none; }
+}
