@@ -2541,6 +2541,22 @@ img.ft-photo { color: transparent; font-size: 0; }
     line-height: 1.45;
 }
 .ft-relationships-toggle { text-transform: none !important; font-weight: 600; }
+.ft-photos-save-note { font-size: 12px; color: var(--ft-gray-500); margin-top: 3px; }
+/* html and body both set overflow (top of this file), which makes body a scroll box that never
+   scrolls, so nothing inside it can stick. Undone here for the form pages only. */
+body:has(.ft-person-form) { overflow: visible; }
+.ft-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--ft-surface);
+    border-top: 1px solid var(--ft-line-border);
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08);
+}
 @media (max-width: 600px) {
     /* Two pickers side by side don't fit a phone. */
     .ft-person-form .ft-relationships-grid { grid-template-columns: 1fr !important; }

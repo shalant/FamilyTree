@@ -2,6 +2,16 @@
 
 ---
 
+## Edit person: photos and Save (found 2026-12-14)
+
+- [x] The chosen profile photo saves at once, like the upload itself. Before, the card said it was set
+      but it was lost unless "Save changes" was pressed (2026-12-14, branch `fix/edit-page-photo-save`).
+- [x] Cancel and Save are pinned to the bottom of the window on Add and Edit person.
+- [ ] Restyle the buttons site-wide (five choices: https://claude.ai/artifact/TCUZ1Y5dmk3AdiBtokNwAr).
+- [ ] Maybe: two columns on desktop, to shorten the page.
+
+---
+
 ## Next up (2026-12-12)
 
 In order. Details are in the sections below.

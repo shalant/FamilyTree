@@ -54,6 +54,7 @@ else
                         LockRelationships="@(_access != PersonEditAccess.Full)"
                         AllPeople="_allPeople"
                         SubmitLabel="Save changes"
+                        SaveProfilePhoto="@(mediumId => PersonService.SetProfilePhotoAsync(Id, mediumId))"
                         OnSubmit="HandleSubmit"
                         OnCancel="@(() => Nav.NavigateTo("/"))" />
             @* Same margin:auto; max-width:680px as PersonForm's own root MudStack, so this
