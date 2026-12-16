@@ -1037,17 +1037,19 @@ html body #blazor-error-ui .dismiss {
 
 /* ── Person detail drawer (glass, matches appbar/hero/toolbar recipe) ───────── */
 .ft-person-drawer.mud-drawer {
-    background: rgba(247,245,240,0.78) !important;
-    backdrop-filter: blur(22px) saturate(160%);
-    -webkit-backdrop-filter: blur(22px) saturate(160%);
-    border-left: 0.5px solid rgba(255,255,255,0.3);
-    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.12);
+    /* 2026-12-14: more see-through (was .78, blur 22) so the tree's shapes show behind it,
+       with a faint green sheen at the top and a lit edge for a little more spice. */
+    background: linear-gradient(180deg, rgba(63,191,110,0.10), rgba(63,191,110,0) 38%), rgba(247,245,240,0.62) !important;
+    backdrop-filter: blur(14px) saturate(170%);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    border-left: 1px solid rgba(255,255,255,0.55);
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.14), inset 1px 0 0 rgba(255,255,255,0.35);
 }
 
 [data-theme="dark"] .ft-person-drawer.mud-drawer {
-    background: rgba(18, 20, 23, 0.82) !important;
-    border-left: 0.5px solid rgba(255, 255, 255, 0.08);
-    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.4);
+    background: linear-gradient(180deg, rgba(111,209,155,0.12), rgba(111,209,155,0) 38%), rgba(18, 20, 23, 0.64) !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.4), inset 1px 0 0 rgba(255,255,255,0.08);
 }
 
 /* ── Auth pages (Register, Login, Forgot password) ───────────────────────────── */
@@ -2552,7 +2554,8 @@ body:has(.ft-person-form) { overflow: visible; }
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px 12px;
+    /* No side padding: Save lines up with the card edge and the Delete button below it. */
+    padding: 10px 0;
     background: var(--ft-surface);
     border-top: 1px solid var(--ft-line-border);
     box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08);
@@ -2755,11 +2758,11 @@ body:has(.ft-person-form) { overflow: visible; }
 .mud-button.mud-button-filled.mud-button-filled-primary:not(:disabled) {
     background-image: linear-gradient(180deg, var(--ft-bevel-top) 0%, var(--ft-bevel-mid) 52%, var(--ft-bevel-bot) 100%);
     text-shadow: 0 1px 0 var(--ft-bevel-text-shadow);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(4, 30, 18, 0.35), 0 8px 16px -10px rgba(5, 35, 22, 0.75);
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.4), inset 0 -3px 5px -1px rgba(4, 30, 18, 0.35), 0 8px 16px -10px rgba(5, 35, 22, 0.75);
 }
 @media (hover: hover) {
     .mud-button.mud-button-filled.mud-button-filled-primary:not(:disabled):hover {
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(4, 30, 18, 0.35), 0 14px 22px -10px rgba(5, 35, 22, 0.8);
+        box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5), inset 0 -3px 5px -1px rgba(4, 30, 18, 0.35), 0 14px 22px -10px rgba(5, 35, 22, 0.8);
     }
 }
 .mud-button.mud-button-filled.mud-button-filled-primary:not(:disabled):active {
@@ -2778,8 +2781,8 @@ body:has(.ft-person-form) { overflow: visible; }
 
 .mud-button.mud-button-root.ft-ring {
     --ft-mix: 0%;
-    --ft-ring-speed: 3.5s;
-    --ft-ring-rest: #0d5b38, #3fbf6e, #f2b424, #3fbf6e, #0d5b38;
+    --ft-ring-speed: 7s;
+    --ft-ring-rest: #0d5b38, #3fbf6e, #9fe3b4, #3fbf6e, #0d5b38;
     --ft-loud-1: #11693f;
     --ft-loud-2: #ffc21f;
     --ft-loud-3: #ff7a3d;
@@ -2791,14 +2794,6 @@ body:has(.ft-person-form) { overflow: visible; }
     min-height: 44px;
     padding-left: 22px;
     padding-right: 22px;
-}
-.mud-button.mud-button-root.ft-ring--danger {
-    --ft-ring-rest: #7a1810, #e0554a, #f2a03d, #e0554a, #7a1810;
-    --ft-loud-1: #9c1d12;
-    --ft-loud-2: #ffab1f;
-    --ft-loud-3: #ff5a7a;
-    --ft-loud-4: #ff7a3d;
-    --ft-loud-5: #ffd15a;
 }
 .ft-ring::before,
 .ft-ring::after {
@@ -2832,16 +2827,51 @@ body:has(.ft-person-form) { overflow: visible; }
     opacity: 0;
     transition: opacity 0.25s;
 }
-.mud-button.mud-button-root.ft-ring:focus-visible { --ft-mix: 20%; --ft-ring-speed: 3.32s; }
+/* MudBlazor's outlined hover rule puts a thin border back; the ring is the only border. */
+.mud-button.mud-button-root.ft-ring:hover,
+.mud-button.mud-button-root.ft-ring:focus-visible,
+.mud-button.mud-button-root.ft-ring:active { border: 0; }
+.mud-button.mud-button-root.ft-ring:focus-visible { --ft-mix: 20%; --ft-ring-speed: 4.5s; }
 .ft-ring:focus-visible::after { opacity: 0.15; }
 @media (hover: hover) {
-    .mud-button.mud-button-root.ft-ring:hover { --ft-mix: 20%; --ft-ring-speed: 3.32s; }
+    .mud-button.mud-button-root.ft-ring:hover { --ft-mix: 20%; --ft-ring-speed: 4.5s; }
     .ft-ring:hover::after { opacity: 0.15; }
 }
 .mud-button.mud-button-root.ft-ring:active {
     background-image: linear-gradient(180deg, color-mix(in srgb, var(--ft-surface), var(--ft-press-shade) 18%), var(--ft-surface) 70%);
     box-shadow: inset 0 3px 6px rgba(4, 30, 18, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.35), 0 8px 16px -10px rgba(5, 35, 22, 0.75);
 }
+
+/* Nav bar and tree toolbar icon buttons: no ring, a green wash instead of MudBlazor's gray,
+   eased in over 0.35s on hover and focus, deeper with the same inset shading on press. */
+.ft-nav-desktop .mud-icon-button,
+.ft-nav-mobile .mud-icon-button,
+#ft-toolbar .mud-icon-button {
+    transition: background-color 0.35s ease-in-out, color 0.35s ease-in-out, box-shadow 0.35s ease-in-out, transform 0.35s ease-in-out;
+}
+@media (hover: hover) {
+    .ft-nav-desktop .mud-icon-button:hover:not(:disabled),
+    .ft-nav-mobile .mud-icon-button:hover:not(:disabled),
+    #ft-toolbar .mud-icon-button:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--ft-green-600, #1e7449) 18%, transparent);
+        color: var(--ft-green-700, #155c39);
+    }
+}
+.ft-nav-desktop .mud-icon-button:focus-visible,
+.ft-nav-mobile .mud-icon-button:focus-visible,
+#ft-toolbar .mud-icon-button:focus-visible {
+    background-color: color-mix(in srgb, var(--ft-green-600, #1e7449) 18%, transparent);
+}
+.ft-nav-desktop .mud-icon-button:active:not(:disabled),
+.ft-nav-mobile .mud-icon-button:active:not(:disabled),
+#ft-toolbar .mud-icon-button:active:not(:disabled) {
+    transform: scale(0.97);
+    background-color: color-mix(in srgb, var(--ft-green-600, #1e7449) 32%, transparent);
+    box-shadow: inset 0 3px 6px rgba(4, 30, 18, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+}
+[data-theme="dark"] .ft-nav-desktop .mud-icon-button:hover:not(:disabled),
+[data-theme="dark"] .ft-nav-mobile .mud-icon-button:hover:not(:disabled),
+[data-theme="dark"] #ft-toolbar .mud-icon-button:hover:not(:disabled) { color: var(--ft-bevel-top); }
 
 @media (prefers-reduced-motion: reduce) {
     .ft-ring::before, .ft-ring::after { animation: none; }

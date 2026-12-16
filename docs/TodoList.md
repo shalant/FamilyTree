@@ -7,10 +7,26 @@
 - [x] The chosen profile photo saves at once, like the upload itself. Before, the card said it was set
       but it was lost unless "Save changes" was pressed (2026-12-14, branch `fix/edit-page-photo-save`).
 - [x] Cancel and Save are pinned to the bottom of the window on Add and Edit person.
-- [x] Restyled the buttons: pills, lit bevel on the main action, turning ring on Invite and Delete
+- [x] Restyled the buttons: pills, lit bevel on the main action, turning ring on Invite (Delete is a quiet red outline, decided 2026-12-15), a green wash on the nav and toolbar icon buttons, and a glassier person panel
       (2026-12-14, branch `feat/button-style`; choice: https://claude.ai/artifact/MHrKp7TisMcRPtuEFqKSGK).
 - [ ] Look at the date picker, dialogs, dark mode and the phone layout by hand with the new buttons.
 - [ ] Maybe: two columns on desktop, to shorten the page.
+
+## Ideas from 2026-12-15 (not started)
+
+- [ ] **GEDCOM comparison tool.** A distant cousin (41, reached out to Doug's mother about Ancestry.com,
+      befriended on Facebook) could be a first outside tester and may share her Ancestry export. Build a
+      read-only "compare a GEDCOM file to our tree" that lists people and relationships she has that we
+      don't, and conflicts, without importing anything (bulk import stays off on purpose, see CLAUDE.md,
+      "Bulk Import: Deactivated"). Her file lists living people: never commit it (the repo is public) and
+      don't paste it into chats or artifacts. Treat Ancestry trees as leads, not facts. Don't copy DNA
+      match data or record images (their terms).
+- [ ] **A person's stories from their detail page**, with a clickable link in the Edit person page.
+      The side panel already lists a person's stories under "Stories"; decide what is missing (a page
+      of all their stories? a link from Edit to it?) before building.
+- [ ] **A photo can show more than one person.** Today a `Medium` belongs to one `Person` (cascade delete
+      on the person), so this means a many-to-many link, a migration, and rules for who may tag, who may
+      delete, and what happens when one tagged person is deleted. Needs a short design note first.
 
 ---
 
