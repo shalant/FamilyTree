@@ -1,7 +1,7 @@
 # A photo can show more than one person
 
-Status: built on `feat/photo-multiple-people` (2026-12-15), not yet merged or deployed. Decisions below are
-my proposals from the plan, not yet confirmed by Doug.
+Status: built on `feat/photo-multiple-people` (2026-12-15), not yet merged or deployed. Doug confirmed the
+rules below on 2026-12-15 and walked the media page by hand locally (tag, untag, profile-photo clear).
 
 ## Design
 
