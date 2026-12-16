@@ -1138,6 +1138,13 @@ html body #blazor-error-ui .dismiss {
     letter-spacing: 0.02em;
 }
 
+.ft-draft-note {
+    font-size: 13px;
+    color: var(--ft-text-secondary);
+    margin-top: 6px;
+    line-height: 1.4;
+}
+
 .ft-required {
     color: var(--mud-palette-error, #f44336);
 }

@@ -178,8 +178,11 @@ deployed and Google sign-in is published. Story first, account invite only after
 - [ ] List every place she could stop or be unsure. Fix in that order.
 
 **Phase 2: fix the page and email** (from reading the code 2026-12-12; confirm in phase 1)
-- [ ] Don't lose her words: the page is Blazor Server, so a dropped connection or app switch
-      may wipe the text. Keep a draft in the browser. Highest priority if phase 1 shows loss.
+- [x] Don't lose her words: the page is Blazor Server, so a dropped connection or app switch
+      may wipe the text. Draft kept in the browser's localStorage as she types (`ftDraft` in
+      `ftUtils.js`, keyed by invite token), restored on reload, cleared only after a saved
+      submit (2026-12-15, branch `feat/story-draft-saving`). Not yet tried on a real phone:
+      confirm in phase 1 by leaving the app mid-sentence and coming back.
 - [ ] One box and one button: fill in her name from the invite, drop or hide "Title", larger
       text and controls.
 - [ ] Show the question (the personal note) and the photo above the box, not only in the email.

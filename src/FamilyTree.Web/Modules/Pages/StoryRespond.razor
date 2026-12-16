@@ -13,6 +13,7 @@
 
 @inject IStoryInviteService StoryInviteService
 @inject NavigationManager Nav
+@inject IJSRuntime Js
 
 <PageTitle>Share a memory — ArborKin</PageTitle>
 
@@ -150,6 +151,7 @@
                           Placeholder="So we know who to thank"
                           Variant="Variant.Outlined"
                           Margin="Margin.Dense"
+                          UserAttributes='Draft("name")'
                           Disabled="_saving"
                           Class="mb-3" />
 
@@ -159,6 +161,7 @@
                           Variant="Variant.Outlined"
                           Margin="Margin.Dense"
                           MaxLength="300"
+                          UserAttributes='Draft("title")'
                           Disabled="_saving"
                           Class="mb-3" />
 
@@ -168,7 +171,16 @@
                           Variant="Variant.Outlined"
                           Lines="8"
                           MaxLength="10000"
+                          UserAttributes='Draft("body")'
                           Disabled="_saving" />
+            @if (_restored)
+            {
+                <div class="ft-draft-note" role="status">We kept what you had already written.</div>
+            }
+            else if (_draftWorks)
+            {
+                <div class="ft-draft-note">What you type is kept on this phone until you share it.</div>
+            }
 
             <MudButton Variant="Variant.Filled" Color="Color.Primary"
                        FullWidth="true" Class="mt-4"
@@ -196,6 +208,56 @@
     private StoryInviteValidationDto? _validation;
     private readonly StoryInviteResponseDto _response = new();
     private StoryDto? _story;
+
+    // A draft lives in the browser, not the server: this page is Blazor Server, so a dropped
+    // connection (a phone leaving the app to check a text) or a deploy ends the circuit and
+    // reloads the page with an empty box. ftUtils.js saves each keystroke to localStorage
+    // on its own, so it works even while the connection is down.
+    private bool _draftChecked;
+    private bool _draftWorks;
+    private bool _restored;
+
+    private string DraftKey => "ft-draft:story:" + Token;
+
+    private Dictionary<string, object?> Draft(string field) => new()
+    {
+        ["data-ft-draft"] = field,
+        ["data-ft-draft-key"] = DraftKey,
+    };
+
+    public sealed record SavedDraft(string? Name, string? Title, string? Body);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_draftChecked || _loading || _submitted || _validation?.IsValid != true) return;
+        _draftChecked = true;
+
+        try
+        {
+            _draftWorks = await Js.InvokeAsync<bool>("ftDraft.works");
+            if (!_draftWorks) return;
+
+            var saved = await Js.InvokeAsync<SavedDraft?>("ftDraft.load", DraftKey);
+            // Never overwrite words typed in the moment before the draft came back.
+            if (saved != null && string.IsNullOrEmpty(_response.Body))
+            {
+                if (string.IsNullOrEmpty(_response.AuthorName)) _response.AuthorName = saved.Name ?? "";
+                if (string.IsNullOrEmpty(_response.Title)) _response.Title = saved.Title;
+                _response.Body = saved.Body ?? "";
+                _restored = !string.IsNullOrWhiteSpace(saved.Body);
+            }
+        }
+        catch (JSException) { /* storage blocked: the page works without a draft */ }
+        catch (JSDisconnectedException) { }
+        StateHasChanged();
+    }
+
+    private async Task ClearDraftAsync()
+    {
+        try { await Js.InvokeVoidAsync("ftDraft.clear", DraftKey); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -229,6 +291,8 @@
         if (_story != null)
         {
             _submitted = true;
+            // Only once the story is saved: a failed submit must keep the words.
+            await ClearDraftAsync();
         }
     }
 }
