@@ -210,16 +210,13 @@
                             Stories
                         </div>
                         <div style="display:flex; align-items:center; gap:12px;">
-                            <button style="display:flex; align-items:center; gap:4px;
-                                font-size:12px; color:var(--ft-green-600); border:none;
-                                background:transparent; cursor:pointer; padding:0;
-                                font-family:var(--ft-font-body);"
-                                    @onclick="InviteStory"
-                                    title="Invite someone to share a memory">
-                                <MudIcon Icon="@Icons.Material.Outlined.MailOutline"
-                                         Style="font-size:15px;" />
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                       Class="ft-ring" Ripple="false"
+                                       StartIcon="@Icons.Material.Outlined.MailOutline"
+                                       OnClick="InviteStory"
+                                       title="Invite someone to share a memory">
                                 Invite
-                            </button>
+                            </MudButton>
                             <button style="display:flex; align-items:center; gap:4px;
                                 font-size:12px; color:var(--ft-green-600); border:none;
                                 background:transparent; cursor:pointer; padding:0;
@@ -339,8 +336,9 @@
                            OnClick="() => OnFocusPerson.InvokeAsync(Person)">
                     Focus tree here
                 </MudButton>
-                <MudButton Variant="Variant.Text" FullWidth="true"
+                <MudButton Variant="Variant.Outlined" FullWidth="true"
                            Color="Color.Error"
+                           Class="mt-2"
                            StartIcon="@Icons.Material.Outlined.DeleteOutline"
                            OnClick="() => OnDelete.InvokeAsync(Person)">
                     Delete
