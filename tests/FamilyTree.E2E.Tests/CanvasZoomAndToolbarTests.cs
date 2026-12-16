@@ -65,5 +65,17 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         var box = (await toolbar.BoundingBoxAsync())!;
         Assert.InRange(box.X, 0, 1000 - box.Width);
         Assert.InRange(box.Y, 0, 450 - box.Height + 1);
+
+        // Found live 2026-12-14: Save sat at the foot of the long person form, off screen. The bar
+        // that pins it was at first defeated by the site-wide overflow rule on body, which only a
+        // real browser shows. Checked here to reuse the sign-in: this app allows five per 15 minutes.
+        await page.GotoAsync($"{Fixture.BaseUrl}/people/{focus}/edit");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        var save = page.GetByRole(AriaRole.Button, new() { Name = "Save changes" });
+        foreach (var (width, height) in new[] { (1280, 720), (390, 740) })
+        {
+            await page.SetViewportSizeAsync(width, height);
+            await Expect(save).ToBeInViewportAsync();
+        }
     }
 }

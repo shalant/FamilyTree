@@ -1,4 +1,5 @@
 ﻿@using FamilyTree.Core.Services
+@using FamilyTree.Shared
 @using FamilyTree.Shared.DTOs.Medium
 @using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Shared.Enums
@@ -142,6 +143,10 @@
                             <span style="color:var(--ft-gray-400);">Will be set from first upload</span>
                         }
                     </div>
+                    @if (EditingId.HasValue)
+                    {
+                        <div class="ft-photos-save-note">Photos save as soon as you add or choose them.</div>
+                    }
                 </div>
             </div>
 
@@ -166,7 +171,7 @@
                                     @if (!isPrimary)
                                     {
                                         <button type="button" class="ft-photo-tile__action ft-photo-tile__action--primary"
-                                                @onclick="@(() => SetPrimary(photo.Url))">
+                                                @onclick="@(() => ChooseProfileAsync(photo))">
                                             Use as profile
                                         </button>
                                     }
@@ -525,6 +530,14 @@
                       Variant="Variant.Outlined" />
     </MudPaper>
 
+    @* Pinned to the bottom of the window: at the foot of this long form, Save was off screen and
+       easy to miss (found live 2026-12-14). Anything Save has to say sits with it. *@
+    <div class="ft-form-actions">
+    @if (_firstNameError.Length > 0 || _lastNameError.Length > 0)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true">Add a first and last name to save.</MudAlert>
+    }
+
     @if (_plausibilityErrors.Count > 0)
     {
         <MudAlert Severity="Severity.Error" Class="ft-plausibility-errors">
@@ -552,15 +565,14 @@
     }
 
     <!-- Actions -->
-    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center"
-              Style="border-top:0.5px solid var(--ft-line-border); padding-top:8px;">
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
         <MudButton Variant="Variant.Text"
                    OnClick="() => OnCancel.InvokeAsync()">
             Cancel
         </MudButton>
 
-        <MudButton Color="Color.Primary" Variant="Variant.Filled"
-                   Style="min-width:140px;"
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Large"
+                   Style="min-width:200px;"
                    OnClick="Submit">
             @if (_saving)
             {
@@ -569,6 +581,7 @@
             @(WarningsAwaitConfirmation ? "Save anyway" : SubmitLabel)
         </MudButton>
     </MudStack>
+    </div>
 
 </MudStack>
 
@@ -581,6 +594,8 @@
     [Parameter] public string SubmitLabel { get; set; } = "Save";
     [Parameter] public EventCallback<PersonUpsertDto> OnSubmit { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
+    /// <summary>Edit mode: stores the chosen profile photo at once, as the upload itself already is.</summary>
+    [Parameter] public Func<Guid, Task<ServiceResponse>>? SaveProfilePhoto { get; set; }
 
     // ── person fields ──────────────────────────────────────────────
     private bool _saving;
@@ -727,7 +742,7 @@
                     {
                         _existingPhotos.Insert(0, result.Data!);
                         if (string.IsNullOrEmpty(_photoUrl))
-                            _photoUrl = result.Data!.Url;
+                            await ChooseProfileAsync(result.Data!);
                     }
                     else
                     {
@@ -787,7 +802,12 @@
             {
                 _existingPhotos.Remove(photo);
                 if (_photoUrl == photo.Url)
-                    _photoUrl = _existingPhotos.FirstOrDefault()?.Url ?? "";
+                {
+                    // The service has already cleared it; pick the next one.
+                    ShowProfile("");
+                    if (_existingPhotos.FirstOrDefault() is { } next)
+                        await ChooseProfileAsync(next);
+                }
             }
             else
             {
@@ -796,7 +816,29 @@
         }
     }
 
-    private void SetPrimary(string url) => _photoUrl = url;
+    private async Task ChooseProfileAsync(MediumDto photo)
+    {
+        if (SaveProfilePhoto is not null)
+        {
+            var result = await SaveProfilePhoto(photo.Id);
+            if (!result.Success)
+            {
+                _uploadError = result.Message;
+                Toast.Error(result.Message);
+                return;
+            }
+        }
+        ShowProfile(photo.Url);
+    }
+
+    // Initial too: a re-render of the page refills the fields from it, and Save must not then
+    // put the old photo back.
+    private void ShowProfile(string url)
+    {
+        _photoUrl = url;
+        if (Initial is not null)
+            Initial.ProfilePhotoUrl = url.Length > 0 ? url : null;
+    }
 
     private void RemovePending(int idx)
     {
