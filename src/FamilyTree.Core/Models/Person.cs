@@ -43,6 +43,7 @@ public partial class Person
 
     // CORRECT: One-to-many
     public virtual ICollection<Medium> Media { get; set; } = new List<Medium>();
+    public virtual ICollection<MediumPerson> MediumTags { get; set; } = new List<MediumPerson>();
 
     public virtual ICollection<Relationship> RelationshipPersonAs { get; set; } = new List<Relationship>();
     public virtual ICollection<Relationship> RelationshipPersonBs { get; set; } = new List<Relationship>();

@@ -21,4 +21,17 @@ public partial class Medium
     public byte[]? RowVersion { get; set; }
 
     public virtual Person Person { get; set; } = null!;
+
+    /// <summary>Everyone in the photo, owner included. See docs/FutureFeatures/photo-multiple-people.md.</summary>
+    public virtual ICollection<MediumPerson> People { get; set; } = new List<MediumPerson>();
+}
+
+/// <summary>One person shown in one photo.</summary>
+public class MediumPerson
+{
+    public Guid MediumId { get; set; }
+    public Guid PersonId { get; set; }
+
+    public virtual Medium Medium { get; set; } = null!;
+    public virtual Person Person { get; set; } = null!;
 }

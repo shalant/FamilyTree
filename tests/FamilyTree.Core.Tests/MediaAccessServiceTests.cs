@@ -78,7 +78,7 @@ public class MediaAccessServiceTests
         await using var ctx = _db.CreateDbContext();
         ctx.Media.Add(new Medium
         {
-            Id = Guid.NewGuid(), PersonId = personId, Url = Blob + name, FileName = name,
+            Id = Guid.NewGuid(), PersonId = personId, People = { new MediumPerson { PersonId = personId } }, Url = Blob + name, FileName = name,
             MimeType = mime, Type = "photo", CreatedAt = DateTime.UtcNow,
         });
         await ctx.SaveChangesAsync();

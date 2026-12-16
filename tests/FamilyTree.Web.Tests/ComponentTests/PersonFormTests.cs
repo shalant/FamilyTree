@@ -162,6 +162,9 @@ class FakeMediumServiceForPersonForm : IMediumService
         => throw new NotImplementedException();
     public Task<ServiceResponse<MediumDto>> UpdateAsync(Guid id, MediumUpsertDto dto, CancellationToken ct = default)
         => throw new NotImplementedException();
+    public Task<ServiceResponse<MediumDto>> SetPeopleAsync(Guid id, IReadOnlyCollection<Guid> personIds, CancellationToken ct = default)
+        => Task.FromResult(ServiceResponse<MediumDto>.Fail("not used"));
+
     public Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default)
         => throw new NotImplementedException();
 }

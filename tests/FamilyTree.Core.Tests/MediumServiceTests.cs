@@ -63,7 +63,7 @@ public class MediumServiceTests
             });
             ctx.Media.Add(new Medium
             {
-                Id = mediumId, PersonId = personId, Url = url, FileName = "a.jpg",
+                Id = mediumId, PersonId = personId, People = { new MediumPerson { PersonId = personId } }, Url = url, FileName = "a.jpg",
                 MimeType = "image/jpeg", Type = "photo", CreatedBy = uploader,
             });
             await ctx.SaveChangesAsync();
@@ -99,7 +99,7 @@ public class MediumServiceTests
             ctx.People.Add(new Person { Id = personId, FirstName = "Test", LastName = "Person", FamilyId = familyId });
             ctx.Media.Add(new Medium
             {
-                Id = mediumId, PersonId = personId, Url = "https://fake-blob/a.jpg", FileName = "a.jpg",
+                Id = mediumId, PersonId = personId, People = { new MediumPerson { PersonId = personId } }, Url = "https://fake-blob/a.jpg", FileName = "a.jpg",
                 MimeType = "image/jpeg", Type = "photo", CreatedBy = uploaderRecorded ? uploader : null,
             });
             await ctx.SaveChangesAsync();

@@ -17,7 +17,7 @@ namespace FamilyTree.Core.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -297,6 +297,21 @@ namespace FamilyTree.Core.Migrations
                     b.HasIndex("PersonId");
 
                     b.ToTable("Media");
+                });
+
+            modelBuilder.Entity("FamilyTree.Core.Models.MediumPerson", b =>
+                {
+                    b.Property<Guid>("MediumId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("MediumId", "PersonId");
+
+                    b.HasIndex("PersonId");
+
+                    b.ToTable("MediaPeople");
                 });
 
             modelBuilder.Entity("FamilyTree.Core.Models.PasswordResetRequest", b =>
@@ -988,6 +1003,25 @@ namespace FamilyTree.Core.Migrations
                     b.Navigation("Person");
                 });
 
+            modelBuilder.Entity("FamilyTree.Core.Models.MediumPerson", b =>
+                {
+                    b.HasOne("FamilyTree.Core.Models.Medium", "Medium")
+                        .WithMany("People")
+                        .HasForeignKey("MediumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FamilyTree.Core.Models.Person", "Person")
+                        .WithMany("MediumTags")
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Medium");
+
+                    b.Navigation("Person");
+                });
+
             modelBuilder.Entity("FamilyTree.Core.Models.Person", b =>
                 {
                     b.HasOne("FamilyTree.Core.Models.Family", "Family")
@@ -1180,9 +1214,16 @@ namespace FamilyTree.Core.Migrations
                     b.Navigation("People");
                 });
 
+            modelBuilder.Entity("FamilyTree.Core.Models.Medium", b =>
+                {
+                    b.Navigation("People");
+                });
+
             modelBuilder.Entity("FamilyTree.Core.Models.Person", b =>
                 {
                     b.Navigation("Media");
+
+                    b.Navigation("MediumTags");
 
                     b.Navigation("RelationshipPersonAs");
 

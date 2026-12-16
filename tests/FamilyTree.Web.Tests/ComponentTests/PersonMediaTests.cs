@@ -40,6 +40,23 @@ public class PersonMediaTests : ComponentTestBase
         people.Updates.Should().BeEmpty();
     }
 
+    // Who is in a photo is changed by the uploader or an admin, the same people who may
+    // delete it, so a Member looking at someone else's photo isn't offered the button.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhosInIt_IsOfferedOnlyToWhoMayChangeThePhoto(bool canChange)
+    {
+        Services.AddSingleton<IPersonService>(new FakePersonServiceForMedia(
+            new PersonDto { Id = PersonId, FirstName = "Ada", LastName = "Arden" }));
+        Services.AddSingleton<IMediumService>(new FakeMediumServiceForMedia { CanDelete = canChange });
+        RenderComponent<MudPopoverProvider>();
+
+        var cut = RenderComponent<PersonMedia>(p => p.Add(x => x.Id, PersonId));
+
+        cut.FindAll("button").Any(b => b.TextContent.Contains("Who's in it")).Should().Be(canChange);
+    }
+
     [Fact]
     [Trait("Category", "Regression")]
     public async Task UnreadablePhoto_ShowsPlainToast_AndTellsTheAdmin()
@@ -233,6 +250,9 @@ class FakeMediumServiceForMedia : IMediumService
         => Upload ?? throw new NotImplementedException();
     public Task<ServiceResponse<MediumDto>> UpdateAsync(Guid id, MediumUpsertDto dto, CancellationToken ct = default)
         => throw new NotImplementedException();
+    public Task<ServiceResponse<MediumDto>> SetPeopleAsync(Guid id, IReadOnlyCollection<Guid> personIds, CancellationToken ct = default)
+        => Task.FromResult(ServiceResponse<MediumDto>.Fail("not used"));
+
     public Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default)
         => throw new NotImplementedException();
 }

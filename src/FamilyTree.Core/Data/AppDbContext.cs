@@ -1,4 +1,4 @@
-using FamilyTree.Core.Models;
+﻿using FamilyTree.Core.Models;
 using FamilyTree.Shared.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -13,6 +13,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Person> People => Set<Person>();
     public DbSet<Relationship> Relationships => Set<Relationship>();
     public DbSet<Medium> Media => Set<Medium>();
+    public DbSet<MediumPerson> MediaPeople => Set<MediumPerson>();
     public DbSet<AppUser> AppUsers => Users;   // alias — code that uses ctx.AppUsers still works
     public DbSet<UserFamily> UserFamilies => Set<UserFamily>();
     public DbSet<UserInvite> UserInvites => Set<UserInvite>();
@@ -123,6 +124,22 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany(p => p.Media)
                 .HasForeignKey(m => m.PersonId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── MEDIUM PERSON (who is in a photo) ─────────────────────────────────
+        // A tag is live only while both its photo and its person are, so a deleted person's
+        // tags drop out of every query and come back when they are restored. People are
+        // never hard-deleted. The Person side is NoAction: a second cascade path from
+        // Person (already one through Medium.PersonId) is refused by SQL Server.
+        modelBuilder.Entity<MediumPerson>(e =>
+        {
+            e.HasKey(t => new { t.MediumId, t.PersonId });
+            e.HasQueryFilter(t => t.Medium.DeletedAt == null && t.Person.DeletedAt == null);
+            e.HasOne(t => t.Medium).WithMany(m => m.People)
+                .HasForeignKey(t => t.MediumId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany(p => p.MediumTags)
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
         });
 
         // ── APP USER ──────────────────────────────────────────────────────────
