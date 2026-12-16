@@ -89,6 +89,43 @@ document.getElementById('ft-reconnect-reload-now')?.addEventListener('click', ()
     }).observe(modal, { attributes: true, attributeFilter: ['class'] });
 })();
 
+// Browser-side drafts for the story page (docs: StoryRespond). A document-level listener, not a
+// Blazor event, so words are kept even when the SignalR connection is down. Fields opt in with
+// data-ft-draft="<field>" and data-ft-draft-key="<key>"; CSP has no 'unsafe-inline', so this
+// has to live in a file.
+window.ftDraft = (function () {
+    const store = () => { try { return window.localStorage; } catch (e) { return null; } };
+    const name = (key, field) => key + ':' + field;
+    document.addEventListener('input', (e) => {
+        const t = e.target, s = store();
+        if (!s || !t || !t.dataset || !t.dataset.ftDraft || !t.dataset.ftDraftKey) return;
+        try {
+            if (t.value) s.setItem(name(t.dataset.ftDraftKey, t.dataset.ftDraft), t.value);
+            else s.removeItem(name(t.dataset.ftDraftKey, t.dataset.ftDraft));
+        } catch (err) { /* storage full or blocked: carry on without a draft */ }
+    });
+    return {
+        works: () => {
+            const s = store();
+            if (!s) return false;
+            try { s.setItem('ft-draft:probe', '1'); s.removeItem('ft-draft:probe'); return true; }
+            catch (e) { return false; }
+        },
+        load: (key) => {
+            const s = store();
+            if (!s) return null;
+            const get = (f) => s.getItem(name(key, f));
+            const draft = { name: get('name'), title: get('title'), body: get('body') };
+            return draft.name || draft.title || draft.body ? draft : null;
+        },
+        clear: (key) => {
+            const s = store();
+            if (!s) return;
+            ['name', 'title', 'body'].forEach((f) => s.removeItem(name(key, f)));
+        },
+    };
+})();
+
 window.ftSvgToPng = async (svgContent, filename) => {
     const parser = new DOMParser();
     const svgEl  = parser.parseFromString(svgContent, 'image/svg+xml').documentElement;
