@@ -1,9 +1,12 @@
-namespace FamilyTree.Shared.DTOs.Medium;
+﻿namespace FamilyTree.Shared.DTOs.Medium;
 
 public class MediumDto
 {
     public Guid Id { get; set; }
+    /// <summary>The owner: who it was uploaded for.</summary>
     public Guid PersonId { get; set; }
+    /// <summary>Everyone in the photo, owner included.</summary>
+    public List<Guid> PersonIds { get; set; } = new();
     public string Url { get; set; } = "";
     public string FileName { get; set; } = "";
     public string? Caption { get; set; }

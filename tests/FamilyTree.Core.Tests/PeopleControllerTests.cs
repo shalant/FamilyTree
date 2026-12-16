@@ -476,7 +476,7 @@ public class PersonServiceTests
         await using var ctx = factory.CreateDbContext();
         var medium = new Medium
         {
-            Id = Guid.NewGuid(), PersonId = personId, Url = url, FileName = "p.jpg",
+            Id = Guid.NewGuid(), PersonId = personId, People = { new MediumPerson { PersonId = personId } }, Url = url, FileName = "p.jpg",
             MimeType = "image/jpeg", Type = "photo", CreatedAt = DateTime.UtcNow,
         };
         ctx.Media.Add(medium);

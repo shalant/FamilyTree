@@ -149,6 +149,10 @@ else
                             {
                                 <div class="ft-photo-tile__caption">@photo.Caption</div>
                             }
+                            @if (OthersIn(photo) is { Length: > 0 } others)
+                            {
+                                <div class="ft-photo-tile__caption">With @others</div>
+                            }
                             @* Always visible (UX/UI review E1): the old hover overlay hid Edit and Delete from
                                a phone. A photo that won't load can't be a profile photo, but can be removed. *@
                             <div class="ft-photo-tile__actions">
@@ -164,6 +168,14 @@ else
                                         @onclick="@(() => EditPhoto(photo))">
                                     @CaptionVerb(photo) caption
                                 </button>
+                                @if (photo.CanDelete)
+                                {
+                                    <button type="button" class="ft-photo-tile__action"
+                                            aria-label="@($"Who is in this photo: {PhotoName(photo)}")"
+                                            @onclick="@(() => EditPeople(photo))">
+                                        Who's in it
+                                    </button>
+                                }
                                 @if (photo.CanDelete)
                                 {
                                     <button type="button" class="ft-photo-tile__action ft-photo-tile__action--remove"
@@ -369,6 +381,7 @@ else
         // Set by the <img> @onerror; swaps the tile for a "couldn't be loaded" placeholder.
         public bool Broken { get; set; }
         public bool CanDelete { get; set; }
+        public List<Guid> PersonIds { get; set; } = [];
     }
 
     // ── Records ──────────────────────────────────────────────────────────
@@ -433,9 +446,17 @@ else
                     Url = m.Url,
                     FileName = m.FileName,
                     Caption = m.Caption,
-                    CanDelete = m.CanDelete
+                    CanDelete = m.CanDelete,
+                    PersonIds = m.PersonIds,
                 })
                 .ToList();
+
+            // Names for the "With ..." line, only when some photo has someone else in it.
+            if (_photos.Any(p => p.PersonIds.Count > 1))
+            {
+                var all = await PersonService.GetAllAsync();
+                if (all.Success) _everyone = all.Data!;
+            }
 
             _records = mediaResult.Data!
                 .Where(m => m.Type == "record")
@@ -539,6 +560,49 @@ else
         };
         await DialogService.ShowAsync<PhotoViewerDialog>("", parameters,
             new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
+    }
+
+    // Everyone in the family, loaded the first time "Who's in it" is opened.
+    private List<PersonDto>? _everyone;
+
+    private string OthersIn(PhotoItem photo) => _everyone is null ? "" : string.Join(", ",
+        _everyone.Where(p => p.Id != Id && photo.PersonIds.Contains(p.Id)).Select(p => p.FullName));
+
+    private async Task EditPeople(PhotoItem photo)
+    {
+        if (_everyone is null)
+        {
+            var all = await PersonService.GetAllAsync();
+            if (!all.Success)
+            {
+                Toast.Error($"Couldn't load the family: {all.Message}");
+                return;
+            }
+            _everyone = all.Data!;
+        }
+
+        var parameters = new DialogParameters<PhotoPeopleDialog>
+        {
+            { x => x.People, _everyone },
+            { x => x.Selected, photo.PersonIds.ToList() },
+        };
+        var dialog = await DialogService.ShowAsync<PhotoPeopleDialog>("Who's in this photo", parameters);
+        var result = await dialog.Result;
+        if (result is not { Canceled: false } || result.Data is not List<Guid> chosen) return;
+
+        var update = await MediumService.SetPeopleAsync(photo.Id, chosen);
+        if (!update.Success)
+        {
+            Toast.Error($"Couldn't change who is in this photo: {update.Message}");
+            return;
+        }
+
+        photo.PersonIds = update.Data!.PersonIds;
+        Toast.Success("Photo updated");
+        // Someone dropped from the photo can be this page's person: it leaves their gallery.
+        if (!photo.PersonIds.Contains(Id))
+            _photos.Remove(photo);
+        StateHasChanged();
     }
 
     private async Task EditPhoto(PhotoItem photo)

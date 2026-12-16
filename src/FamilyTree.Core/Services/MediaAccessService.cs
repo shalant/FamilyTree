@@ -1,4 +1,4 @@
-using FamilyTree.Core.Data;
+﻿using FamilyTree.Core.Data;
 using FamilyTree.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -56,7 +56,7 @@ public class MediaAccessService(
 
             var suffix = "/" + name;
             var medium = await ctx.Media
-                .Where(m => m.Url.EndsWith(suffix) && visible.Any(p => p.Id == m.PersonId))
+                .Where(m => m.Url.EndsWith(suffix) && ctx.MediaPeople.Any(t => t.MediumId == m.Id && visible.Any(p => p.Id == t.PersonId)))
                 .Select(m => new { m.Url, m.MimeType })
                 .FirstOrDefaultAsync(ct);
 

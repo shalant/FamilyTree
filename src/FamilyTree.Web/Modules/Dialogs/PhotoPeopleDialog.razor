@@ -1,0 +1,47 @@
+@using FamilyTree.Shared.DTOs.Person
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <div class="ft-field-label">Who is in this photo?</div>
+        <MudSelect T="Guid"
+                   MultiSelection="true"
+                   SelectedValues="_selected"
+                   SelectedValuesChanged="OnSelectedChanged"
+                   MultiSelectionTextFunc="@(_ => Summary())"
+                   Label="People"
+                   Variant="Variant.Outlined"
+                   AnchorOrigin="Origin.BottomCenter">
+            @foreach (var person in People.OrderBy(p => p.LastName).ThenBy(p => p.FirstName))
+            {
+                <MudSelectItem T="Guid" Value="@person.Id">@person.FullName</MudSelectItem>
+            }
+        </MudSelect>
+        @if (_selected.Count == 0)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">Pick at least one person.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(_selected.Count == 0)" OnClick="Submit">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public List<PersonDto> People { get; set; } = [];
+    [Parameter] public List<Guid> Selected { get; set; } = [];
+
+    private HashSet<Guid> _selected = [];
+
+    protected override void OnParametersSet() => _selected = [.. Selected];
+
+    private void OnSelectedChanged(IEnumerable<Guid> values) => _selected = [.. values];
+
+    private string Summary() => string.Join(", ",
+        People.Where(p => _selected.Contains(p.Id)).Select(p => p.FullName));
+
+    private void Cancel() => MudDialog.Cancel();
+    private void Submit() => MudDialog.Close(_selected.ToList());
+}

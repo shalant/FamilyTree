@@ -24,9 +24,11 @@
 - [ ] **A person's stories from their detail page**, with a clickable link in the Edit person page.
       The side panel already lists a person's stories under "Stories"; decide what is missing (a page
       of all their stories? a link from Edit to it?) before building.
-- [ ] **A photo can show more than one person.** Today a `Medium` belongs to one `Person` (cascade delete
-      on the person), so this means a many-to-many link, a migration, and rules for who may tag, who may
-      delete, and what happens when one tagged person is deleted. Needs a short design note first.
+- [x] **A photo can show more than one person** (2026-12-15, branch `feat/photo-multiple-people`). `MediaPeople`
+      join table (migration `AddMediumPeople` backfills one row per photo), "Who's in it" on each photo tile, and
+      the design note `docs/FutureFeatures/photo-multiple-people.md`. Not merged or deployed yet: check the
+      migration on a copy of prod data first, confirm the rules in the note, then deploy.
+- [ ] Offer the "who's in it" picker on the upload screen itself, not only after upload.
 
 ---
 

@@ -119,7 +119,7 @@ public class CrossTenantMatrixTests
         ctx.Relationships.AddRange(relB, relCross);
         w.RelB = relB.Id; w.RelCrossLegacy = relCross.Id;
 
-        var mediumB = new Medium { Id = Guid.NewGuid(), PersonId = w.B1, Url = "https://fake-blob/b1.jpg", FileName = "b1.jpg", MimeType = "image/jpeg", Type = "photo", CreatedAt = now };
+        var mediumB = new Medium { Id = Guid.NewGuid(), PersonId = w.B1, People = { new MediumPerson { PersonId = w.B1 } }, Url = "https://fake-blob/b1.jpg", FileName = "b1.jpg", MimeType = "image/jpeg", Type = "photo", CreatedAt = now };
         ctx.Media.Add(mediumB);
         w.MediumB = mediumB.Id;
 
@@ -653,6 +653,36 @@ public class CrossTenantMatrixTests
         var r = await MediumSvc(w, w.As(c)).DeleteAsync(w.MediumB);
         r.Success.Should().BeFalse();
         (await Read(w, ctx => ctx.Media.AnyAsync(m => m.Id == w.MediumB))).Should().BeTrue();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    public async Task Medium_SetPeopleAsync_FamilyBMedium_Fails(Caller c)
+    {
+        var w = await SeedAsync();
+        var r = await MediumSvc(w, w.As(c)).SetPeopleAsync(w.MediumB, [w.B1, w.B2]);
+        r.Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.MediaPeople.CountAsync(t => t.MediumId == w.MediumB))).Should().Be(1);
+    }
+
+    // A photo can't be handed to another family by tagging one of their people in it, and
+    // a family-A person can't be added to family B's photo from the B side either.
+    [Fact]
+    public async Task Medium_SetPeopleAsync_AddingAPersonFromAnotherFamily_Fails()
+    {
+        var w = await SeedAsync();
+        var admin = new FakeCurrentUserService { UserId = w.AdminB, FamilyId = w.FamilyB, IsAdmin = true };
+        var r = await MediumSvc(w, admin).SetPeopleAsync(w.MediumB, [w.B1, w.A1]);
+        r.Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.MediaPeople.CountAsync(t => t.MediumId == w.MediumB))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Medium_SetPeopleAsync_PositiveControl_FamilyBAdminAndSuperUser()
+    {
+        var w = await SeedAsync();
+        var admin = new FakeCurrentUserService { UserId = w.AdminB, FamilyId = w.FamilyB, IsAdmin = true };
+        (await MediumSvc(w, admin).SetPeopleAsync(w.MediumB, [w.B1, w.B2])).Success.Should().BeTrue();
+        (await MediumSvc(w, w.SuperUser).SetPeopleAsync(w.MediumB, [w.B2])).Success.Should().BeTrue();
     }
 
     // ── StoryService ────────────────────────────────────────────────────────────

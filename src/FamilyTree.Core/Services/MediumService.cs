@@ -33,6 +33,47 @@ public class MediumService(
             .Select(p => p.Id);
     }
 
+    // A photo is visible when a living person tagged in it is visible. Everyone tagged is in
+    // one family (CheckSameFamilyAsync), so this never exposes a photo across families, and a
+    // photo outlives its owner being deleted while anyone else in it remains.
+    // docs/FutureFeatures/photo-multiple-people.md
+    private IQueryable<Medium> VisibleMedia(AppDbContext ctx)
+    {
+        var visible = VisiblePersonIds(ctx);
+        return ctx.Media.Where(m => ctx.MediaPeople.Any(t => t.MediumId == m.Id && visible.Contains(t.PersonId)));
+    }
+
+    private static async Task<Dictionary<Guid, List<Guid>>> LoadTagsAsync(
+        AppDbContext ctx, IReadOnlyCollection<Guid> mediumIds, CancellationToken ct)
+    {
+        var tags = await ctx.MediaPeople.AsNoTracking()
+            .Where(t => mediumIds.Contains(t.MediumId))
+            .Select(t => new { t.MediumId, t.PersonId })
+            .ToListAsync(ct);
+        return tags.GroupBy(t => t.MediumId).ToDictionary(g => g.Key, g => g.Select(t => t.PersonId).ToList());
+    }
+
+    private static List<Guid> TagsOf(Dictionary<Guid, List<Guid>> tags, Medium m) =>
+        tags.TryGetValue(m.Id, out var ids) ? ids : new List<Guid>();
+
+    // Everyone in one photo must be in one family, so a tag can never hand a photo to another
+    // family. Returns an error message, or null when the people are acceptable. A person not
+    // visible to the caller gets the same "not found" as one that doesn't exist.
+    private async Task<string?> CheckSameFamilyAsync(
+        AppDbContext ctx, IReadOnlyCollection<Guid> personIds, CancellationToken ct)
+    {
+        var visible = VisiblePersonIds(ctx);
+        var found = await ctx.People.AsNoTracking()
+            .Where(p => personIds.Contains(p.Id) && visible.Contains(p.Id))
+            .Select(p => new { p.Id, p.FamilyId })
+            .ToListAsync(ct);
+        var missing = personIds.FirstOrDefault(id => found.All(p => p.Id != id));
+        if (missing != Guid.Empty) return $"Person {missing} not found.";
+        if (found.Select(p => p.FamilyId).Distinct().Count() > 1)
+            return "Everyone in a photo must be in the same family.";
+        return null;
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  GET ALL
     // ─────────────────────────────────────────────────────────────
@@ -42,14 +83,13 @@ public class MediumService(
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var visible = VisiblePersonIds(ctx);
-            var media = await ctx.Media
+            var media = await VisibleMedia(ctx)
                 .AsNoTracking()
-                .Where(m => visible.Contains(m.PersonId))
                 .OrderByDescending(m => m.CreatedAt)
                 .ToListAsync(ct);
 
-            var dtos = media.Select(MapToDto).ToList();
+            var tags = await LoadTagsAsync(ctx, media.Select(m => m.Id).ToList(), ct);
+            var dtos = media.Select(m => MapToDto(m, TagsOf(tags, m))).ToList();
             return ServiceResponse<List<MediumDto>>.Ok(dtos);
         }
         catch (Exception ex)
@@ -70,14 +110,14 @@ public class MediumService(
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var visible = VisiblePersonIds(ctx);
-            var media = await ctx.Media
+            var media = await VisibleMedia(ctx)
                 .AsNoTracking()
-                .Where(m => m.PersonId == personId && visible.Contains(m.PersonId))
+                .Where(m => ctx.MediaPeople.Any(t => t.MediumId == m.Id && t.PersonId == personId))
                 .OrderByDescending(m => m.CreatedAt)
                 .ToListAsync(ct);
 
-            var dtos = media.Select(MapToDto).ToList();
+            var tags = await LoadTagsAsync(ctx, media.Select(m => m.Id).ToList(), ct);
+            var dtos = media.Select(m => MapToDto(m, TagsOf(tags, m))).ToList();
             return ServiceResponse<List<MediumDto>>.Ok(dtos);
         }
         catch (Exception ex)
@@ -98,19 +138,15 @@ public class MediumService(
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var familyId = currentUser.FamilyId;
-            var isSuperUser = currentUser.IsSuperUser;
-
-            // TODO: Remove this guard when full family scoping is implemented via UserFamily membership.
-            var medium = await ctx.Media
+            var medium = await VisibleMedia(ctx)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(m => m.Id == id &&
-                    (isSuperUser || (familyId.HasValue && ctx.People.Any(p => p.Id == m.PersonId && p.FamilyId == familyId))), ct);
+                .FirstOrDefaultAsync(m => m.Id == id, ct);
 
             if (medium is null)
                 return ServiceResponse<MediumDto>.Fail($"Medium {id} not found.");
 
-            return ServiceResponse<MediumDto>.Ok(MapToDto(medium));
+            var tags = await LoadTagsAsync(ctx, new[] { id }, ct);
+            return ServiceResponse<MediumDto>.Ok(MapToDto(medium, TagsOf(tags, medium)));
         }
         catch (Exception ex)
         {
@@ -140,9 +176,10 @@ public class MediumService(
 
             // Scoped: another family's person (or any person, for an anonymous caller)
             // gets the same "not found" as a GUID that doesn't exist.
-            var personExists = await VisiblePersonIds(ctx).AnyAsync(id => id == dto.PersonId, ct);
-            if (!personExists)
-                return ServiceResponse<MediumDto>.Fail($"Person {dto.PersonId} not found.");
+            var everyone = dto.PersonIds.Append(dto.PersonId).Distinct().ToList();
+            var peopleError = await CheckSameFamilyAsync(ctx, everyone, ct);
+            if (peopleError != null)
+                return ServiceResponse<MediumDto>.Fail(peopleError);
 
             var formatError = await ValidateDetectedFormatAsync(fileStream, ct);
             if (formatError != null)
@@ -171,11 +208,13 @@ public class MediumService(
             };
 
             ctx.Media.Add(medium);
+            foreach (var personId in everyone)
+                ctx.MediaPeople.Add(new MediumPerson { MediumId = medium.Id, PersonId = personId });
             await ctx.SaveChangesAsync(ct);
 
             _ = auditLog.LogAsync("Create", "Medium", medium.Id, userId: userId);
 
-            return ServiceResponse<MediumDto>.Ok(MapToDto(medium));
+            return ServiceResponse<MediumDto>.Ok(MapToDto(medium, everyone));
         }
         catch (Exception ex)
         {
@@ -199,12 +238,7 @@ public class MediumService(
 
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var familyId = currentUser.FamilyId;
-            var isSuperUser = currentUser.IsSuperUser;
-
-            // TODO: Remove this guard when full family scoping is implemented via UserFamily membership.
-            var medium = await ctx.Media.FirstOrDefaultAsync(m => m.Id == id &&
-                (isSuperUser || (familyId.HasValue && ctx.People.Any(p => p.Id == m.PersonId && p.FamilyId == familyId))), ct);
+            var medium = await VisibleMedia(ctx).FirstOrDefaultAsync(m => m.Id == id, ct);
             if (medium is null)
                 return ServiceResponse<MediumDto>.Fail($"Medium {id} not found.");
 
@@ -219,7 +253,8 @@ public class MediumService(
 
             _ = auditLog.LogAsync("Update", "Medium", id, userId: userId);
 
-            return ServiceResponse<MediumDto>.Ok(MapToDto(medium));
+            var tags = await LoadTagsAsync(ctx, new[] { id }, ct);
+            return ServiceResponse<MediumDto>.Ok(MapToDto(medium, TagsOf(tags, medium)));
         }
         catch (Exception ex)
         {
@@ -238,12 +273,7 @@ public class MediumService(
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var familyId = currentUser.FamilyId;
-            var isSuperUser = currentUser.IsSuperUser;
-
-            // TODO: Remove this guard when full family scoping is implemented via UserFamily membership.
-            var medium = await ctx.Media.FirstOrDefaultAsync(m => m.Id == id &&
-                (isSuperUser || (familyId.HasValue && ctx.People.Any(p => p.Id == m.PersonId && p.FamilyId == familyId))), ct);
+            var medium = await VisibleMedia(ctx).FirstOrDefaultAsync(m => m.Id == id, ct);
             if (medium is null)
                 return ServiceResponse.Fail($"Medium {id} not found.");
 
@@ -252,16 +282,9 @@ public class MediumService(
 
             _ = await blobStorage.DeleteAsync(medium.Url, ct);
 
-            // A profile photo that no longer exists must not stay on the person. Done here
+            // A profile photo that no longer exists must not stay on anyone. Done here
             // because a Member can't call PersonService.UpdateAsync to clear it.
-            var owner = await ctx.People.FirstOrDefaultAsync(
-                p => p.Id == medium.PersonId && p.ProfilePhotoUrl == medium.Url, ct);
-            if (owner is not null)
-            {
-                owner.ProfilePhotoUrl = null;
-                owner.UpdatedAt = DateTime.UtcNow;
-                owner.UpdatedBy = currentUser.UserId;
-            }
+            await ClearProfilePhotoAsync(ctx, medium, ct);
 
             ctx.Media.Remove(medium);
             await ctx.SaveChangesAsync(ct);
@@ -275,6 +298,81 @@ public class MediumService(
             logger.LogError(ex, "Error deleting medium {Id}", id);
             return ServiceResponse.Fail(
                 "An error occurred deleting this media.");
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  SET PEOPLE (who is in the photo)
+    // ─────────────────────────────────────────────────────────────
+    // Same people as may delete it: the uploader or an admin. Whoever is dropped loses the
+    // photo as their profile photo. At least one person stays; if the owner is dropped,
+    // ownership moves to the first person left.
+    public async Task<ServiceResponse<MediumDto>> SetPeopleAsync(
+        Guid id, IReadOnlyCollection<Guid> personIds, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+
+            var medium = await VisibleMedia(ctx).FirstOrDefaultAsync(m => m.Id == id, ct);
+            if (medium is null)
+                return ServiceResponse<MediumDto>.Fail($"Medium {id} not found.");
+
+            if (!CanDelete(medium))
+                return ServiceResponse<MediumDto>.Fail("Only the person who added this, or an admin, can change who is in it.");
+
+            var wanted = personIds.Distinct().ToList();
+            if (wanted.Count == 0)
+                return ServiceResponse<MediumDto>.Fail("A photo needs at least one person in it.");
+
+            var peopleError = await CheckSameFamilyAsync(ctx, wanted, ct);
+            if (peopleError != null)
+                return ServiceResponse<MediumDto>.Fail(peopleError);
+
+            var current = await ctx.MediaPeople.Where(t => t.MediumId == id).ToListAsync(ct);
+            // A tag whose person is deleted isn't loaded (query filter) and is left alone.
+            var dropped = current.Where(t => !wanted.Contains(t.PersonId)).ToList();
+            foreach (var tag in dropped)
+            {
+                var person = await ctx.People.FirstOrDefaultAsync(
+                    p => p.Id == tag.PersonId && p.ProfilePhotoUrl == medium.Url, ct);
+                if (person is not null)
+                {
+                    person.ProfilePhotoUrl = null;
+                    person.UpdatedAt = DateTime.UtcNow;
+                    person.UpdatedBy = currentUser.UserId;
+                }
+            }
+            ctx.MediaPeople.RemoveRange(dropped);
+            foreach (var personId in wanted.Where(w => current.All(t => t.PersonId != w)))
+                ctx.MediaPeople.Add(new MediumPerson { MediumId = id, PersonId = personId });
+
+            if (!wanted.Contains(medium.PersonId))
+                medium.PersonId = wanted[0];
+            medium.UpdatedAt = DateTime.UtcNow;
+            medium.UpdatedBy = currentUser.UserId;
+            await ctx.SaveChangesAsync(ct);
+
+            _ = auditLog.LogAsync("Update", "Medium", id, userId: currentUser.UserId);
+
+            var tags = await LoadTagsAsync(ctx, new[] { id }, ct);
+            return ServiceResponse<MediumDto>.Ok(MapToDto(medium, TagsOf(tags, medium)));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error setting the people in medium {Id}", id);
+            return ServiceResponse<MediumDto>.Fail("An error occurred changing who is in this photo.");
+        }
+    }
+
+    private async Task ClearProfilePhotoAsync(AppDbContext ctx, Medium medium, CancellationToken ct)
+    {
+        var holders = await ctx.People.Where(p => p.ProfilePhotoUrl == medium.Url).ToListAsync(ct);
+        foreach (var person in holders)
+        {
+            person.ProfilePhotoUrl = null;
+            person.UpdatedAt = DateTime.UtcNow;
+            person.UpdatedBy = currentUser.UserId;
         }
     }
 
@@ -401,11 +499,12 @@ public class MediumService(
         currentUser.IsSuperUser || currentUser.IsAdmin ||
         (currentUser.UserId.HasValue && medium.CreatedBy == currentUser.UserId);
 
-    private MediumDto MapToDto(Medium medium) => new()
+    private MediumDto MapToDto(Medium medium, List<Guid> personIds) => new()
     {
         CanDelete = CanDelete(medium),
         Id = medium.Id,
         PersonId = medium.PersonId,
+        PersonIds = personIds,
         // Served through the app, never the blob URL (S8): MediaPaths.
         Url = MediaPaths.ToAppPath(medium.Url)!,
         FileName = medium.FileName,

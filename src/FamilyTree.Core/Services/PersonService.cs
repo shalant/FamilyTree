@@ -1,4 +1,4 @@
-using FamilyTree.Core.Data;
+﻿using FamilyTree.Core.Data;
 using FamilyTree.Core.Mappers;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared;
@@ -467,7 +467,7 @@ public class PersonService(
 
         var suffix = "/" + name;
         return await ctx.Media
-            .Where(m => m.PersonId == person.Id && m.Url.EndsWith(suffix))
+            .Where(m => ctx.MediaPeople.Any(t => t.MediumId == m.Id && t.PersonId == person.Id) && m.Url.EndsWith(suffix))
             .Select(m => m.Url)
             .FirstOrDefaultAsync(ct) ?? submitted;
     }
@@ -488,7 +488,7 @@ public class PersonService(
             var userId = currentUser.UserId;
 
             var medium = await ctx.Media.AsNoTracking()
-                .FirstOrDefaultAsync(m => m.Id == mediumId && m.PersonId == personId, ct);
+                .FirstOrDefaultAsync(m => m.Id == mediumId && ctx.MediaPeople.Any(t => t.MediumId == m.Id && t.PersonId == personId), ct);
             if (medium is null)
                 return ServiceResponse.Fail("That photo isn't one of this person's photos.");
 

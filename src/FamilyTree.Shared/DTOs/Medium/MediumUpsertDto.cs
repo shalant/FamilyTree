@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace FamilyTree.Shared.DTOs.Medium;
 
@@ -6,6 +6,9 @@ public class MediumUpsertDto
 {
     [Required(ErrorMessage = "Person ID is required.")]
     public Guid PersonId { get; set; }
+
+    /// <summary>Others in the photo besides <see cref="PersonId"/>; all must be in the same family.</summary>
+    public List<Guid> PersonIds { get; set; } = new();
 
     [Required(ErrorMessage = "File name is required.")]
     [StringLength(255, ErrorMessage = "File name cannot exceed 255 characters.")]
