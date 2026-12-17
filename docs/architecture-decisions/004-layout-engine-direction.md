@@ -483,3 +483,15 @@ family's last order (stored, used as the starting order) or accepting the reorde
 - Steps 3 and 4 are a real rewrite of placement. The connector-building code and the
   `FamilyTreeLayout` output records can likely stay as they are, so `FamilyTreeCanvas`
   doesn't change.
+
+## Gaps in family bars (2026-12-16)
+
+On the live tree a line from one sibling down to her own children passed through the bar carrying her
+brother's children, and the two families read as one. `TimelineLayoutEngine` now breaks a family's bar
+where another family's upright line passes right through it, as it already did for sibling-link bars.
+This changes only the drawing: nobody moves, the crossing is still there and the quality scores still
+count it. `BestTimelineLayoutEngine` (the frozen copy) and the archived engine draw as before.
+
+Not done: the crossing has not been reproduced on a made-up family (the first attempt laid out with no
+crossing), so whether a different row order could avoid it is unknown. A current export of the live
+tree into `LayoutQuality/Fixtures/private` is needed for that.

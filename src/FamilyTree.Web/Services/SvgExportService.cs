@@ -96,7 +96,8 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
                 sb.AppendLine($"""<line x1="{F(stem.X)}" y1="{F(stem.TopY + titleH)}" x2="{F(stem.X)}" y2="{F(stem.BotY + titleH)}" stroke="{palette.Parent}" stroke-width="1.2"/>""");
 
             if (family.Span is { } span)
-                sb.AppendLine($"""<line x1="{F(span.LeftX)}" y1="{F(span.Y + titleH)}" x2="{F(span.RightX)}" y2="{F(span.Y + titleH)}" stroke="{palette.Parent}" stroke-width="1.2"/>""");
+                foreach (var (x1, y1, x2, y2) in span.Segments)
+                    sb.AppendLine($"""<line x1="{F(x1)}" y1="{F(y1 + titleH)}" x2="{F(x2)}" y2="{F(y2 + titleH)}" stroke="{palette.Parent}" stroke-width="1.2"/>""");
 
             var dropTop = stem.BotY + titleH;
             foreach (var drop in family.Drops)

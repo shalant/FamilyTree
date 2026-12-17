@@ -97,7 +97,7 @@
                     @* Horizontal T‑bar across children *@
                     @if (family.Span is { } span)
                     {
-                        <path d="M @F(span.LeftX) @F(span.Y) L @F(span.RightX) @F(span.Y)"
+                        <path d="@string.Join(" ", span.Segments.Select(s => $"M {F(s.X1)} {F(s.Y1)} L {F(s.X2)} {F(s.Y2)}"))"
                               fill="none"
                               class="ft-line-parent-path"
                               stroke="var(--ft-line-parent)"

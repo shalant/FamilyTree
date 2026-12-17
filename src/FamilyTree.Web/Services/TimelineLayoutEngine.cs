@@ -130,6 +130,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         var connectors = BuildConnectors(people, g.Couples, nodeMap, clearLabels: true);
         var drawn = connectors.SelectMany(LinesOf).ToList();
         var siblingLinks = RouteSiblingLinks(g, nodeMap, drawn);
+        connectors = GapSpans(connectors, drawn);
 
         var bandHeight = Math.Max((int)(PxPerYear * 10), 80);
         var bands = new List<GenerationBand>();
@@ -224,6 +225,32 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         })];
     }
 
+    // A family's bar gets a gap where another family's upright line passes right through it
+    // (on the live tree a sister's line down to her own children cut through her brother's
+    // children's bar and read as one family, 2026-12-16). Not next to the family's own stem or
+    // drops, where a gap would cut them off the bar.
+    internal static List<FamilyUnit> GapSpans(List<FamilyUnit> families, IReadOnlyList<Line> drawn)
+    {
+        var upright = drawn.Where(d => Math.Abs(d.X1 - d.X2) < 0.5).ToList();
+        return [.. families.Select(f =>
+        {
+            if (f.Span is not { } s) return f;
+            var own = f.Drops.Select(d => d.CenterX).Append(f.Stem.X).ToList();
+            var gaps = upright
+                .Where(v => v.X1 > s.LeftX + SiblingLink.JumpGap && v.X1 < s.RightX - SiblingLink.JumpGap
+                         && Math.Min(v.Y1, v.Y2) < s.Y - 0.5 && Math.Max(v.Y1, v.Y2) > s.Y + 0.5
+                         && own.All(x => Math.Abs(x - v.X1) > SiblingLink.JumpGap))
+                .Select(v => v.X1).Order()
+                // Two lines closer than a gap share one.
+                .Aggregate(new List<double>(), (kept, x) =>
+                {
+                    if (kept.Count == 0 || x - kept[^1] > SiblingLink.JumpGap) kept.Add(x);
+                    return kept;
+                });
+            return gaps.Count > 0 ? f with { Span = s with { Gaps = gaps } } : f;
+        })];
+    }
+
     // Two level (or two upright) lines closer than SiblingLineClearance and sharing more than
     // 2 of their length. LayoutQualityMetrics counts lines within 3 as merged; a router held
     // to that put the sisters' bar 7 from Louis's siblings' bar on the live tree, which still
@@ -246,7 +273,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         if (f.Couple is { } c)
             foreach (var piece in c.Segments) yield return piece;
         if (f.Stem.TopY < f.Stem.BotY) yield return (f.Stem.X, f.Stem.TopY, f.Stem.X, f.Stem.BotY);
-        if (f.Span is { } s) yield return (s.LeftX, s.Y, s.RightX, s.Y);
+        if (f.Span is { } s) foreach (var piece in s.Segments) yield return piece;
         foreach (var d in f.Drops) yield return (d.CenterX, f.Stem.BotY, d.CenterX, d.BotY);
     }
 

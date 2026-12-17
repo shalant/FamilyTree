@@ -2314,7 +2314,28 @@ public class FamilyTreeLayoutEngine : IFamilyTreeLayoutEngine
     /// <summary>
     /// A horizontal line across siblings.
     /// </summary>
-    public record SiblingSpan(double LeftX, double RightX, double Y);
+    /// <paramref name="Gaps"/> (TimelineLayoutEngine, 2026-12-16) are X positions where another
+    /// line passes through: the bar is broken there, as a sibling link's is, so another family's
+    /// line doesn't read as hanging from it.
+    public record SiblingSpan(double LeftX, double RightX, double Y, IReadOnlyList<double>? Gaps = null)
+    {
+        /// <summary>The bar's pieces as drawn, left to right.</summary>
+        public IReadOnlyList<(double X1, double Y1, double X2, double Y2)> Segments
+        {
+            get
+            {
+                var pieces = new List<(double, double, double, double)>();
+                var from = LeftX;
+                foreach (var g in (Gaps ?? []).Order())
+                {
+                    pieces.Add((from, Y, g - SiblingLink.JumpGap / 2, Y));
+                    from = g + SiblingLink.JumpGap / 2;
+                }
+                pieces.Add((from, Y, RightX, Y));
+                return pieces;
+            }
+        }
+    }
 
     /// <summary>
     /// A vertical drop from a sibling span to a child node.
