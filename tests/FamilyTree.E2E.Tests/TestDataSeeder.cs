@@ -113,7 +113,7 @@ public sealed class TestDataSeeder(string connectionString)
             SecurityStamp = Guid.NewGuid().ToString(),
             ConcurrencyStamp = Guid.NewGuid().ToString(),
             DisplayName = email,
-            IsAdmin = isAdmin,
+            Role = isAdmin ? FamilyTree.Shared.Enums.UserRole.Admin : FamilyTree.Shared.Enums.UserRole.Member,
             PersonId = personId,
             FocusPersonId = personId,
             CreatedAt = DateTime.UtcNow,

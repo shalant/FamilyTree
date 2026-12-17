@@ -109,5 +109,6 @@ public class PersonCreateTransactionTests : E2eTestBase
         public string? Email => null;
         public bool IsSuperUser => true;
         public bool IsAdmin => false;
+        public bool IsEditor => false;
     }
 }

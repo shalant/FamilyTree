@@ -24,8 +24,10 @@ public class AppUserClaimsPrincipalFactory(
         if (user.IsSuperUser)
             identity.AddClaim(new Claim(ClaimTypes.Role, "SuperUser"));
 
-        if (user.IsAdmin)
+        if (user.Role == FamilyTree.Shared.Enums.UserRole.Admin)
             identity.AddClaim(new Claim(ClaimTypes.Role, "Admin"));
+        else if (user.Role == FamilyTree.Shared.Enums.UserRole.Editor)
+            identity.AddClaim(new Claim(ClaimTypes.Role, "Editor"));
 
         // Emit FamilyId claim for regular users; super users skip this so they see all data.
         if (!user.IsSuperUser)

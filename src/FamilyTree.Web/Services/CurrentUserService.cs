@@ -34,4 +34,7 @@ public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICur
 
     public bool IsAdmin =>
         httpContextAccessor.HttpContext?.User.IsInRole("Admin") ?? false;
+
+    public bool IsEditor =>
+        httpContextAccessor.HttpContext?.User.IsInRole("Editor") ?? false;
 }

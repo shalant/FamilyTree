@@ -84,7 +84,7 @@ public class UsersTabInviteTests : ComponentTestBase
             => throw new NotImplementedException();
         public Task<ServiceResponse> DismissPasswordResetAsync(Guid resetId, CancellationToken ct = default)
             => throw new NotImplementedException();
-        public Task<ServiceResponse> SetAdminAsync(Guid userId, bool isAdmin, CancellationToken ct = default)
+        public Task<ServiceResponse> SetRoleAsync(Guid userId, FamilyTree.Shared.Enums.UserRole role, CancellationToken ct = default)
             => throw new NotImplementedException();
     }
 

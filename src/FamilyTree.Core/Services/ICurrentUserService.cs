@@ -20,4 +20,11 @@ public interface ICurrentUserService
     /// other family members' persons and relationships, but are scoped to their family.
     /// </summary>
     bool    IsAdmin { get; }
+
+    /// <summary>True for an Editor (the "Editor" role claim): may edit anyone in their
+    /// family and change relationships, but not delete, restore or moderate.</summary>
+    bool    IsEditor { get; }
+
+    /// <summary>May edit any person in the family and change their links.</summary>
+    bool    CanEditTree => IsSuperUser || IsAdmin || IsEditor;
 }

@@ -57,9 +57,6 @@ namespace FamilyTree.Core.Migrations
                     b.Property<Guid?>("FocusPersonId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool>("IsAdmin")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("IsSuperUser")
                         .HasColumnType("bit");
 
@@ -98,6 +95,9 @@ namespace FamilyTree.Core.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
