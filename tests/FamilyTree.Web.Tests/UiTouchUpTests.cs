@@ -40,6 +40,29 @@ public class UiTouchUpTests
         facts.Should().NotContain(f => f.Contains("A private memory"));
     }
 
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void FactsBanner_DoesNotCallSomeoneBornBeyondALifespanAgoLiving()
+    {
+        var banner = new FamilyFactsBanner
+        {
+#pragma warning disable BL0005 // set directly: only the fact list is under test
+            People =
+            [
+                new PersonDto { Id = Guid.NewGuid(), FirstName = "Ancestor", LastName = "Example", BirthDate = new DateOnly(1867, 1, 1) },
+                new PersonDto { Id = Guid.NewGuid(), FirstName = "Ada", LastName = "Example", BirthDate = new DateOnly(1950, 1, 1) },
+            ]
+#pragma warning restore BL0005
+        };
+
+        var facts = (List<string>)typeof(FamilyFactsBanner)
+            .GetMethod("BuildFacts", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(banner, null)!;
+
+        facts.Should().Contain(f => f.StartsWith("Ada is the oldest living member"));
+        facts.Should().Contain("1 of 2 family members are still living.");
+    }
+
     [Theory]
     [InlineData(0, "#ffffff")]
     [InlineData(1, "#1a1d21")]

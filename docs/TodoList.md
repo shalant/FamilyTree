@@ -2,6 +2,16 @@
 
 ---
 
+## Living without a death date (found 2026-12-16)
+
+- [x] The tree banner called a man born 159 years ago the oldest living member. It now treats anyone
+      born more than `PlausibilityRules.MaxLifespan` (110) years ago as not living (branch
+      `fix/banner-oldest-living`).
+- [ ] The same assumption is still in the Dashboard's living count, the People page's "living" filter
+      and age column, and the person drawer's "Age". Undated ancestors also still count as living.
+
+---
+
 ## Edit person: photos and Save (found 2026-12-14)
 
 - [x] The chosen profile photo saves at once, like the upload itself. Before, the card said it was set
