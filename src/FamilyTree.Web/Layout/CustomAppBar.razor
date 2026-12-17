@@ -379,6 +379,7 @@
         if (isDevAuth)          { _authChipLabel = "Dev";        _authChipColor = Color.Info; }
         else if (principal.IsInRole("SuperUser")) { _authChipLabel = "Super-user"; _authChipColor = Color.Default; }
         else if (principal.IsInRole("Admin"))     { _authChipLabel = "Admin";      _authChipColor = Color.Default; }
+        else if (principal.IsInRole("Editor"))    { _authChipLabel = "Editor";     _authChipColor = Color.Default; }
         else                    { _authChipLabel = "Member";     _authChipColor = Color.Success; }
 
         var parts = _userName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);

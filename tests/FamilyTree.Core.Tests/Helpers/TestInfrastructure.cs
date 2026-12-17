@@ -57,6 +57,7 @@ internal sealed class FakeCurrentUserService : ICurrentUserService
     public string? Email       { get; set; }
     public bool    IsSuperUser { get; set; }
     public bool    IsAdmin     { get; set; }
+    public bool    IsEditor    { get; set; }
 }
 
 internal sealed class FakeAuditLogService : IAuditLogService

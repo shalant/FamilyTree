@@ -51,7 +51,7 @@ else
             <div class="page-header">Edit @_person!.FullName</div>
             <PersonForm Initial="_formModel"
                         EditingId="@Id"
-                        LockRelationships="@(_access != PersonEditAccess.Full)"
+                        LockRelationships="@(_access is not (PersonEditAccess.Full or PersonEditAccess.AllDetails))"
                         AllPeople="_allPeople"
                         SubmitLabel="Save changes"
                         SaveProfilePhoto="@(mediumId => PersonService.SetProfilePhotoAsync(Id, mediumId))"

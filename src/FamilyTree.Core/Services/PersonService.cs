@@ -320,10 +320,10 @@ public class PersonService(
 
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            // Admins may update anyone; a Member only the person their account is linked to.
-            // Checked before the lookup so a Member gets the same answer for a real GUID and
-            // a made-up one.
-            var isAdmin = currentUser.IsSuperUser || currentUser.IsAdmin;
+            // Admins and Editors may update anyone; a Member only the person their account is
+            // linked to. Checked before the lookup so a Member gets the same answer for a real
+            // GUID and a made-up one.
+            var isAdmin = currentUser.CanEditTree;
             if (!isAdmin && !await IsOwnPersonAsync(ctx, id, ct))
                 return ServiceResponse<PersonDto>.Fail("You do not have permission to update this person.");
 
@@ -413,6 +413,8 @@ public class PersonService(
 
             if (currentUser.IsSuperUser || currentUser.IsAdmin)
                 return ServiceResponse<PersonEditAccess>.Ok(PersonEditAccess.Full);
+            if (currentUser.IsEditor)
+                return ServiceResponse<PersonEditAccess>.Ok(PersonEditAccess.AllDetails);
 
             return ServiceResponse<PersonEditAccess>.Ok(
                 await IsOwnPersonAsync(ctx, id, ct) ? PersonEditAccess.OwnDetails : PersonEditAccess.None);

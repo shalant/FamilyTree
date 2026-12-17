@@ -33,7 +33,7 @@ namespace FamilyTree.Core.Tests;
 // When adding a public method to one of these services, add a row here.
 public class CrossTenantMatrixTests
 {
-    public enum Caller { MemberA, AdminA }
+    public enum Caller { MemberA, AdminA, EditorA }
 
     // Rows that failed against the code as of 2026-10-10 (57 of 90). Each fix PR deletes
     // its constant and the Skips that use it. Never skip a new row to get green.
@@ -59,6 +59,7 @@ public class CrossTenantMatrixTests
         {
             Caller.MemberA => new FakeCurrentUserService { UserId = UserA, FamilyId = FamilyA },
             Caller.AdminA  => new FakeCurrentUserService { UserId = UserA, FamilyId = FamilyA, IsAdmin = true },
+            Caller.EditorA => new FakeCurrentUserService { UserId = UserA, FamilyId = FamilyA, IsEditor = true },
             _ => throw new ArgumentOutOfRangeException(nameof(c)),
         };
 
@@ -235,7 +236,7 @@ public class CrossTenantMatrixTests
 
     // ── PersonService ───────────────────────────────────────────────────────────
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_GetAllAsync_ReturnsNoFamilyBPeople(Caller c)
     {
         var w = await SeedAsync();
@@ -244,7 +245,7 @@ public class CrossTenantMatrixTests
         r.Data!.Select(p => p.Id).Should().NotContain([w.B1, w.B2, w.BDeleted]);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_GetByIdAsync_FamilyBPerson_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -253,7 +254,7 @@ public class CrossTenantMatrixTests
         r.Data.Should().BeNull();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_GetByIdAsync_OwnPerson_DoesNotExposeFamilyBRelationIds(Caller c)
     {
         var w = await SeedAsync();
@@ -262,7 +263,7 @@ public class CrossTenantMatrixTests
         r.Data!.SiblingIds.Should().NotContain(w.B2);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_GetDeletedAsync_ReturnsNoFamilyBPeople(Caller c)
     {
         var w = await SeedAsync();
@@ -271,7 +272,7 @@ public class CrossTenantMatrixTests
         r.Data!.Select(p => p.Id).Should().NotContain(w.BDeleted);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_UpdateAsync_FamilyBPerson_FailsAndLeavesItUnchanged(Caller c)
     {
         var w = await SeedAsync();
@@ -281,7 +282,7 @@ public class CrossTenantMatrixTests
         b1.FirstName.Should().Be("Beatrix");
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_DeleteAsync_FamilyBPerson_FailsAndLeavesItLive(Caller c)
     {
         var w = await SeedAsync();
@@ -290,7 +291,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.People.AnyAsync(p => p.Id == w.B1))).Should().BeTrue();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_RestoreAsync_FamilyBPerson_FailsAndLeavesItDeleted(Caller c)
     {
         var w = await SeedAsync();
@@ -300,7 +301,7 @@ public class CrossTenantMatrixTests
         p.DeletedAt.Should().NotBeNull();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Problem_GetRecentAsync_IsForTheSiteOwnerOnly(Caller c)
     {
         var w = await SeedAsync();
@@ -308,7 +309,7 @@ public class CrossTenantMatrixTests
         r.Success.Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_GetEditAccessAsync_FamilyBPerson_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -317,7 +318,7 @@ public class CrossTenantMatrixTests
         r.Message.Should().NotContainAny(BNames);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_SetProfilePhotoAsync_FamilyBPerson_FailsAndLeavesItUnchanged(Caller c)
     {
         var w = await SeedAsync();
@@ -328,7 +329,7 @@ public class CrossTenantMatrixTests
         b1.ProfilePhotoUrl.Should().BeNull();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_CreateAsync_WithFamilyBRelative_FailsAndLinksNothing(Caller c)
     {
         var w = await SeedAsync();
@@ -341,7 +342,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.People.AnyAsync(p => p.FirstName == "New"))).Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_CreateAsync_WithFamilyBRelative_DoesNotEchoTheirDetails(Caller c)
     {
         var w = await SeedAsync();
@@ -355,7 +356,7 @@ public class CrossTenantMatrixTests
         r.Message.Should().NotContainAny(BNames);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_CreateAsync_WithFamilyBSpouse_DoesNotRevealMaritalStatus(Caller c)
     {
         var w = await SeedAsync();
@@ -366,7 +367,7 @@ public class CrossTenantMatrixTests
         r.Message.Should().NotContainAny(BNames);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Person_UpdateAsync_OwnPersonPointedAtFamilyBRelative_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -400,7 +401,7 @@ public class CrossTenantMatrixTests
 
     // ── RelationshipService ─────────────────────────────────────────────────────
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_GetAllAsync_ReturnsNoFamilyBRelationships(Caller c)
     {
         var w = await SeedAsync();
@@ -409,7 +410,7 @@ public class CrossTenantMatrixTests
         r.Data!.Select(x => x.Id).Should().NotContain([w.RelB, w.RelCrossLegacy]);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_GetForPersonAsync_FamilyBPerson_ReturnsNothing(Caller c)
     {
         var w = await SeedAsync();
@@ -417,7 +418,7 @@ public class CrossTenantMatrixTests
         (r.Data ?? []).Should().BeEmpty();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_GetForPersonAsync_OwnPerson_DoesNotExposeFamilyBLinks(Caller c)
     {
         var w = await SeedAsync();
@@ -426,7 +427,7 @@ public class CrossTenantMatrixTests
         r.Data!.Select(x => x.Id).Should().NotContain(w.RelCrossLegacy);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_CreateAsync_BetweenFamilyBPeople_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -434,7 +435,7 @@ public class CrossTenantMatrixTests
         r.Success.Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_CreateAsync_AcrossFamilies_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -443,7 +444,7 @@ public class CrossTenantMatrixTests
         r.Message.Should().NotContainAny(BNames);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_UpdateAsync_FamilyBRelationship_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -453,7 +454,7 @@ public class CrossTenantMatrixTests
         rel.PersonAId.Should().Be(w.B1);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_DeleteAsync_FamilyBRelationship_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -467,7 +468,7 @@ public class CrossTenantMatrixTests
     private static MediaAccessService MediaSvc(World w, ICurrentUserService u) =>
         new(w.Db, new FakeBlobStorageService(), NullLogger<MediaAccessService>.Instance, u);
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Media_OpenAsync_FamilyBFile_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -502,7 +503,7 @@ public class CrossTenantMatrixTests
         return p.Id;
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task DataCheck_GetFindingsAsync_ShowsNothingOfFamilyB(Caller c)
     {
         var w = await SeedAsync();
@@ -584,7 +585,7 @@ public class CrossTenantMatrixTests
 
     // ── MediumService ───────────────────────────────────────────────────────────
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_GetAllAsync_ReturnsNoFamilyBMedia(Caller c)
     {
         var w = await SeedAsync();
@@ -593,7 +594,7 @@ public class CrossTenantMatrixTests
         r.Data!.Select(m => m.Id).Should().NotContain(w.MediumB);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_GetByPersonIdAsync_FamilyBPerson_ReturnsNothing(Caller c)
     {
         var w = await SeedAsync();
@@ -601,7 +602,7 @@ public class CrossTenantMatrixTests
         (r.Data ?? []).Should().BeEmpty();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_GetByIdAsync_FamilyBMedium_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -609,7 +610,7 @@ public class CrossTenantMatrixTests
         r.Success.Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_CreateAsync_OnFamilyBPerson_FailsAndUploadsNothing(Caller c)
     {
         var w = await SeedAsync();
@@ -637,7 +638,7 @@ public class CrossTenantMatrixTests
         Normalize(foreign.Message, w.B1).Should().Be(Normalize(missing.Message, missingId));
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_UpdateAsync_FamilyBMedium_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -646,7 +647,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Media.SingleAsync(m => m.Id == w.MediumB))).Caption.Should().BeNull();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_DeleteAsync_FamilyBMedium_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -655,7 +656,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Media.AnyAsync(m => m.Id == w.MediumB))).Should().BeTrue();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Medium_SetPeopleAsync_FamilyBMedium_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -689,7 +690,7 @@ public class CrossTenantMatrixTests
 
     private Guid[] AllBStories(World w) => [w.StoryBLinked, w.StoryBUnlinked, w.StoryBPending, w.StoryBHidden];
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetByPersonAsync_FamilyBPerson_ReturnsNothing(Caller c)
     {
         var w = await SeedAsync();
@@ -697,7 +698,7 @@ public class CrossTenantMatrixTests
         (r.Data ?? []).Should().BeEmpty();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetAllApprovedAsync_ReturnsNoFamilyBStories(Caller c)
     {
         var w = await SeedAsync();
@@ -706,7 +707,7 @@ public class CrossTenantMatrixTests
         r.Data!.Select(s => s.Id).Should().NotContain(AllBStories(w));
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetAllAsync_ReturnsNoFamilyBStories(Caller c)
     {
         var w = await SeedAsync();
@@ -714,7 +715,7 @@ public class CrossTenantMatrixTests
         (r.Data ?? []).Select(s => s.Id).Should().NotContain(AllBStories(w));
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetUnlinkedAsync_ReturnsNoFamilyBStories(Caller c)
     {
         var w = await SeedAsync();
@@ -722,7 +723,7 @@ public class CrossTenantMatrixTests
         (r.Data ?? []).Select(s => s.Id).Should().NotContain(w.StoryBUnlinked);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_CreateAsync_AboutFamilyBPerson_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -731,7 +732,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Stories.CountAsync(s => s.PersonId == w.B1))).Should().Be(3);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_UpdateAsync_FamilyBStories_Fail(Caller c)
     {
         var w = await SeedAsync();
@@ -744,7 +745,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Stories.AnyAsync(s => s.Title == "pwned"))).Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_DeleteAsync_FamilyBStories_Fail(Caller c)
     {
         var w = await SeedAsync();
@@ -754,7 +755,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Stories.CountAsync(s => s.Id == w.StoryBLinked || s.Id == w.StoryBUnlinked))).Should().Be(2);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_SetHiddenAsync_FamilyBStory_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -763,7 +764,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Stories.SingleAsync(s => s.Id == w.StoryBLinked))).IsHidden.Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_ApproveAsync_FamilyBStory_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -772,7 +773,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Stories.SingleAsync(s => s.Id == w.StoryBPending))).IsApproved.Should().BeFalse();
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_MoveAsync_DoesNotTouchFamilyBOrdering(Caller c)
     {
         var w = await SeedAsync();
@@ -784,7 +785,7 @@ public class CrossTenantMatrixTests
         after.Should().BeEquivalentTo(before);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_LinkToPersonAsync_AcrossFamilies_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -848,7 +849,7 @@ public class CrossTenantMatrixTests
 
     // ── StoryInviteService ──────────────────────────────────────────────────────
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task StoryInvite_CreateInviteAsync_AboutFamilyBPerson_FailsAndSendsNothing(Caller c)
     {
         var w = await SeedAsync();
@@ -860,7 +861,7 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.StoryInvites.CountAsync())).Should().Be(1);
     }
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task StoryInvite_GetAllAsync_ReturnsNoFamilyBInvites(Caller c)
     {
         var w = await SeedAsync();
@@ -884,7 +885,7 @@ public class CrossTenantMatrixTests
 
     // ── GedcomExportService ─────────────────────────────────────────────────────
 
-    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA)]
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Gedcom_ExportAsync_ContainsNoFamilyBPeople(Caller c)
     {
         var w = await SeedAsync();
@@ -970,9 +971,9 @@ public class CrossTenantMatrixTests
         (await svc.GetPeopleAsync()).Data.Should().BeNullOrEmpty();
         (await svc.CancelInviteAsync(w.UserInviteB)).Success.Should().BeFalse();
         (await svc.DismissPasswordResetAsync(w.ResetRequestB)).Success.Should().BeFalse();
-        (await svc.SetAdminAsync(w.UserB, true)).Success.Should().BeFalse();
-        (await svc.SetAdminAsync(w.UserA, true)).Success.Should().BeFalse();
-        (await Read(w, ctx => ctx.Users.AnyAsync(u => (u.Id == w.UserA || u.Id == w.UserB) && u.IsAdmin))).Should().BeFalse();
+        (await svc.SetRoleAsync(w.UserB, UserRole.Admin)).Success.Should().BeFalse();
+        (await svc.SetRoleAsync(w.UserA, UserRole.Editor)).Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.Users.AnyAsync(u => (u.Id == w.UserA || u.Id == w.UserB) && u.Role != UserRole.Member))).Should().BeFalse();
         (await Read(w, ctx => ctx.UserInvites.AnyAsync(i => i.Id == w.UserInviteB))).Should().BeTrue();
         (await Read(w, ctx => ctx.PasswordResetRequests.AnyAsync(r => r.Id == w.ResetRequestB))).Should().BeTrue();
     }
@@ -1184,7 +1185,7 @@ public class CrossTenantMatrixTests
         (await AdminUserSvc(w, u).GetAllUsersAsync()).Data!.Should().HaveCount(4);
         (await AdminUserSvc(w, u).GetPendingInvitesAsync()).Data!.Select(i => i.Id).Should().Contain(w.UserInviteB);
         (await AdminUserSvc(w, u).GetPendingPasswordResetsAsync()).Data!.Select(r => r.Id).Should().Contain(w.ResetRequestB);
-        (await AdminUserSvc(w, u).SetAdminAsync(w.UserB, true)).Success.Should().BeTrue();
+        (await AdminUserSvc(w, u).SetRoleAsync(w.UserB, UserRole.Admin)).Success.Should().BeTrue();
         (await AdminAuditSvc(w, u).GetAllAuditLogsAsync()).Data!.Select(a => a.Id).Should().Contain(w.AuditB);
         (await AuthSvc(w, u).GetPendingInvitesAsync()).Data!.Select(i => i.Id).Should().Contain(w.UserInviteB);
         (await AuthSvc(w, u).CreateInviteAsync("fresh@x.test")).Success.Should().BeTrue();

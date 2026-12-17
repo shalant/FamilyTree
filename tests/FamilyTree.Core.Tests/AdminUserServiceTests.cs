@@ -1,3 +1,4 @@
+using FamilyTree.Shared.Enums;
 using FamilyTree.Core.Models;
 using FamilyTree.Core.Services;
 using FamilyTree.Core.Tests.Helpers;
@@ -8,8 +9,8 @@ using Xunit;
 
 namespace FamilyTree.Core.Tests;
 
-// S7 (docs/security.md, 2026-10-25): AppUser.IsAdmin is the only Admin source, and the
-// Users tab changes it through SetAdminAsync, which must end the user's other sessions.
+// S7 (docs/security.md, 2026-10-25): AppUser.Role (IsAdmin until 2026-12-16) is the only Admin source, and the
+// Users tab changes it through SetRoleAsync, which must end the user's other sessions.
 public class AdminUserServiceTests
 {
     private readonly TestDbContextFactory _db = new();
@@ -17,13 +18,13 @@ public class AdminUserServiceTests
     private AdminUserService Service(bool superUser = true) =>
         new(_db, NullLogger<AdminUserService>.Instance, new FakeCurrentUserService { IsSuperUser = superUser });
 
-    private async Task<AppUser> AddUserAsync(bool isAdmin = false, bool isSuperUser = false)
+    private async Task<AppUser> AddUserAsync(UserRole role = UserRole.Member, bool isSuperUser = false)
     {
         await using var ctx = _db.CreateDbContext();
         var user = new AppUser
         {
             Id = Guid.NewGuid(), UserName = "u@x.test", Email = "u@x.test", DisplayName = "U",
-            SecurityStamp = "original", IsAdmin = isAdmin, IsSuperUser = isSuperUser, CreatedAt = DateTime.UtcNow,
+            SecurityStamp = "original", Role = role, IsSuperUser = isSuperUser, CreatedAt = DateTime.UtcNow,
         };
         ctx.Users.Add(user);
         await ctx.SaveChangesAsync();
@@ -37,39 +38,42 @@ public class AdminUserServiceTests
     }
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public async Task SetAdminAsync_ChangesTheRoleAndRotatesTheSecurityStamp(bool before, bool after)
+    [InlineData(UserRole.Member, UserRole.Editor)]
+    [InlineData(UserRole.Member, UserRole.Admin)]
+    [InlineData(UserRole.Admin, UserRole.Editor)]
+    [InlineData(UserRole.Editor, UserRole.Member)]
+    public async Task SetRoleAsync_ChangesTheRoleAndRotatesTheSecurityStamp(UserRole before, UserRole after)
     {
-        var user = await AddUserAsync(isAdmin: before);
+        var user = await AddUserAsync(before);
 
-        var result = await Service().SetAdminAsync(user.Id, after);
+        var result = await Service().SetRoleAsync(user.Id, after);
 
         result.Success.Should().BeTrue(result.Message);
         var saved = await ReloadAsync(user.Id);
-        saved.IsAdmin.Should().Be(after);
+        saved.Role.Should().Be(after);
         saved.SecurityStamp.Should().NotBe("original");
     }
 
     [Fact]
-    public async Task SetAdminAsync_NoChange_LeavesSessionsAlone()
+    public async Task SetRoleAsync_NoChange_LeavesSessionsAlone()
     {
-        var user = await AddUserAsync(isAdmin: true);
+        var user = await AddUserAsync(UserRole.Admin);
 
-        (await Service().SetAdminAsync(user.Id, true)).Success.Should().BeTrue();
+        (await Service().SetRoleAsync(user.Id, UserRole.Admin)).Success.Should().BeTrue();
 
         (await ReloadAsync(user.Id)).SecurityStamp.Should().Be("original");
     }
 
     [Fact]
-    public async Task SetAdminAsync_RefusesTheSuperUserAndNonSuperUsers()
+    public async Task SetRoleAsync_RefusesTheSuperUser_NonSuperUsers_AndUnknownRoles()
     {
         var owner = await AddUserAsync(isSuperUser: true);
-        (await Service().SetAdminAsync(owner.Id, true)).Success.Should().BeFalse();
+        (await Service().SetRoleAsync(owner.Id, UserRole.Admin)).Success.Should().BeFalse();
 
         var member = await AddUserAsync();
-        (await Service(superUser: false).SetAdminAsync(member.Id, true)).Success.Should().BeFalse();
-        (await ReloadAsync(member.Id)).IsAdmin.Should().BeFalse();
+        (await Service(superUser: false).SetRoleAsync(member.Id, UserRole.Admin)).Success.Should().BeFalse();
+        (await Service().SetRoleAsync(member.Id, (UserRole)7)).Success.Should().BeFalse();
+        (await ReloadAsync(member.Id)).Role.Should().Be(UserRole.Member);
     }
 
     // The pending lists used to filter only on expiry (and, for resets, dismissal), so an
@@ -136,10 +140,10 @@ public class AdminUserServiceTests
     [Fact]
     public async Task GetAllUsersAsync_ShowsWhoIsAdmin()
     {
-        var admin = await AddUserAsync(isAdmin: true);
+        var admin = await AddUserAsync(UserRole.Admin);
 
         var users = (await Service().GetAllUsersAsync()).Data!;
 
-        users.Single(u => u.Id == admin.Id).IsAdmin.Should().BeTrue();
+        users.Single(u => u.Id == admin.Id).Role.Should().Be(UserRole.Admin);
     }
 }

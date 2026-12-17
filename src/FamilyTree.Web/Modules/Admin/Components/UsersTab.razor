@@ -3,6 +3,7 @@
 @using FamilyTree.Core.Models
 @using FamilyTree.Core.Services
 @using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Shared.Enums
 @using Microsoft.AspNetCore.Identity
 @using FamilyTree.Web.Components
 @inject IAdminUserService AdminUserService
@@ -226,15 +227,16 @@ else
                     }
                     else
                     {
-                        <MudSelect T="string"
-                                   Value="@GetPrimaryRole(context.Id)"
+                        <MudSelect T="UserRole"
+                                   Value="@context.Role"
                                    ValueChanged="@(v => SetRoleAsync(context, v))"
                                    Dense="true"
                                    Margin="Margin.Dense"
                                    Variant="Variant.Text"
                                    Style="font-size:13px; min-width:90px;">
-                            <MudSelectItem Value="@("Member")">Member</MudSelectItem>
-                            <MudSelectItem Value="@("Admin")">Admin</MudSelectItem>
+                            <MudSelectItem Value="UserRole.Member">Member</MudSelectItem>
+                            <MudSelectItem Value="UserRole.Editor">Editor</MudSelectItem>
+                            <MudSelectItem Value="UserRole.Admin">Admin</MudSelectItem>
                         </MudSelect>
                     }
                 </MudTd>
@@ -330,22 +332,14 @@ else
             "Loading password resets") ?? [];
     }
 
-    private string GetPrimaryRole(Guid userId)
-    {
-        var user = _users.FirstOrDefault(u => u.Id == userId);
-        if (user?.IsSuperUser == true) return "SuperUser";
-        return user?.IsAdmin == true ? "Admin" : "Member";
-    }
-
-    private async Task SetRoleAsync(AdminUserDto user, string newRole)
+    private async Task SetRoleAsync(AdminUserDto user, UserRole newRole)
     {
         if (user.IsSuperUser) return;
 
-        var isAdmin = newRole == "Admin";
-        var ok = await TryAsync(() => AdminUserService.SetAdminAsync(user.Id, isAdmin), "Updating role");
+        var ok = await TryAsync(() => AdminUserService.SetRoleAsync(user.Id, newRole), "Updating role");
         if (ok)
         {
-            user.IsAdmin = isAdmin;
+            user.Role = newRole;
             ToastService.Success($"Role set to {newRole}. Their open sessions will sign out within 5 minutes.");
         }
     }

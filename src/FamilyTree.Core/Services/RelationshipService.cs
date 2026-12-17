@@ -177,8 +177,8 @@ public class RelationshipService(
     {
         try
         {
-            // Only super-users and admins can update relationships.
-            if (!currentUser.IsSuperUser && !currentUser.IsAdmin)
+            // Admins and Editors can update relationships.
+            if (!currentUser.CanEditTree)
                 return ServiceResponse<RelationshipDto>.Fail("You do not have permission to update this relationship.");
 
             var dtoValidation = ValidationHelper.ValidateDtoNonGeneric(request);
@@ -259,8 +259,8 @@ public class RelationshipService(
     {
         try
         {
-            // Only super-users and admins can delete relationships.
-            if (!currentUser.IsSuperUser && !currentUser.IsAdmin)
+            // Admins and Editors can delete relationships (decided 2026-12-16).
+            if (!currentUser.CanEditTree)
                 return ServiceResponse.Fail("You do not have permission to delete this relationship.");
 
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
