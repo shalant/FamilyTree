@@ -251,6 +251,8 @@ depth, which would remove the fragile birth-year inference machinery entirely.
 - **`UpdateAsync` replaces every field and link with what it's sent**, so a page saving a loaded person must start from `PersonMapper.ToUpsertDto(person)` and change only what it means to, never build the DTO by hand. Until 2026-10-25 PersonMedia's "Use as profile" deleted the person's former marriages and sibling links that way, and PersonEdit cleared their email.
 - **Restore brings back a person's links except those to someone still deleted**, which are handed to that person (their `DeletedAt` is set to theirs) and come back with them. It refuses a parent link made impossible meanwhile (`PlausibilityRules`, loops). Since 2026-10-25 (B7).
 
+**Edits record what they changed** (2026-12-16): person updates and relationship create/update/delete store old and new values (`AuditChanges.CaptureAsync`, read from the change tracker just before `SaveChanges`), shown line by line in Admin › Audit log. A new write path that changes people or links should capture the same way, so a wrong edit can be seen and put back.
+
 **Problem reports** (2026-11-26): every `ToastType.Error` toast and every `LogError` ends up in Admin > Problems (`ProblemRecording.cs`, super-user only); only logged errors email. So log at Error only for real faults, report failures to users with an error toast, and add any new token-bearing route to `ProblemText`.
 
 ## Testing & Quality Strategy

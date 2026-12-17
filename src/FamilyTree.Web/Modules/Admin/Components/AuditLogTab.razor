@@ -67,6 +67,10 @@ else
             <MudTd>@context.EntityType</MudTd>
             <MudTd>
                 <span title="@(context.EntityId?.ToString())">@AdminUserNames.Subject(context.EntityId, _subjects)</span>
+                @foreach (var line in AuditChanges.Lines(context.OldValue, context.NewValue))
+                {
+                    <div class="ft-admin-secondary ft-audit-change">@line</div>
+                }
             </MudTd>
             <MudTd>
                 <span title="@(context.UserId?.ToString())">@_names.Label(context.UserId)</span>

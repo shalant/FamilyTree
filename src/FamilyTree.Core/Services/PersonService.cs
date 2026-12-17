@@ -383,9 +383,10 @@ public class PersonService(
                 await SyncRelationshipsDiffAsync(ctx, id, dto, userId, ct);
             if (oldDeathDate != dto.DeathDate)
                 await RefreshEndedMarriageDatesAsync(ctx, id, oldDeathDate, dto.DeathDate, ct);
+            var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
             await ctx.SaveChangesAsync(ct);
 
-            _ = auditLog.LogAsync("Update", "Person", id, userId: userId);
+            _ = auditLog.LogAsync("Update", "Person", id, oldValue, newValue, userId: userId);
 
             var relationships = await VisibleRelationshipsOfAsync(ctx, id, ct);
 
