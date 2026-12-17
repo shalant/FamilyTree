@@ -150,9 +150,10 @@ public class RelationshipService(
             };
 
             ctx.Relationships.Add(relationship);
+            var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
             await ctx.SaveChangesAsync(ct);
 
-            _ = auditLog.LogAsync("Create", "Relationship", relationship.Id, userId: userId);
+            _ = auditLog.LogAsync("Create", "Relationship", relationship.Id, oldValue, newValue, userId: userId);
 
             return ServiceResponse<RelationshipDto>.Ok(RelationshipMapper.MapRelationshipToDto(relationship));
         }
@@ -228,9 +229,10 @@ public class RelationshipService(
             rel.UpdatedAt = DateTime.UtcNow;
             rel.UpdatedBy = userId;
 
+            var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
             await ctx.SaveChangesAsync(ct);
 
-            _ = auditLog.LogAsync("Update", "Relationship", id, userId: userId);
+            _ = auditLog.LogAsync("Update", "Relationship", id, oldValue, newValue, userId: userId);
 
             return ServiceResponse<RelationshipDto>.Ok(RelationshipMapper.MapRelationshipToDto(rel));
         }
@@ -273,9 +275,10 @@ public class RelationshipService(
                 return ServiceResponse.Fail($"Relationship {id} not found.");
 
             ctx.Relationships.Remove(relationship);
+            var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
             await ctx.SaveChangesAsync(ct);
 
-            _ = auditLog.LogAsync("Delete", "Relationship", id, userId: currentUser.UserId);
+            _ = auditLog.LogAsync("Delete", "Relationship", id, oldValue, newValue, userId: currentUser.UserId);
 
             return ServiceResponse.Ok();
         }

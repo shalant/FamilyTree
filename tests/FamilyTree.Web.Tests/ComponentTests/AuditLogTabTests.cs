@@ -21,6 +21,8 @@ public class AuditLogTabTests : ComponentTestBase
             {
                 Action = "Update", EntityType = "Person", EntityId = Person,
                 Timestamp = new DateTime(2026, 11, 29, 3, 44, 0),
+                OldValue = """{"Ada Byron: BirthDate":"1815-12-10"}""",
+                NewValue = """{"Ada Byron: BirthDate":"1815-12-11"}""",
             }]));
 
         public Task<ServiceResponse<Dictionary<Guid, string>>> GetSubjectNamesAsync(
@@ -59,5 +61,18 @@ public class AuditLogTabTests : ComponentTestBase
 
         cut.Markup.Should().Contain("Nov 28, 2026 9:44 PM").And.Contain("Ada Byron")
             .And.Contain("times are your local time");
+    }
+
+    [Fact]
+    public void ShowsWhatAnEditChanged()
+    {
+        Services.AddSingleton<IAdminAuditService>(new Audit());
+        Services.AddSingleton<IAdminUserService>(new Users());
+        JSInterop.Setup<string?>("ftTimeZone").SetResult("America/Chicago");
+        RenderComponent<MudPopoverProvider>();
+
+        var cut = RenderComponent<AuditLogTab>();
+
+        cut.Find(".ft-audit-change").TextContent.Should().Be("Ada Byron: BirthDate: 1815-12-10 → 1815-12-11");
     }
 }

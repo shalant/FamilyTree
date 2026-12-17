@@ -2,6 +2,18 @@
 
 ---
 
+## Editor role, for a trusted researcher (asked for 2026-12-16)
+
+A cousin testing the app couldn't edit relationships or birth dates (Members edit only their own
+record), which blocks any bulk correction. Plan approved 2026-12-16: an Editor may edit anyone in
+the family and add, end or remove relationships; may not delete people, moderate or see Admin.
+
+- [x] Step 1: edits record old and new values, shown in Admin › Audit log (branch `feat/edit-history`).
+- [ ] Step 2: the Editor role (`AppUser.Role` enum replacing `IsAdmin`), granted by the super-user.
+- [ ] Make the cousin an Editor once both are deployed.
+
+---
+
 ## Living without a death date (found 2026-12-16)
 
 - [x] The tree banner called a man born 159 years ago the oldest living member. It now treats anyone
