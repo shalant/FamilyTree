@@ -31,6 +31,29 @@ public class PersonDetailDrawerTests : ComponentTestBase
 
         cut.Markup.Should().Contain("Douglas");
     }
+
+    // The server refuses a delete from anyone but an Admin or the super-user, so the
+    // panel must not offer the button to an Editor or Member (an Editor was told "no"
+    // only after confirming the dialog).
+    [Theory]
+    [InlineData(false, false, false, false)] // Member
+    [InlineData(false, false, true,  false)] // Editor
+    [InlineData(false, true,  false, true)]  // Admin
+    [InlineData(true,  false, false, true)]  // super-user
+    public void DeleteButton_ShownOnlyToAdminAndSuperUser(bool superUser, bool admin, bool editor, bool expected)
+    {
+        CurrentUser.IsSuperUser = superUser;
+        CurrentUser.IsAdmin = admin;
+        CurrentUser.IsEditor = editor;
+        var person = new PersonDto { Id = Guid.NewGuid(), FirstName = "Douglas", LastName = "Smith" };
+
+        var cut = RenderComponent<MudBlazor.MudPopoverProvider>();
+        var drawer = RenderComponent<PersonDetailDrawer>(p => p.Add(x => x.Person, person));
+
+        var markup = string.Concat(cut.Markup, drawer.Markup);
+        markup.Contains("Delete").Should().Be(expected);
+        markup.Should().Contain("Edit");
+    }
 }
 
 class FakeMediumService : IMediumService

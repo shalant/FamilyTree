@@ -11,8 +11,9 @@ the family and add, end or remove relationships; may not delete people, moderate
 - [x] Step 1: edits record old and new values, shown in Admin › Audit log (branch `feat/edit-history`).
 - [x] Step 2: the Editor role (`AppUser.Role` enum replacing `IsAdmin`), granted by the super-user in
       Admin › Users (branch `feat/editor-role`). Migration checked on SQL Server: Admins stay Admin.
-- [ ] The person drawer shows Delete to everyone, though only an Admin may delete (the server refuses).
-      Hide it unless the viewer is an Admin. Found 2026-12-16, older than the Editor role.
+- [x] The person drawer showed Delete to everyone, though only an Admin may delete (the server refuses).
+      Fixed 2026-12-17: hidden unless the viewer is an Admin or the super-user
+      (`PersonDetailDrawerTests.DeleteButton_ShownOnlyToAdminAndSuperUser`). Found 2026-12-16.
 - [ ] The write-path fuzz harness still runs only as an Admin: its sessions delete and restore, which an
       Editor may not. An Editor variant would need those steps to expect a refusal.
 - [ ] Make the cousin an Editor once both are deployed.

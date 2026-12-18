@@ -10,6 +10,7 @@
 @inject IMediumService MediumService
 @inject IStoryService StoryService
 @inject IDialogService DialogService
+@inject ICurrentUserService CurrentUser
 @inject FamilyTree.Web.Services.ToastService Toast
 
 <MudDrawer Open="@(Person is not null)"
@@ -336,13 +337,18 @@
                            OnClick="() => OnFocusPerson.InvokeAsync(Person)">
                     Focus tree here
                 </MudButton>
-                <MudButton Variant="Variant.Outlined" FullWidth="true"
-                           Color="Color.Error"
-                           Class="mt-2"
-                           StartIcon="@Icons.Material.Outlined.DeleteOutline"
-                           OnClick="() => OnDelete.InvokeAsync(Person)">
-                    Delete
-                </MudButton>
+                @* Only an Admin or the super-user may delete (PersonService.DeleteAsync
+                   refuses anyone else), so don't offer the button to an Editor or Member. *@
+                @if (CurrentUser.IsSuperUser || CurrentUser.IsAdmin)
+                {
+                    <MudButton Variant="Variant.Outlined" FullWidth="true"
+                               Color="Color.Error"
+                               Class="mt-2"
+                               StartIcon="@Icons.Material.Outlined.DeleteOutline"
+                               OnClick="() => OnDelete.InvokeAsync(Person)">
+                        Delete
+                    </MudButton>
+                }
             </div>
 
         </div>
