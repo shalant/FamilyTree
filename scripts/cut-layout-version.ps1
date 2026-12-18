@@ -17,7 +17,9 @@
 
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^v[0-9]+$')][string]$Version,
-    [switch]$Best
+    [switch]$Best,
+    # The day shown beside the version in the picker, e.g. 17-dec-26. Defaults to today.
+    [string]$Date = (Get-Date).ToString('dd-MMM-yy', [Globalization.CultureInfo]::InvariantCulture).ToLowerInvariant()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +34,12 @@ if (-not [regex]::IsMatch($text, $pattern)) { throw "No Version constant found i
 $text = [regex]::Replace($text, $pattern, "public const string Version = `"$Version`";")
 [IO.File]::WriteAllText($newestPath, $text, $utf8)
 Write-Host "TimelineLayoutEngine.Version = $Version"
+
+$datePattern = 'public const string VersionDate = "[^"]*";'
+if (-not [regex]::IsMatch($text, $datePattern)) { throw "No VersionDate constant found in $newestPath" }
+$text = [regex]::Replace($text, $datePattern, "public const string VersionDate = `"$Date`";")
+[IO.File]::WriteAllText($newestPath, $text, $utf8)
+Write-Host "TimelineLayoutEngine.VersionDate = $Date"
 
 if ($Best) {
     $classLine = 'public class TimelineLayoutEngine : IFamilyTreeLayoutEngine'

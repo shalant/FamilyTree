@@ -3,14 +3,14 @@
     "familiesWithLooseCouple": 107,
     "partnerGapWorst": 1600,
     "partnerGapMean": 220,
-    "crossings": 642,
-    "linesThroughNodes": 400,
+    "crossings": 643,
+    "linesThroughNodes": 396,
     "nodeOverlaps": 0,
-    "familyOffCentreMean": 205,
-    "widthMean": 1196,
-    "connectorLengthMean": 2648,
-    "mergedLines": 680,
-    "linesThroughNames": 240
+    "familyOffCentreMean": 211,
+    "widthMean": 1195,
+    "connectorLengthMean": 2655,
+    "mergedLines": 697,
+    "linesThroughNames": 238
   },
   "fixture two-bridges (2026-10-16 screenshot)": {
     "partnerGapMax": 200,
@@ -98,7 +98,7 @@
     "mergedLines": 0,
     "familyOffCentreMax": 360,
     "width": 2160,
-    "connectorLength": 7808
+    "connectorLength": 7850
   },
   "fixture vanilla-four-generations": {
     "partnerGapMax": 200,

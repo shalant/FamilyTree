@@ -1,5 +1,6 @@
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Web.Services;
+using FamilyTree.Web.Tests.ServiceTests;
 using FluentAssertions;
 using Xunit;
 using Xunit.Abstractions;
@@ -79,6 +80,30 @@ public class FamilyRuleMetricsTests(ITestOutputHelper output)
         report.HalfSiblingGaps.Should().HaveCount(2);
         report.HalfSiblingGaps.Select(g => (g.A, g.B)).Should().NotContain(g => g.A == "William" && g.B == "Morton" || g.A == "Morton" && g.B == "William");
         report.WidestHalfSiblingGap.Should().Be(800);
+    }
+
+    // The same three counts summed over the 500 generated families the ratchet uses (seed
+    // 20261010), so a change to an engine is judged on families nobody tuned it on.
+    [Fact]
+    public void GeneratedFamilies_ScoredByEveryEngine()
+    {
+        output.WriteLine($"{"engine",-32}{"strangers",10}{"spouses",9}{"halfSum",9}{"halfMax",9}");
+        foreach (var (name, make) in LayoutGalleryTests.Engines)
+        {
+            var engine = make();
+            int strangers = 0, spouses = 0; double halfSum = 0, halfMax = 0;
+            for (var i = 0; i < 500; i++)
+            {
+                var gen = FamilyTreeLayoutFuzzTests.Generated(i, FamilyTreeLayoutFuzzTests.DefaultSeed);
+                var layout = engine.ComputeLayout(gen.People, gen.Couples, gen.Focus, gen.Anchor);
+                var r = FamilyRuleMetrics.Compute(layout, gen.People);
+                strangers += r.StrangersBetweenSiblings.Count;
+                spouses += r.SpousesBetweenSiblings.Count;
+                halfSum += r.HalfSiblingGaps.Sum(h => h.Distance);
+                halfMax = Math.Max(halfMax, r.WidestHalfSiblingGap);
+            }
+            output.WriteLine($"{name,-32}{strangers,10}{spouses,9}{halfSum,9:0}{halfMax,9:0}");
+        }
     }
 
     // Scores every fixture under every engine and prints them: a baseline, not a judgement.

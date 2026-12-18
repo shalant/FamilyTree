@@ -39,7 +39,7 @@ public sealed class LayoutEngineSelector
         [
             new(LegacyKey, "Current layout", legacy, SuperUserOnly: false),
             new(BestKey, $"Best so far ({BestTimelineLayoutEngine.Version})", best, SuperUserOnly: true),
-            new(TimelineKey, $"Newest (since {TimelineLayoutEngine.Version})", timeline, SuperUserOnly: true),
+            new(TimelineKey, $"Newest: {TimelineLayoutEngine.Version} ({TimelineLayoutEngine.VersionDate})", timeline, SuperUserOnly: true),
         ];
         Default = Find(configuration["Layout:Engine"]) ?? All[0];
         Current = Default;
