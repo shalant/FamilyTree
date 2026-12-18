@@ -1,0 +1,288 @@
+{
+  "name": "rules-large-sibling-group",
+  "note": "Made-up family. Eight siblings, three married with a child each. Width grows with every sibling; spouses cannot all sit outside.",
+  "focus": "b7020007-0000-4000-8000-000000000001",
+  "anchor": "b7020007-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020007-0000-4000-8000-000000000001",
+      "firstName": "Alma",
+      "lastName": "Hart",
+      "birthDate": "1930-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000002",
+      "firstName": "Boris",
+      "lastName": "Hart",
+      "birthDate": "1932-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000003",
+      "firstName": "Cora",
+      "lastName": "Hart",
+      "birthDate": "1955-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000004",
+      "firstName": "Dale",
+      "lastName": "Hart",
+      "birthDate": "1957-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000005",
+      "firstName": "Edna",
+      "lastName": "Hart",
+      "birthDate": "1959-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000006",
+      "firstName": "Finn",
+      "lastName": "Hart",
+      "birthDate": "1961-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000007",
+      "firstName": "Gwen",
+      "lastName": "Hart",
+      "birthDate": "1963-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000008",
+      "firstName": "Hugo",
+      "lastName": "Hart",
+      "birthDate": "1965-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000009",
+      "firstName": "Ivy",
+      "lastName": "Hart",
+      "birthDate": "1967-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-00000000000a",
+      "firstName": "Jed",
+      "lastName": "Hart",
+      "birthDate": "1969-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-00000000000b",
+      "firstName": "Noor",
+      "lastName": "Vane",
+      "birthDate": "1957-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-00000000000c",
+      "firstName": "Kit",
+      "lastName": "Hart",
+      "birthDate": "1986-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-00000000000d",
+      "firstName": "Otto",
+      "lastName": "Vane",
+      "birthDate": "1963-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-00000000000e",
+      "firstName": "Lou",
+      "lastName": "Hart",
+      "birthDate": "1989-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-00000000000f",
+      "firstName": "Pia",
+      "lastName": "Vane",
+      "birthDate": "1967-06-01"
+    },
+    {
+      "id": "b7020007-0000-4000-8000-000000000010",
+      "firstName": "Mae",
+      "lastName": "Hart",
+      "birthDate": "1991-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000003",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000008",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000001",
+      "personBId": "b7020007-0000-4000-8000-00000000000a",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000003",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000008",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000002",
+      "personBId": "b7020007-0000-4000-8000-00000000000a",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000004",
+      "personBId": "b7020007-0000-4000-8000-00000000000b",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000004",
+      "personBId": "b7020007-0000-4000-8000-00000000000c",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-00000000000b",
+      "personBId": "b7020007-0000-4000-8000-00000000000c",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000007",
+      "personBId": "b7020007-0000-4000-8000-00000000000d",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000007",
+      "personBId": "b7020007-0000-4000-8000-00000000000e",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-00000000000d",
+      "personBId": "b7020007-0000-4000-8000-00000000000e",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000009",
+      "personBId": "b7020007-0000-4000-8000-00000000000f",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-000000000009",
+      "personBId": "b7020007-0000-4000-8000-000000000010",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020007-0000-4000-8000-00000000000f",
+      "personBId": "b7020007-0000-4000-8000-000000000010",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}

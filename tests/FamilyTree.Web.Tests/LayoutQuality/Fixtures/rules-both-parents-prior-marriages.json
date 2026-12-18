@@ -1,0 +1,135 @@
+{
+  "name": "rules-both-parents-prior-marriages",
+  "note": "Made-up family. Each parent has a child from an earlier marriage and they have two together. The two earlier families meet in the middle.",
+  "focus": "b7020006-0000-4000-8000-000000000001",
+  "anchor": "b7020006-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020006-0000-4000-8000-000000000001",
+      "firstName": "Anton",
+      "lastName": "Fenn",
+      "birthDate": "1950-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000002",
+      "firstName": "Berta",
+      "lastName": "Gale",
+      "birthDate": "1952-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000003",
+      "firstName": "Xenia",
+      "lastName": "Ives",
+      "birthDate": "1948-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000004",
+      "firstName": "Yorick",
+      "lastName": "Jory",
+      "birthDate": "1949-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000005",
+      "firstName": "Dirk",
+      "lastName": "Fenn",
+      "birthDate": "1974-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000006",
+      "firstName": "Elsa",
+      "lastName": "Jory",
+      "birthDate": "1975-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000007",
+      "firstName": "Finn",
+      "lastName": "Fenn",
+      "birthDate": "1980-06-01"
+    },
+    {
+      "id": "b7020006-0000-4000-8000-000000000008",
+      "firstName": "Gwen",
+      "lastName": "Fenn",
+      "birthDate": "1983-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000001",
+      "personBId": "b7020006-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000001",
+      "personBId": "b7020006-0000-4000-8000-000000000003",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": true
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000002",
+      "personBId": "b7020006-0000-4000-8000-000000000004",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": true
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000001",
+      "personBId": "b7020006-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000003",
+      "personBId": "b7020006-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000002",
+      "personBId": "b7020006-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000004",
+      "personBId": "b7020006-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000001",
+      "personBId": "b7020006-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000001",
+      "personBId": "b7020006-0000-4000-8000-000000000008",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000002",
+      "personBId": "b7020006-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020006-0000-4000-8000-000000000002",
+      "personBId": "b7020006-0000-4000-8000-000000000008",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}

@@ -39,7 +39,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // The last version cut from this code (docs/Testing/layout-versions.md). Anything changed
     // since is unreleased; the picker shows this engine as "Newest". Set by
     // scripts/cut-layout-version.ps1, never by hand.
-    public const string Version = "v2";
+    public const string Version = "v3";
+
+    // The day that version was cut, shown beside it in the picker so a screenshot says which
+    // code drew it. Set by the same script.
+    public const string VersionDate = "17-dec-26";
 
     // Same values as FamilyTreeLayoutEngine, so the two can be compared like for like.
     private const int NodeSpacingX = 120;
@@ -746,6 +750,67 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 foreach (var f in mine.Where(f => !OnLeft(f))) Put(f);
             }
             foreach (var b in row.Where(b => !Glued(b))) Put(b);
+            return Gather(result);
+        }
+
+        // Keeps each parent's children together (layout v3, 2026-12-17). The crossing count
+        // above doesn't care who stands between two siblings, so Ida landed between Ray and
+        // his half-brothers William and Morton, and Mitchell and Bruce between sisters Sarah
+        // and Ellen. For every parent whose children share this row, anyone standing between
+        // the first and last of them moves to just outside the group, on the nearer side, with
+        // the blocks glued to them (a partner is already in their block; an orphan sibling
+        // follows its leader). A block glued to a leader outside the move stays put, as does
+        // one in the group. Passes repeat because moving one stranger can put it between another
+        // family's children; the limit stops two families that want the same slot from looping.
+        List<int> Gather(List<int> row)
+        {
+            var inRow = row.ToHashSet();
+            var groups = comp
+                .Select(p => g.Children[p].Where(inComp.Contains).Select(c => blockOf[c]).Where(inRow.Contains).Distinct().Order().ToList())
+                .Where(k => k.Count >= 2)
+                .DistinctBy(k => string.Join(",", k))
+                .OrderBy(k => k.Count).ThenBy(k => k[0])
+                .ToList();
+            if (groups.Count == 0) return row;
+
+            List<int> Chain(int b)
+            {
+                var chain = new List<int> { b };
+                for (var i = 0; i < chain.Count; i++)
+                    chain.AddRange(followers[chain[i]].Where(inRow.Contains).Where(f => !chain.Contains(f)));
+                return chain;
+            }
+
+            var result = row.ToList();
+            for (var pass = 0; pass < 3 * groups.Count; pass++)
+            {
+                var moved = false;
+                foreach (var group in groups)
+                {
+                    var members = group.ToHashSet();
+                    var at = group.Select(x => result.IndexOf(x)).ToList();
+                    var (lo, hi) = (at.Min(), at.Max());
+                    for (var i = lo + 1; i < hi && !moved; i++)
+                    {
+                        var b = result[i];
+                        if (members.Contains(b) || (leader[b] >= 0 && inRow.Contains(leader[b]))) continue;
+                        var unit = Chain(b);
+                        if (unit.Any(members.Contains)) continue;
+                        var spots = unit.Select(x => result.IndexOf(x)).Order().ToList();
+                        if (spots[^1] - spots[0] != spots.Count - 1) continue; // not one run; leave it
+                        if (spots[0] <= lo || spots[^1] >= hi) continue;       // part of it sits outside the group
+                        var ordered = spots.Select(s => result[s]).ToList();
+                        result.RemoveRange(spots[0], spots.Count);
+                        var first = group.Select(x => result.IndexOf(x)).Min();
+                        var last = group.Select(x => result.IndexOf(x)).Max();
+                        // Nearer end of the group: before its first child, or after its last.
+                        result.InsertRange(i - lo <= hi - i ? first : last + 1, ordered);
+                        moved = true;
+                    }
+                    if (moved) break;
+                }
+                if (!moved) break;
+            }
             return result;
         }
         void GlueAll()

@@ -18,7 +18,7 @@ public class LayoutVersionHistoryTests(ITestOutputHelper output)
     public void PrintHistoryRows()
     {
         output.WriteLine(Row($"best so far ({BestTimelineLayoutEngine.Version})", () => new BestTimelineLayoutEngine()));
-        output.WriteLine(Row($"newest (since {TimelineLayoutEngine.Version})", () => new TimelineLayoutEngine()));
+        output.WriteLine(Row($"newest ({TimelineLayoutEngine.Version}, {TimelineLayoutEngine.VersionDate})", () => new TimelineLayoutEngine()));
     }
 
     private static string Row(string label, Func<IFamilyTreeLayoutEngine> make)
