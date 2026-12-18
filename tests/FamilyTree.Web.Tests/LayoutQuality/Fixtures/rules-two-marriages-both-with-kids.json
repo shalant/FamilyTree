@@ -1,0 +1,154 @@
+{
+  "name": "rules-two-marriages-both-with-kids",
+  "note": "Made-up family. A man with an ended first marriage (one son) and a second marriage (two sons). The three half-brothers should sit close with no stranger between them.",
+  "focus": "b7020004-0000-4000-8000-000000000001",
+  "anchor": "b7020004-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020004-0000-4000-8000-000000000001",
+      "firstName": "Anton",
+      "lastName": "Dunmore",
+      "birthDate": "1895-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000002",
+      "firstName": "Berta",
+      "lastName": "Hale",
+      "birthDate": "1900-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000003",
+      "firstName": "Clara",
+      "lastName": "Pryor",
+      "birthDate": "1902-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000004",
+      "firstName": "Dirk",
+      "lastName": "Dunmore",
+      "birthDate": "1922-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000005",
+      "firstName": "Emil",
+      "lastName": "Dunmore",
+      "birthDate": "1927-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000006",
+      "firstName": "Franz",
+      "lastName": "Dunmore",
+      "birthDate": "1931-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000007",
+      "firstName": "Olga",
+      "lastName": "Verne",
+      "birthDate": "1890-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000008",
+      "firstName": "Piet",
+      "lastName": "Verne",
+      "birthDate": "1892-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-000000000009",
+      "firstName": "Rena",
+      "lastName": "Verne",
+      "birthDate": "1925-06-01"
+    },
+    {
+      "id": "b7020004-0000-4000-8000-00000000000a",
+      "firstName": "Sol",
+      "lastName": "Dunmore",
+      "birthDate": "1925-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000001",
+      "personBId": "b7020004-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": true
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000001",
+      "personBId": "b7020004-0000-4000-8000-000000000003",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000001",
+      "personBId": "b7020004-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000002",
+      "personBId": "b7020004-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000001",
+      "personBId": "b7020004-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000001",
+      "personBId": "b7020004-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000003",
+      "personBId": "b7020004-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000003",
+      "personBId": "b7020004-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000007",
+      "personBId": "b7020004-0000-4000-8000-000000000008",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000007",
+      "personBId": "b7020004-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000008",
+      "personBId": "b7020004-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020004-0000-4000-8000-000000000004",
+      "personBId": "b7020004-0000-4000-8000-00000000000a",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}

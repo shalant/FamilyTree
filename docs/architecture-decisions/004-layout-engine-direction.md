@@ -492,6 +492,14 @@ three or more married members cannot keep every spouse outside (only the two end
 side): the made-up `vanilla-four-generations` family has three such sets and every engine,
 archived included, puts a spouse between. So rule 2 is scored, never a hard failure.
 
+Eight made-up families (`Fixtures/rules-*.json`, no real data) cover the cases: three siblings
+with one or all married, four siblings with two married, eight siblings, a man with two marriages
+(children in both, or in one), both parents bringing a child from an earlier marriage, and
+cousins marrying across two families. First scores: three siblings with only the middle one
+married puts the spouse between siblings under every engine, though a layout could avoid it by
+moving the married sibling to an end; that is the first thing a v3 should fix. Cousins marrying
+across families scores 3 on the archived engine and 0 on the timeline engine.
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the

@@ -1,0 +1,201 @@
+{
+  "name": "rules-cousins-marry-across-families",
+  "note": "Made-up family. Two brothers each head a family; a son of one marries a daughter of the other. The two families must sit side by side.",
+  "focus": "b7020008-0000-4000-8000-000000000001",
+  "anchor": "b7020008-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020008-0000-4000-8000-000000000001",
+      "firstName": "Alma",
+      "lastName": "Lyle",
+      "birthDate": "1900-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000002",
+      "firstName": "Boris",
+      "lastName": "Lyle",
+      "birthDate": "1902-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000003",
+      "firstName": "Alma",
+      "lastName": "Moss",
+      "birthDate": "1903-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000004",
+      "firstName": "Boris",
+      "lastName": "Moss",
+      "birthDate": "1905-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000005",
+      "firstName": "Cal",
+      "lastName": "Lyle",
+      "birthDate": "1925-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000006",
+      "firstName": "Dane",
+      "lastName": "Lyle",
+      "birthDate": "1927-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000007",
+      "firstName": "Eve",
+      "lastName": "Orr",
+      "birthDate": "1927-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000008",
+      "firstName": "Fay",
+      "lastName": "Pike",
+      "birthDate": "1929-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-000000000009",
+      "firstName": "Gil",
+      "lastName": "Lyle",
+      "birthDate": "1952-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-00000000000a",
+      "firstName": "Hana",
+      "lastName": "Lyle",
+      "birthDate": "1955-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-00000000000b",
+      "firstName": "Ira",
+      "lastName": "Lyle",
+      "birthDate": "1954-06-01"
+    },
+    {
+      "id": "b7020008-0000-4000-8000-00000000000c",
+      "firstName": "June",
+      "lastName": "Lyle",
+      "birthDate": "1957-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000001",
+      "personBId": "b7020008-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000003",
+      "personBId": "b7020008-0000-4000-8000-000000000004",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000001",
+      "personBId": "b7020008-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000001",
+      "personBId": "b7020008-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000002",
+      "personBId": "b7020008-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000002",
+      "personBId": "b7020008-0000-4000-8000-000000000006",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000005",
+      "personBId": "b7020008-0000-4000-8000-000000000007",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000006",
+      "personBId": "b7020008-0000-4000-8000-000000000008",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000005",
+      "personBId": "b7020008-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000005",
+      "personBId": "b7020008-0000-4000-8000-00000000000a",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000007",
+      "personBId": "b7020008-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000007",
+      "personBId": "b7020008-0000-4000-8000-00000000000a",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000006",
+      "personBId": "b7020008-0000-4000-8000-00000000000b",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000006",
+      "personBId": "b7020008-0000-4000-8000-00000000000c",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000008",
+      "personBId": "b7020008-0000-4000-8000-00000000000b",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000008",
+      "personBId": "b7020008-0000-4000-8000-00000000000c",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020008-0000-4000-8000-000000000009",
+      "personBId": "b7020008-0000-4000-8000-00000000000c",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}
