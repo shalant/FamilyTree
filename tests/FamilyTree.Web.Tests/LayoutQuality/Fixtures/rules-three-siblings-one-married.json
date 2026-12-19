@@ -1,0 +1,122 @@
+{
+  "name": "rules-three-siblings-one-married",
+  "note": "Made-up family. Three siblings; only the middle one is married, with a child. A good layout puts the married sibling at an end so the spouse sits outside the group.",
+  "focus": "b7020001-0000-4000-8000-000000000001",
+  "anchor": "b7020001-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020001-0000-4000-8000-000000000001",
+      "firstName": "Alma",
+      "lastName": "Ashby",
+      "birthDate": "1940-06-01"
+    },
+    {
+      "id": "b7020001-0000-4000-8000-000000000002",
+      "firstName": "Boris",
+      "lastName": "Ashby",
+      "birthDate": "1942-06-01"
+    },
+    {
+      "id": "b7020001-0000-4000-8000-000000000003",
+      "firstName": "Cora",
+      "lastName": "Ashby",
+      "birthDate": "1966-06-01"
+    },
+    {
+      "id": "b7020001-0000-4000-8000-000000000004",
+      "firstName": "Dale",
+      "lastName": "Ashby",
+      "birthDate": "1968-06-01"
+    },
+    {
+      "id": "b7020001-0000-4000-8000-000000000005",
+      "firstName": "Edna",
+      "lastName": "Ashby",
+      "birthDate": "1971-06-01"
+    },
+    {
+      "id": "b7020001-0000-4000-8000-000000000006",
+      "firstName": "Faye",
+      "lastName": "Marlow",
+      "birthDate": "1969-06-01"
+    },
+    {
+      "id": "b7020001-0000-4000-8000-000000000007",
+      "firstName": "Gus",
+      "lastName": "Ashby",
+      "birthDate": "1995-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000001",
+      "personBId": "b7020001-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000001",
+      "personBId": "b7020001-0000-4000-8000-000000000003",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000001",
+      "personBId": "b7020001-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000001",
+      "personBId": "b7020001-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000002",
+      "personBId": "b7020001-0000-4000-8000-000000000003",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000002",
+      "personBId": "b7020001-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000002",
+      "personBId": "b7020001-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000004",
+      "personBId": "b7020001-0000-4000-8000-000000000006",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000004",
+      "personBId": "b7020001-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020001-0000-4000-8000-000000000006",
+      "personBId": "b7020001-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "name": "rules-three-siblings-all-married",
+  "note": "Made-up family. Three siblings, all married, one child each. Only two spouses can sit outside the group; the rules cannot all be met, so this scores how gracefully a layout bends.",
+  "focus": "b7020002-0000-4000-8000-000000000001",
+  "anchor": "b7020002-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020002-0000-4000-8000-000000000001",
+      "firstName": "Alma",
+      "lastName": "Barlow",
+      "birthDate": "1940-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000002",
+      "firstName": "Boris",
+      "lastName": "Barlow",
+      "birthDate": "1942-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000003",
+      "firstName": "Cora",
+      "lastName": "Barlow",
+      "birthDate": "1966-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000004",
+      "firstName": "Dale",
+      "lastName": "Barlow",
+      "birthDate": "1968-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000005",
+      "firstName": "Edna",
+      "lastName": "Barlow",
+      "birthDate": "1971-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000006",
+      "firstName": "Finn",
+      "lastName": "Quill",
+      "birthDate": "1966-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000007",
+      "firstName": "Ivy",
+      "lastName": "Barlow",
+      "birthDate": "1993-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000008",
+      "firstName": "Gwen",
+      "lastName": "Quill",
+      "birthDate": "1968-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-000000000009",
+      "firstName": "Jed",
+      "lastName": "Barlow",
+      "birthDate": "1994-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-00000000000a",
+      "firstName": "Hugo",
+      "lastName": "Quill",
+      "birthDate": "1970-06-01"
+    },
+    {
+      "id": "b7020002-0000-4000-8000-00000000000b",
+      "firstName": "Kit",
+      "lastName": "Barlow",
+      "birthDate": "1995-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000001",
+      "personBId": "b7020002-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000001",
+      "personBId": "b7020002-0000-4000-8000-000000000003",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000001",
+      "personBId": "b7020002-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000001",
+      "personBId": "b7020002-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000002",
+      "personBId": "b7020002-0000-4000-8000-000000000003",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000002",
+      "personBId": "b7020002-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000002",
+      "personBId": "b7020002-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000003",
+      "personBId": "b7020002-0000-4000-8000-000000000006",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000003",
+      "personBId": "b7020002-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000006",
+      "personBId": "b7020002-0000-4000-8000-000000000007",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000004",
+      "personBId": "b7020002-0000-4000-8000-000000000008",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000004",
+      "personBId": "b7020002-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000008",
+      "personBId": "b7020002-0000-4000-8000-000000000009",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000005",
+      "personBId": "b7020002-0000-4000-8000-00000000000a",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-000000000005",
+      "personBId": "b7020002-0000-4000-8000-00000000000b",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020002-0000-4000-8000-00000000000a",
+      "personBId": "b7020002-0000-4000-8000-00000000000b",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}

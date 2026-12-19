@@ -1,0 +1,82 @@
+{
+  "name": "rules-two-marriages-kids-in-one",
+  "note": "Made-up family. A man with two marriages; only the first has children. The childless second marriage should hang beside him without moving anyone.",
+  "focus": "b7020005-0000-4000-8000-000000000001",
+  "anchor": "b7020005-0000-4000-8000-000000000001",
+  "people": [
+    {
+      "id": "b7020005-0000-4000-8000-000000000001",
+      "firstName": "Anton",
+      "lastName": "Egan",
+      "birthDate": "1930-06-01"
+    },
+    {
+      "id": "b7020005-0000-4000-8000-000000000002",
+      "firstName": "Berta",
+      "lastName": "Hale",
+      "birthDate": "1932-06-01"
+    },
+    {
+      "id": "b7020005-0000-4000-8000-000000000003",
+      "firstName": "Clara",
+      "lastName": "Pryor",
+      "birthDate": "1940-06-01"
+    },
+    {
+      "id": "b7020005-0000-4000-8000-000000000004",
+      "firstName": "Dirk",
+      "lastName": "Egan",
+      "birthDate": "1958-06-01"
+    },
+    {
+      "id": "b7020005-0000-4000-8000-000000000005",
+      "firstName": "Emil",
+      "lastName": "Egan",
+      "birthDate": "1960-06-01"
+    }
+  ],
+  "relationships": [
+    {
+      "personAId": "b7020005-0000-4000-8000-000000000001",
+      "personBId": "b7020005-0000-4000-8000-000000000002",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": true
+    },
+    {
+      "personAId": "b7020005-0000-4000-8000-000000000001",
+      "personBId": "b7020005-0000-4000-8000-000000000003",
+      "type": "Spouse",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020005-0000-4000-8000-000000000001",
+      "personBId": "b7020005-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020005-0000-4000-8000-000000000001",
+      "personBId": "b7020005-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020005-0000-4000-8000-000000000002",
+      "personBId": "b7020005-0000-4000-8000-000000000004",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    },
+    {
+      "personAId": "b7020005-0000-4000-8000-000000000002",
+      "personBId": "b7020005-0000-4000-8000-000000000005",
+      "type": "Parent",
+      "endDate": null,
+      "isEnded": false
+    }
+  ]
+}
