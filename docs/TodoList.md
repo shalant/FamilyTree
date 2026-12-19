@@ -4,9 +4,8 @@
 
 ## Resume here (2026-12-19)
 
-- [ ] Waiting for a yes: merge #158 (cut v4) and #159 (About page), make v4 the best version
-      (`cut-layout-version.ps1 -Version v4 -Date 18-dec-26 -Best`), tag `layout-v4`, deploy. The
-      family's site is on `TimelineBest`, so this is what moves them from v2 to v4.
+- [x] v4 made the best version and released (2026-12-19; #158, #159). The family's site is on
+      `TimelineBest`, so the deploy moves them from v2 to v4. Doug still to check it on a phone.
 - [ ] Growth test (2026-12-19): invented descendants under two half-brothers took the live tree
       from 54 to 104 people. Branches stayed together (crossings 1, v2 had 4), but the sibling
       bar ran through their half-brother, existing people changed sides as generations were
@@ -896,8 +895,9 @@ stopping placement patches and replacing the placement algorithm, measured first
       marriage lines to both partners, rounds corners, and never reorders people when the focus
       changes. Live tree crossings 8 to 1 (v2: 2). ADR 004, "Judging the drawing itself".
   - [x] Doug looked at it on the live site (2026-12-19) and liked it; cut as v4 (18-dec-26).
-  - [ ] Decide whether v4 becomes the new `-Best` (changes the family's layout if prod is on
-        `TimelineBest`).
+  - [x] Made v4 the new `-Best` (2026-12-19), so the family's layout is v4.
+  - [x] Fixed the new About page's headings not showing: it lacked the components `@using`
+        (`AboutLayoutsPageTests`, 2026-12-19).
   - [ ] No made-up fixture reproduces the original complaint yet (two tries), so only the
         private export guards it (`LiveTree_NoFamilyBarLiesOnAnother`, skipped in CI).
   - [ ] Someone with three or more partners still has one couple line running along another.
