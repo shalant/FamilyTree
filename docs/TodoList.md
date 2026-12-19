@@ -2,6 +2,16 @@
 
 ---
 
+## Enter just a year (asked by Jillian, 2026-12-19)
+
+- [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
+      Dates are `DateOnly`, so this needs a stored "year only" flag: saving 1 January would invent
+      a date, which the app must never do. Then check everything that reads a date: the form, the
+      drawer, ages, `PlausibilityRules` (compare by year only), the Data check and the export
+      script. The tree already places people by year.
+
+---
+
 ## Editor role, for a trusted researcher (asked for 2026-12-16)
 
 A cousin testing the app couldn't edit relationships or birth dates (Members edit only their own
