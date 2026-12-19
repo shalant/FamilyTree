@@ -36,11 +36,6 @@ public class TimelineEngineSuiteTests
         // and a parent and child who are co-parents (generator data) can't share a row while
         // the child stays below the parent, which Invariant 3 requires.
         ["Fuzz.Invariant4_CouplesSitTogether"] = "3+ partners; parent and child as co-parents",
-        // Ordering only minimises crossings. When Pat's children by nobody else need room on
-        // Pat's side, Pat's childless brother Sam isn't moved to Alex's side, so Kat lands
-        // about 120 past Sam (at a different height, nothing overlaps).
-        ["Transition.ChildrenWithNoOtherRecordedParent_SitUnderThatParentBesideTheirMarriage(False)"] = "ordering ignores free space",
-        ["Transition.ChildrenWithNoOtherRecordedParent_SitUnderThatParentBesideTheirMarriage(True)"] = "ordering ignores free space",
     };
 
     private static readonly Dictionary<string, string> NotApplicable = new()

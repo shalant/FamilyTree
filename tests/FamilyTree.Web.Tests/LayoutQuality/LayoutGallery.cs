@@ -74,10 +74,17 @@ public static class LayoutGallery
         {
             if (f.Couple is { } c)
             {
-                foreach (var (x1, y1, x2, y2) in c.Segments) Line(x1, y1, x2, y2, c.IsFormer ? "#8a9a8f" : "#b0915a", c.IsFormer);
+                if (layout.SoftCorners)
+                    sb.Append($"<path d=\"{ConnectorPaths.Couple(c)}\" fill=\"none\" stroke=\"{(c.IsFormer ? "#8a9a8f" : "#b0915a")}\" stroke-width=\"1.4\"{(c.IsFormer ? " stroke-dasharray=\"6 4\"" : "")}/>");
+                else foreach (var (x1, y1, x2, y2) in c.Segments) Line(x1, y1, x2, y2, c.IsFormer ? "#8a9a8f" : "#b0915a", c.IsFormer);
                 var gap = Math.Abs(c.PartnerBX - c.PartnerAX);
                 if (gap > LayoutQualityMetrics.SpouseSpacingX)
                     sb.Append($"<text x=\"{F(c.MidX)}\" y=\"{F((c.PartnerAY + c.PartnerBY) / 2 - 6)}\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"700\" fill=\"#c0392b\">{F(gap)}</text>");
+            }
+            if (layout.SoftCorners)
+            {
+                sb.Append($"<path d=\"{ConnectorPaths.Family(f)}\" fill=\"none\" stroke=\"#b0915a\" stroke-width=\"1.4\"/>");
+                continue;
             }
             if (f.Stem.TopY < f.Stem.BotY) Line(f.Stem.X, f.Stem.TopY, f.Stem.X, f.Stem.BotY, "#b0915a", false);
             if (f.Span is { } s) Line(s.LeftX, s.Y, s.RightX, s.Y, "#b0915a", false);

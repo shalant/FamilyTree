@@ -332,3 +332,93 @@ public sealed class GalleryFactAttribute : FactAttribute
             Skip = "Local-only. Set FAMILYTREE_LAYOUT_GALLERY=1 to write artifacts/layout-gallery/index.html.";
     }
 }
+
+// Found live 2026-12-18 on layout v3: a husband's bar from his parents lay along his wife's
+// family bar, so he read as her brother (ADR 004, "Lines on top of each other").
+public class ChildBarsTests(ITestOutputHelper output)
+{
+    static FamilyUnit Family(double stemX, double left, double right, double y) =>
+        new(null, new StemLine(stemX, y - 200, y), new SiblingSpan(left, right, y),
+            [new ChildDrop(left, y + 18), new ChildDrop(right, y + 18)]);
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void OverlappingBarsAtOneHeight_GetTheirOwnHeights_AndKeepTheirDrops()
+    {
+        var wife = Family(744, 744, 1330, 755);   // her family, wide
+        var husband = Family(1064, 1064, 1530, 755); // his parents' bar, same row, overlapping 1064-1330
+
+        var result = TimelineLayoutEngine.RouteChildBars([wife, husband], []);
+
+        Math.Abs(result[0].Span!.Y - result[1].Span!.Y).Should().BeGreaterThanOrEqualTo(10, "each bar needs its own height");
+        result.Should().OnlyContain(f => f.Stem.BotY == f.Span!.Y, "drops are drawn from the stem's bottom, so it must follow the bar");
+        result[1].Drops.Should().Equal(husband.Drops);
+    }
+
+    // The arrangement is remembered between renders and shared by viewers, and chosen without
+    // regard to focus: clicking someone must never move anyone past anyone else.
+    [Fact]
+    public void ChangingFocus_KeepsEveryoneInTheSameOrder_AndRepeatsAreIdentical()
+    {
+        foreach (var name in new[] { "realistic-two-families", "realistic-ego-centred", "two-bridges" })
+        {
+            var fixture = LayoutFixture.LoadNamed(name);
+            List<Guid> Order(Guid focus) => [.. (fixture with { Focus = focus }).Layout(new TimelineLayoutEngine()).Layout.Nodes
+                .OrderBy(n => n.Depth).ThenBy(n => n.X).Select(n => n.Person.Id)];
+            var first = Order(fixture.People[0].Id);
+            foreach (var p in fixture.People) Order(p.Id).Should().Equal(first, $"{name}, focus on {p.FirstName}");
+
+            var (a, b) = (fixture.Layout(new TimelineLayoutEngine()).Layout, fixture.Layout(new TimelineLayoutEngine()).Layout);
+            a.Nodes.Select(n => (n.Person.Id, n.X, n.Y)).Should().Equal(b.Nodes.Select(n => (n.Person.Id, n.X, n.Y)));
+        }
+    }
+
+    // Partners far apart in age (Gordon 1959, Theo 1967): the line used to stop in mid-air
+    // under the older one's name.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void CoupleLine_ReachesBothPartners()
+    {
+        var (layout, people, _) = LayoutFixture.LoadNamed("realistic-two-families").Layout(new TimelineLayoutEngine());
+        var gordon = layout.Nodes.Single(n => n.Person.FirstName == "Gordon");
+        layout.Connectors.Where(f => f.Couple is not null)
+            .SelectMany(f => new[] { (f.Couple!.PartnerAX, f.Couple.PartnerAY), (f.Couple.PartnerBX, f.Couple.PartnerBY) })
+            .Should().Contain(((double)gordon.X, gordon.Y + gordon.Size / 2.0));
+    }
+
+    [Fact]
+    public void RoundedPath_RoundsTurnsButNotJunctions()
+    {
+        // Stem over the left child: straight through. Right child: the bar turns down into it.
+        var f = new FamilyUnit(null, new StemLine(100, 0, 80), new SiblingSpan(100, 300, 80), [new ChildDrop(100, 98), new ChildDrop(300, 120)]);
+        ConnectorPaths.Family(f).Should().Be("M 100 0 L 100 80 M 100 80 L 100 98 M 290 80 Q 300 80 300 90 L 300 120 M 100 80 L 290 80");
+    }
+
+    [Fact]
+    public void BarsThatDontOverlap_StayWhereTheyWere()
+    {
+        var a = Family(100, 100, 400, 755);
+        var b = Family(500, 500, 900, 755);
+        TimelineLayoutEngine.RouteChildBars([a, b], []).Should().Equal(a, b);
+    }
+
+    [Fact]
+    public void BarsAtDifferentHeights_StayWhereTheyWere()
+    {
+        var a = Family(100, 100, 900, 755);
+        var b = Family(300, 300, 600, 700);
+        TimelineLayoutEngine.RouteChildBars([a, b], []).Should().Equal(a, b);
+    }
+
+    // The live export is private (real names; the repo is public), so this runs only where it exists.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void LiveTree_NoFamilyBarLiesOnAnother()
+    {
+        if (!File.Exists(Path.Combine(LayoutFixture.FixturesDirectory, "private", "live-2026-12-18.json"))) return;
+        var (layout, people, couples) = LayoutFixture.LoadNamed("private/live-2026-12-18").Layout(new TimelineLayoutEngine());
+        var r = LayoutQualityMetrics.Compute(layout, people, couples);
+        output.WriteLine($"merged {r.MergedLines}, crossings {r.Crossings}");
+        r.MergedLineDetails.Should().BeEmpty();
+    }
+}

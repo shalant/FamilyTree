@@ -62,7 +62,7 @@
                         {
                             <g class="ft-line-former">
                                 <title>Former spouse</title>
-                                <path d="@arc.PathData"
+                                <path d="@(_layout.SoftCorners ? ConnectorPaths.Couple(arc) : arc.PathData)"
                                       fill="none"
                                       stroke="var(--ft-gray-400)"
                                       stroke-width="1.2"
@@ -74,7 +74,7 @@
                         }
                         else
                         {
-                            <path d="@arc.PathData"
+                            <path d="@(_layout.SoftCorners ? ConnectorPaths.Couple(arc) : arc.PathData)"
                                   fill="none"
                                   stroke="var(--ft-line-couple)"
                                   stroke-width="1.2" />
@@ -82,6 +82,17 @@
                                       font-size="9" fill="var(--ft-line-couple)"
                                       text-anchor="middle">❤</svg:text>
                         }
+                    }
+
+                    @* One path with rounded corners, or the original square pieces *@
+                    @if (_layout.SoftCorners)
+                    {
+                        <path d="@ConnectorPaths.Family(family)"
+                              fill="none"
+                              class="ft-line-parent-path"
+                              stroke="var(--ft-line-parent)"
+                              stroke-width="1.2" />
+                        continue;
                     }
 
                     @* Vertical stem from couple/parent down to T‑bar *@

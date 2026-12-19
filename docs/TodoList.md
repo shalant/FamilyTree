@@ -844,6 +844,17 @@ Context: after R0-R13 every fuzz invariant passes, but the live tree still looks
 normal spacing). [ADR 004](architecture-decisions/004-layout-engine-direction.md) proposes
 stopping placement patches and replacing the placement algorithm, measured first.
 
+- [x] **The newest layout judges its own drawing** (2026-12-18, `fix/layout-v3-merged-bars`).
+      Under v3 a husband on the live tree looked like his wife's brother: v3's sibling pass had
+      stretched her family's line across his. `TimelineLayoutEngine` now scores the finished
+      drawing and searches for the best one, gives each family's bar its own height, joins
+      marriage lines to both partners, rounds corners, and never reorders people when the focus
+      changes. Live tree crossings 8 to 1 (v2: 2). ADR 004, "Judging the drawing itself".
+  - [ ] Doug looks at it on the live site, then cut it as v4 (`scripts/cut-layout-version.ps1`),
+        with `-Best` if it beats v2 by eye.
+  - [ ] No made-up fixture reproduces the original complaint yet (two tries), so only the
+        private export guards it (`LiveTree_NoFamilyBarLiesOnAnother`, skipped in CI).
+  - [ ] Someone with three or more partners still has one couple line running along another.
 - [x] **Step 1a: quality scores, fixtures and a gallery** (2026-10-17,
       `feat/layout-quality-metrics`). Added `LayoutQualityMetrics` (partner gap, crossings,
       lines through nodes, overlaps, connector length, family off-centre), `LayoutFixture`

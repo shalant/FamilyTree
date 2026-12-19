@@ -2404,5 +2404,9 @@ public record FamilyTreeLayout(
     int CanvasHeight,
     int FocusDepth)
 {
+    /// <summary>Draw connectors with rounded corners (<see cref="ConnectorPaths"/>). Off for the
+    /// archived engine and the frozen best version, which keep their square lines.</summary>
+    public bool SoftCorners { get; init; }
+
     public static FamilyTreeLayout Empty => new([], [], [], [], [], 900, 600, 0);
 }
