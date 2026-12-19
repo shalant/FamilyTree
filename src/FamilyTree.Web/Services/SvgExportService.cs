@@ -89,7 +89,7 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
                     sb.AppendLine($"""<line x1="{F(x1)}" y1="{F(y1 + titleH)}" x2="{F(x2)}" y2="{F(y2 + titleH)}" stroke="{color}" stroke-width="1.5"{dash}/>""");
                 // Same marks as the canvas: a heart for a marriage, a broken heart for an ended one.
                 sb.AppendLine(arc.IsFormer
-                    ? $"""<text x="{F(arc.MidX)}" y="{F(hy - 3)}" text-anchor="middle" font-size="9">&#x1F494;</text>"""
+                    ? $"""<path class="ft-broken-heart" d="{ConnectorPaths.BrokenHeart}" transform="translate({F(arc.MidX)} {F(hy - 6)})" fill="{palette.DeadTop}"/>"""
                     : $"""<text x="{F(arc.MidX)}" y="{F(hy - 3)}" text-anchor="middle" font-size="9" fill="{palette.Couple}">&#x2665;</text>""");
             }
 
