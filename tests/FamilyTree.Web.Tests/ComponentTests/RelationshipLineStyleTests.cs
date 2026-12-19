@@ -37,7 +37,8 @@ public class RelationshipLineStyleTests : ComponentTestBase
             .Add(x => x.FocusId, people[0].Id));
 
         var former = cut.Find(".ft-line-former");
-        former.TextContent.Should().Contain("💔");
+        former.QuerySelector("path.ft-broken-heart").Should().NotBeNull();
+        former.TextContent.Should().NotContain("💔", "the emoji is bright red");
         var formerDash = former.QuerySelector("path")!.GetAttribute("stroke-dasharray");
 
         var sibling = cut.Find(".ft-line-sibling path");
@@ -51,7 +52,7 @@ public class RelationshipLineStyleTests : ComponentTestBase
         var people = People();
         var svg = new SvgExportService(new FamilyTreeLayoutEngine()).GenerateSvg(people, people[0], "Test");
 
-        svg.Should().Contain("&#x1F494;", "the ended marriage gets a broken heart");
+        svg.Should().Contain("class=\"ft-broken-heart\"", "the ended marriage gets a broken heart");
         svg.Should().Contain("stroke-dasharray=\"0.1 4\"", "the sibling link is drawn, dotted");
         svg.Should().Contain("stroke-dasharray=\"6 4\"", "the ended marriage keeps its own dashes");
     }

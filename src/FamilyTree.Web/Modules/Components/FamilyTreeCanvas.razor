@@ -67,9 +67,9 @@
                                       stroke="var(--ft-gray-400)"
                                       stroke-width="1.2"
                                       stroke-dasharray="6 4" />
-                                <svg:text x="@F(arc.MidX)" y="@F(arc.HeartY - 4)"
-                                          font-size="9"
-                                          text-anchor="middle">💔</svg:text>
+                                <path class="ft-broken-heart" d="@ConnectorPaths.BrokenHeart"
+                                      transform="translate(@F(arc.MidX) @F(arc.HeartY - 7))"
+                                      fill="var(--ft-gray-400)" />
                             </g>
                         }
                         else

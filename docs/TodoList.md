@@ -2706,3 +2706,5 @@ mobile touch-target sizing (44×44px), secrets hygiene (`.gitignore` correctly e
 
 
 - Introductory demo
+- [x] The ended-marriage mark is a small grey drawn broken heart, not the bright red emoji (asked
+      2026-12-19; canvas and SVG export).

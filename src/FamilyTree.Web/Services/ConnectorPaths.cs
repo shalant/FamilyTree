@@ -13,6 +13,13 @@ namespace FamilyTree.Web.Services;
 /// </summary>
 public static class ConnectorPaths
 {
+    // An ended marriage's mark: two halves of a small heart, about 10 wide, centred on (0, 0).
+    // Drawn rather than the emoji, which is bright red whatever the colour around it, and which
+    // iPhones can't grey out inside SVG.
+    public const string BrokenHeart =
+        "M -0.6 -2 C -1.6 -4.6 -5 -4.2 -5 -1.2 C -5 1.2 -2.4 3 -0.6 4.4 L -1.6 1.8 L 0.4 0.2 Z " +
+        "M 0.6 -2 C 1.6 -4.6 5 -4.2 5 -1.2 C 5 1.2 2.4 3 0.6 4.4 L -0.4 1.9 L 1.6 0.3 Z";
+
     private const double Radius = 10;
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
