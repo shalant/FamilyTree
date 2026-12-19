@@ -2,6 +2,18 @@
 
 ---
 
+## Resume here (2026-12-19)
+
+- [ ] Waiting for a yes: merge #158 (cut v4) and #159 (About page), make v4 the best version
+      (`cut-layout-version.ps1 -Version v4 -Date 18-dec-26 -Best`), tag `layout-v4`, deploy. The
+      family's site is on `TimelineBest`, so this is what moves them from v2 to v4.
+- [ ] Growth test (2026-12-19): invented descendants under two half-brothers took the live tree
+      from 54 to 104 people. Branches stayed together (crossings 1, v2 had 4), but the sibling
+      bar ran through their half-brother, existing people changed sides as generations were
+      added, and a layout took about 1 s on the dev machine (v2 0.1 s). Fix the bar first.
+
+---
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
