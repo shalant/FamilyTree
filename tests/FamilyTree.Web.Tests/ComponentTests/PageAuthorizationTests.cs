@@ -22,6 +22,7 @@ public class PageAuthorizationTests
         "/reset-password",
         "/story/respond/{Token}",  // emailed, no-login story invite
         "/about",
+        "/about/layouts",
         "/faq",
         "/privacy",                // Google requires the privacy policy to be public
         "/Error",
