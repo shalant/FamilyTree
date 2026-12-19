@@ -41,11 +41,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // The last version cut from this code (docs/Testing/layout-versions.md). Anything changed
     // since is unreleased; the picker shows this engine as "Newest". Set by
     // scripts/cut-layout-version.ps1, never by hand.
-    public const string Version = "v3";
+    public const string Version = "v4";
 
     // The day that version was cut, shown beside it in the picker so a screenshot says which
     // code drew it. Set by the same script.
-    public const string VersionDate = "17-dec-26";
+    public const string VersionDate = "18-dec-26";
 
     // Same values as FamilyTreeLayoutEngine, so the two can be compared like for like.
     private const int NodeSpacingX = 120;

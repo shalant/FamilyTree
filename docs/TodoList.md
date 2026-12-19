@@ -895,8 +895,9 @@ stopping placement patches and replacing the placement algorithm, measured first
       drawing and searches for the best one, gives each family's bar its own height, joins
       marriage lines to both partners, rounds corners, and never reorders people when the focus
       changes. Live tree crossings 8 to 1 (v2: 2). ADR 004, "Judging the drawing itself".
-  - [ ] Doug looks at it on the live site, then cut it as v4 (`scripts/cut-layout-version.ps1`),
-        with `-Best` if it beats v2 by eye.
+  - [x] Doug looked at it on the live site (2026-12-19) and liked it; cut as v4 (18-dec-26).
+  - [ ] Decide whether v4 becomes the new `-Best` (changes the family's layout if prod is on
+        `TimelineBest`).
   - [ ] No made-up fixture reproduces the original complaint yet (two tries), so only the
         private export guards it (`LiveTree_NoFamilyBarLiesOnAnother`, skipped in CI).
   - [ ] Someone with three or more partners still has one couple line running along another.
