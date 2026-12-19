@@ -500,6 +500,49 @@ married puts the spouse between siblings under every engine, though a layout cou
 moving the married sibling to an end; that is the first thing a v3 should fix. Cousins marrying
 across families scores 3 on the archived engine and 0 on the timeline engine.
 
+## Judging the drawing itself (2026-12-18)
+
+Seen on the live tree under v3: a husband looked like his wife's brother. The "keep siblings
+together" pass had moved another couple in between her parents and her; her family's line then
+stretched across his family, and the two families' child bars, at the same height, ran along
+each other. 8 crossings, against 2 in v2. The engine couldn't notice: it chose between
+arrangements by counting crossings of imaginary straight parent-child lines, then moved people
+without counting again.
+
+What changed in `TimelineLayoutEngine`:
+
+- **It scores what it would draw** (`DrawingJudge`): real line positions, and crossings, lines on
+  top of each other, lines through people and names, outsiders and spouses between siblings,
+  half-sibling distance, off-centre families, length and width. Weights are in the code.
+- **It searches** (`OrderLayers`): the old sweeps, with and without the sibling pass, are only
+  starting points. Then it turns couples and moves blocks one at a time, re-sorting the rows
+  above or below to follow, and keeps a change only if the drawing scores better.
+- **Child bars choose their height** (`BarRouter`), clear of other families' bars and with the
+  fewest crossings, instead of always 18 above the highest child.
+- **Small kinks are closed** (`Straighten`) where there is room.
+- **Couple lines reach both partners** (`AttachCoupleLines`). With partners far apart in age the
+  line stopped in mid-air under the older one, unless attaching it would tangle other lines.
+- **Rounded corners** (`ConnectorPaths`, `FamilyTreeLayout.SoftCorners`), only for this engine.
+- **The arrangement is remembered and ignores focus.** The canvas asks for a layout on every
+  render and the search is the slow part, so the result is kept by a hash of the family's data.
+
+| 500 generated families | v2 | v3 as cut | now |
+|---|---|---|---|
+| crossings | 642 | 643 | 600 |
+| lines on top of each other | 680 | 697 | 475 |
+| lines through people | 400 | 396 | 180 |
+| lines through names | 240 | 238 | 187 |
+| strangers between siblings | 558 | 519 | 338 |
+
+Live tree: crossings 8 to 1, nobody's spouse between siblings (was 1), widest half-sibling gap
+440 to 240. The one crossing left is between two sibling links.
+
+Tried and dropped: raising only the narrower of two overlapping bars (crossings 768), and always
+attaching couple lines (crossings 797, merged lines 669).
+
+Known gaps: someone with three or more partners still has one couple line running along another;
+a child of two people not recorded as a couple gets two lines that meet above them.
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the

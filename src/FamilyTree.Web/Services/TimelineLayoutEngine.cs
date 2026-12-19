@@ -16,8 +16,9 @@ namespace FamilyTree.Web.Services;
 ///      left-to-right order only; they are never drawn.
 ///   2. Everyone married to each other forms one rigid block, partners SpouseSpacingX apart,
 ///      so a couple from two different families (Ellen + Marc) can't be pulled apart.
-///   3. Blocks are ordered within each layer to reduce crossings (DFS start, then barycentre
-///      sweeps, keeping the best order seen). An orphan sibling (no parents on the tree)
+///   3. Blocks are ordered within each layer by searching for the arrangement whose finished
+///      drawing scores best (DrawingJudge, 2026-12-18): a DFS start and barycentre sweeps,
+///      then turning couples and moving blocks one at a time. An orphan sibling (no parents on the tree)
 ///      shares their sibling's layer and stays beside them in every order tried. The anchor
 ///      (the signed-in user's own person) puts their first parent's side on the left, as the
 ///      archived engine does, by mirroring the finished order.
@@ -29,8 +30,9 @@ namespace FamilyTree.Web.Services;
 ///      layer or actually overlap in height, so a family can use empty space at a different
 ///      height.
 ///
-/// Connectors are built by the archived engine's own connector builder, so the canvas draws
-/// both engines identically. TimelineEngineSuiteTests reruns the fuzz invariants and the
+/// Connectors are built by the archived engine's own connector builder, then adjusted here:
+/// child bars get their own heights (BarRouter), couple lines reach both partners, and corners
+/// are rounded (ConnectorPaths). TimelineEngineSuiteTests reruns the fuzz invariants and the
 /// transition pairs against this engine (ADR 004 step 4). Known gaps are listed in
 /// docs/architecture-decisions/004-layout-engine-direction.md.
 /// </summary>
@@ -61,7 +63,9 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int LabelHeight = 40;       // name + year drawn under a node
     private const int VerticalMargin = 10;    // extra clearance when deciding two blocks overlap in height
 
-    private const int OrderingIterations = 10;
+    private const int OrderingIterations = 6;
+    private const int SearchTries = 1500;  // drawings scored per family tree, at most
+    private const double MinGain = 5;      // a change must make the drawing at least this much better
     private const int RelaxIterations = 60;
     private const int PolishIterations = 150;
 
@@ -110,6 +114,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 : DefaultSize;
 
         var side = LineageSides(g, anchorPersonId);
+        var key = ArrangementKey(g, layer, years, side);
 
         // Each family tree is solved on its own, then they sit side by side.
         var x = new double[g.N];
@@ -118,7 +123,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         double? previousEnd = null;
         foreach (var comp in components)
         {
-            var local = PlaceComponent(g, comp, layer, years, y, size, side);
+            var local = PlaceComponent(g, comp, layer, years, y, size, side, $"{key}/{componentOf[comp[0]]}");
             var minX = comp.Min(i => local[i]);
             if (previousEnd is { } end)
                 dividers.Add(new ComponentDivider((end + cursor) / 2, 0, canvasHeight));
@@ -131,7 +136,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         for (var i = 0; i < g.N; i++)
             nodeMap[g.People[i].Id] = new LayoutNode(g.People[i], (int)Math.Round(x[i]), y[i], depth[i], i == focus, size[i]);
 
-        var connectors = BuildConnectors(people, g.Couples, nodeMap, clearLabels: true);
+        var connectors = RouteChildBars(AttachCoupleLines(BuildConnectors(people, g.Couples, nodeMap, clearLabels: true), g.Couples, nodeMap), nodeMap.Values);
         var drawn = connectors.SelectMany(LinesOf).ToList();
         var siblingLinks = RouteSiblingLinks(g, nodeMap, drawn);
 
@@ -148,7 +153,390 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             dividers,
             (int)Math.Ceiling(previousEnd ?? 0) + PaddingX,
             canvasHeight,
-            focus >= 0 ? depth[focus] : 0);
+            focus >= 0 ? depth[focus] : 0) { SoftCorners = true };
+    }
+
+    // Partners far apart in age: the connector builder draws their line at the lower one's
+    // height, so it stopped in mid-air under the higher one's name, joined to nobody. Start it
+    // at the higher partner's circle and step down just past their name instead, unless that
+    // tangles it with another family's lines (people with several marriages, in crowded rows).
+    // The builder lists the couples first, in the order given.
+    private static List<FamilyUnit> AttachCoupleLines(List<FamilyUnit> families, List<CoupleDto> couples, Dictionary<Guid, LayoutNode> nodes)
+    {
+        var lines = families.SelectMany((f, k) => LinesOf(f).Select(l => (Owner: k, Line: l))).ToList();
+        int Tangles(int k, CoupleArc arc) => arc.Segments.Sum(s => lines.Count(l => l.Owner != k && (Along(s, l.Line) || Cross(s, l.Line))));
+        var result = families.ToList();
+        for (var k = 0; k < couples.Count; k++)
+        {
+            if (families[k].Couple is not { } arc) continue;
+            var (a, b) = (nodes[couples[k].PersonAId], nodes[couples[k].PersonBId]);
+            var (aBottom, bBottom) = (a.Y + a.Size / 2.0, b.Y + b.Size / 2.0);
+            var attached = arc.PeakY - aBottom >= NameZone
+                    ? arc with { PartnerAY = aBottom, StepX = a.X + Math.Sign(b.X - a.X) * NameStep }
+                : arc.PeakY - bBottom >= NameZone
+                    ? arc with { PartnerBY = bBottom, StepX = b.X + Math.Sign(a.X - b.X) * NameStep }
+                : arc;
+            if (attached != arc && Tangles(k, attached) <= Tangles(k, arc)) result[k] = families[k] with { Couple = attached };
+        }
+        return result;
+    }
+
+    private const double NameZone = 38; // as the connector builder's LabelClearance and NameStepX
+    private const double NameStep = 50;
+
+    // The bar a family's children hang from used to sit a fixed 18 above its highest child, so
+    // two families in one row shared a height. Where they also overlapped in width one read as
+    // the other's: on the live tree (2026-12-18) a husband's bar ran along his wife's family
+    // bar, and he looked like her brother. Each bar now picks its own height (BarRouter).
+    internal static List<FamilyUnit> RouteChildBars(List<FamilyUnit> families, ICollection<LayoutNode> nodes)
+    {
+        var router = new BarRouter(families.Count, nodes.Count);
+        var i = 0;
+        foreach (var n in nodes) router.SetNode(i++, n.X, n.Y, n.Size, NameWidth(n.Person));
+        foreach (var f in families)
+            router.AddUnit(f.Stem.X, f.Stem.TopY, f.Stem.BotY, [.. f.Drops.Select(d => d.CenterX)], [.. f.Drops.Select(d => d.BotY)]);
+        router.Route();
+        return [.. families.Select((f, u) => f.Span is { } span && router.BarY[u] != span.Y
+            ? f with { Stem = f.Stem with { BotY = router.BarY[u] }, Span = span with { Y = router.BarY[u] } } : f)];
+    }
+
+    // Width of the name under a circle: PersonNode cuts it off at 88.
+    private static double NameWidth(PersonDto p) => Math.Min(88, Math.Max(p.FirstName.Length * 6.2, p.BirthDate is null ? 0 : 24));
+
+    // Chooses how high each family's bar sits, in steps above its usual place: first clear of
+    // other families' bars, people and names, then the fewest crossings, then as low as
+    // possible. Which of two overlapping bars goes on top matters: the upper one's drops cross
+    // the lower bar, the lower one's stem crosses the upper. Widest first, then a second look
+    // at each once all are placed.
+    private sealed class BarRouter(int units, int nodes)
+    {
+        private const double Step = 12, Clearance = 10;
+        private const int Levels = 7;
+
+        private readonly double[] _stemX = new double[units], _top = new double[units], _base = new double[units],
+            _left = new double[units], _right = new double[units];
+        private readonly double[][] _dropX = new double[units][], _dropY = new double[units][];
+        private readonly double[] _nx = new double[nodes], _ny = new double[nodes], _nr = new double[nodes], _nw = new double[nodes];
+        private int _n;
+        public readonly double[] BarY = new double[units];
+
+        public void Reset() => _n = 0;
+        public void SetNode(int i, double x, double y, double size, double nameWidth) =>
+            (_nx[i], _ny[i], _nr[i], _nw[i]) = (x, y, size / 2, nameWidth / 2);
+
+        public void AddUnit(double stemX, double top, double bar, double[] dropX, double[] dropY)
+        {
+            var u = _n++;
+            (_stemX[u], _top[u], _base[u], BarY[u], _dropX[u], _dropY[u]) = (stemX, top, bar, bar, dropX, dropY);
+            var (l, r) = (stemX, stemX);
+            foreach (var x in dropX) { l = Math.Min(l, x); r = Math.Max(r, x); }
+            (_left[u], _right[u]) = (l, r);
+        }
+
+        private bool HasBar(int u) => _dropX[u].Length > 0 && _right[u] - _left[u] > 1;
+
+        private double Pair(int i, double yi, int j, double yj)
+        {
+            if (_right[i] < _left[j] - 1 || _right[j] < _left[i] - 1) return 0;
+            double cost = 0;
+            var (bi, bj) = (HasBar(i), HasBar(j));
+            if (bi && bj && Math.Abs(yi - yj) < Clearance && Math.Min(_right[i], _right[j]) - Math.Max(_left[i], _left[j]) > 2) cost += 4;
+            if (bj) cost += Through(i, yi, j, yj);
+            if (bi) cost += Through(j, yj, i, yi);
+            return cost;
+        }
+
+        // How many of i's upright lines pass through j's bar.
+        private int Through(int i, double yi, int j, double yj)
+        {
+            var count = 0;
+            bool Inside(double x) => x > _left[j] + 0.5 && x < _right[j] - 0.5;
+            if (Inside(_stemX[i]) && _top[i] < yj && yi > yj) count++;
+            for (var d = 0; d < _dropX[i].Length; d++)
+                if (Inside(_dropX[i][d]) && yi < yj && _dropY[i][d] > yj) count++;
+            return count;
+        }
+
+        private double Alone(int u, double y)
+        {
+            double cost = 0;
+            for (var n = 0; n < _nx.Length; n++)
+            {
+                if (_nx[n] + _nr[n] + _nw[n] <= _left[u] || _nx[n] - _nr[n] - _nw[n] >= _right[u]) continue;
+                var dy = y - _ny[n];
+                if (Math.Abs(dy) < _nr[n] + 4 && _nx[n] > _left[u] - _nr[n] && _nx[n] < _right[u] + _nr[n]) cost += 3;
+                else if (dy > _nr[n] + 3 && dy < _nr[n] + 34 && _nx[n] + _nw[n] > _left[u] && _nx[n] - _nw[n] < _right[u]) cost += 2;
+            }
+            return cost;
+        }
+
+        public void Route()
+        {
+            if (_n < 2) return;
+            var order = new int[_n];
+            for (var u = 0; u < _n; u++) order[u] = u;
+            Array.Sort(order, (a, b) =>
+            {
+                var c = (_right[b] - _left[b]).CompareTo(_right[a] - _left[a]);
+                return c != 0 ? c : a.CompareTo(b);
+            });
+            for (var round = 0; round < 3; round++)
+            {
+                var moved = false;
+                foreach (var u in order)
+                {
+                    if (!HasBar(u)) continue;
+                    var (best, bestCost) = (BarY[u], double.MaxValue);
+                    for (var level = 0; level < Levels; level++)
+                    {
+                        var y = _base[u] - level * Step;
+                        if (level > 0 && y < _top[u] + Step) break;
+                        var cost = level * 0.05 + Alone(u, y);
+                        for (var v = 0; v < _n && cost < bestCost; v++)
+                            if (v != u) cost += Pair(u, y, v, BarY[v]);
+                        if (cost < bestCost - 1e-9) (best, bestCost) = (y, cost);
+                        if (level == 0 && cost == 0) break;
+                    }
+                    if (best != BarY[u]) { BarY[u] = best; moved = true; }
+                }
+                if (!moved) break;
+            }
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // JUDGING A DRAWING
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // Scores the finished drawing of one family tree, so OrderLayers can choose between
+    // arrangements by how they look instead of by a stand-in (2026-12-18). Until then it
+    // counted crossings of imaginary straight parent-child lines, and v3's "keep siblings
+    // together" pass then moved a couple in between a woman's parents and her without
+    // noticing that it dragged her line through her husband's family. Mirrors the connector
+    // builder's geometry and the tests' LayoutQualityMetrics/FamilyRuleMetrics; the weights say
+    // how many units of line length each fault is worth.
+    private sealed class DrawingJudge
+    {
+        private const double Merged = 450, ThroughPerson = 500, ThroughName = 200, Crossing = 160, Stranger = 220,
+            SpouseBetween = 60, PartnersApart = 200, HalfSiblingGap = 0.35, OffCentre = 0.25, Length = 0.1, Width = 0.15;
+
+        private readonly record struct Unit(int A, int B, int[] Kids);
+        private readonly record struct Seg(int Owner, double X1, double X2, double Y1, double Y2); // X1<=X2, Y1<=Y2
+
+        private readonly int[] _comp, _y, _size;
+        private readonly double[] _name, _labelHeight;
+        private readonly List<Unit> _units = [];
+        private readonly List<(int[] Kids, HashSet<int> Members, HashSet<int> Partners)> _groups = [];
+        private readonly List<(int A, int B)> _half = [], _links = [];
+        private readonly BarRouter _router;
+        private readonly double[][] _dropX, _dropY;
+        private readonly List<Seg> _flat = [], _upright = [];
+
+        public DrawingJudge(Graph g, List<int> comp, int[] y, int[] size)
+        {
+            (_comp, _y, _size) = ([.. comp], y, size);
+            _name = new double[g.N];
+            _labelHeight = new double[g.N];
+            foreach (var i in comp) { _name[i] = NameWidth(g.People[i]); _labelHeight[i] = g.People[i].BirthDate is null ? 14 : 28; }
+
+            // The same family units BuildConnectors draws.
+            var inComp = comp.ToHashSet();
+            var routed = new HashSet<int>();
+            foreach (var c in g.Couples.Where(c => inComp.Contains(g.Index[c.PersonAId])))
+            {
+                int[] kids = [.. c.ChildIds.Where(g.Index.ContainsKey).Select(id => g.Index[id])];
+                routed.UnionWith(kids);
+                _units.Add(new Unit(g.Index[c.PersonAId], g.Index[c.PersonBId], kids));
+            }
+            foreach (var gr in comp.Where(i => !routed.Contains(i)).SelectMany(i => g.Parents[i].Select(p => (P: p, C: i))).GroupBy(t => t.P))
+                _units.Add(new Unit(gr.Key, -1, [.. gr.Select(t => t.C)]));
+            _dropX = [.. _units.Select(u => new double[u.Kids.Length])];
+            _dropY = [.. _units.Select(u => new double[u.Kids.Length])];
+            _router = new BarRouter(_units.Count, _comp.Length);
+
+            foreach (var kids in comp.Select(p => g.Children[p]).Where(k => k.Count >= 2).DistinctBy(k => string.Join(",", k)))
+                _groups.Add(([.. kids], [.. kids], [.. kids.SelectMany(k => g.Partners[k])]));
+            foreach (var a in comp)
+            {
+                foreach (var b in g.Parents[a].SelectMany(p => g.Children[p]).Where(b => b > a).Distinct())
+                    if (!g.Parents[a].SequenceEqual(g.Parents[b])) _half.Add((a, b));
+                foreach (var b in g.Siblings[a].Where(b => b > a && inComp.Contains(b) && !g.Parents[a].Intersect(g.Parents[b]).Any()))
+                    _links.Add((a, b));
+            }
+        }
+
+        private void Flat(int owner, double xa, double xb, double y)
+        {
+            if (Math.Abs(xa - xb) > 0.5) _flat.Add(new Seg(owner, Math.Min(xa, xb), Math.Max(xa, xb), y, y));
+        }
+
+        private void Upright(int owner, double x, double ya, double yb)
+        {
+            if (Math.Abs(ya - yb) > 0.5) _upright.Add(new Seg(owner, x, x, Math.Min(ya, yb), Math.Max(ya, yb)));
+        }
+
+        private (double X, double Top) Stem(Unit u, double[] x) => u.B >= 0
+            ? ((x[u.A] + x[u.B]) / 2, Math.Max(_y[u.A], _y[u.B]) + Math.Max(_size[u.A], _size[u.B]) / 2.0)
+            : (x[u.A], _y[u.A] + _size[u.A] / 2.0 + 38);
+
+        private double CoupleEnd(int p, double lineY)
+        {
+            var bottom = _y[p] + _size[p] / 2.0;
+            return lineY <= bottom + 5 ? lineY : bottom;
+        }
+
+        public double Cost(double[] x)
+        {
+            _flat.Clear();
+            _upright.Clear();
+            _router.Reset();
+            for (var i = 0; i < _comp.Length; i++) _router.SetNode(i, x[_comp[i]], _y[_comp[i]], _size[_comp[i]], _name[_comp[i]]);
+            return Families(x) + Links(x) + Lines() + People(x) + Siblings(x);
+        }
+
+        private double Families(double[] x)
+        {
+            double cost = 0;
+            for (var u = 0; u < _units.Count; u++)
+            {
+                var (a, b, kids) = _units[u];
+                var (stemX, top) = Stem(_units[u], x);
+                if (b >= 0)
+                {
+                    var (ay, by) = (CoupleEnd(a, top), CoupleEnd(b, top));
+                    if (Math.Abs(ay - by) < 0.5) Flat(u, x[a], x[b], ay);
+                    else
+                    {
+                        var step = ay < top ? x[a] + Math.Sign(x[b] - x[a]) * 50 : x[b] + Math.Sign(x[a] - x[b]) * 50;
+                        Flat(u, x[a], step, ay);
+                        Upright(u, step, ay, by);
+                        Flat(u, step, x[b], by);
+                    }
+                    var gap = Math.Abs(x[a] - x[b]) - SpouseSpacingX;
+                    if (gap > 0.5) cost += PartnersApart + gap * 0.5;
+                }
+
+                var bar = kids.Length == 0 ? top : double.MaxValue;
+                double kidSum = 0;
+                for (var k = 0; k < kids.Length; k++)
+                {
+                    (_dropX[u][k], _dropY[u][k]) = (x[kids[k]], _y[kids[k]] - _size[kids[k]] / 2.0);
+                    bar = Math.Min(bar, _dropY[u][k] - 18);
+                    kidSum += x[kids[k]];
+                }
+                if (kids.Length > 0) cost += OffCentre * Math.Abs(kidSum / kids.Length - stemX);
+                _router.AddUnit(stemX, Math.Min(top, bar), bar, _dropX[u], _dropY[u]);
+            }
+            _router.Route();
+            for (var u = 0; u < _units.Count; u++)
+            {
+                if (_units[u].Kids.Length == 0) continue;
+                var (stemX, top) = Stem(_units[u], x);
+                var bar = _router.BarY[u];
+                if (top < bar) Upright(u, stemX, top, bar);
+                var (l, r) = (stemX, stemX);
+                for (var k = 0; k < _dropX[u].Length; k++)
+                {
+                    l = Math.Min(l, _dropX[u][k]);
+                    r = Math.Max(r, _dropX[u][k]);
+                    Upright(u, _dropX[u][k], bar, _dropY[u][k]);
+                }
+                if (r - l > 1) Flat(u, l, r, bar);
+            }
+            return cost;
+        }
+
+        private double Links(double[] x)
+        {
+            double cost = 0;
+            var owner = _units.Count;
+            foreach (var (a, b) in _links)
+            {
+                var bar = Math.Min(_y[a] - _size[a] / 2.0, _y[b] - _size[b] / 2.0) - 30;
+                Flat(owner, x[a], x[b], bar);
+                Upright(owner, x[a], bar, _y[a] - _size[a] / 2.0);
+                Upright(owner, x[b], bar, _y[b] - _size[b] / 2.0);
+                cost += 0.3 * Math.Abs(x[a] - x[b]);
+                owner++;
+            }
+            return cost;
+        }
+
+        private double Lines()
+        {
+            double cost = 0;
+            var family = _units.Count; // sibling links have later owners; they get their own router
+            foreach (var f in _flat)
+            {
+                cost += Length * (f.X2 - f.X1);
+                foreach (var v in _upright)
+                    if (v.Owner != f.Owner && v.X1 > f.X1 + 0.01 && v.X1 < f.X2 - 0.01 && v.Y1 < f.Y1 - 0.01 && v.Y2 > f.Y1 + 0.01) cost += Crossing;
+            }
+            for (var i = 0; i < _flat.Count; i++)
+                for (var j = i + 1; j < _flat.Count; j++)
+                {
+                    var (a, b) = (_flat[i], _flat[j]);
+                    if (a.Owner != b.Owner && a.Owner < family && b.Owner < family && Math.Abs(a.Y1 - b.Y1) < 5
+                        && Math.Min(a.X2, b.X2) - Math.Max(a.X1, b.X1) > 2) cost += Merged;
+                }
+            for (var i = 0; i < _upright.Count; i++)
+            {
+                cost += Length * (_upright[i].Y2 - _upright[i].Y1);
+                for (var j = i + 1; j < _upright.Count; j++)
+                {
+                    var (a, b) = (_upright[i], _upright[j]);
+                    if (a.Owner != b.Owner && a.Owner < family && b.Owner < family && Math.Abs(a.X1 - b.X1) < 5
+                        && Math.Min(a.Y2, b.Y2) - Math.Max(a.Y1, b.Y1) > 2) cost += Merged;
+                }
+            }
+            return cost;
+        }
+
+        // Lines through people or their names, and the width they take up.
+        private double People(double[] x)
+        {
+            double cost = 0, minX = double.MaxValue, maxX = double.MinValue;
+            foreach (var n in _comp)
+            {
+                var (px, py, r) = (x[n], _y[n], _size[n] / 2.0);
+                (minX, maxX) = (Math.Min(minX, px), Math.Max(maxX, px));
+                var (nl, nr, nt, nb) = (px - _name[n] / 2 + 1, px + _name[n] / 2 - 1, py + r + 6, py + r + 4 + _labelHeight[n]);
+                foreach (var f in _flat)
+                {
+                    if (f.X2 < px - 45 || f.X1 > px + 45) continue;
+                    if (Math.Abs(f.Y1 - py) < r - 2 && f.X1 < px - r - 5 && f.X2 > px + r + 5) cost += ThroughPerson;
+                    else if (f.Y1 > nt && f.Y1 < nb && f.X1 < nr && f.X2 > nl) cost += ThroughName;
+                }
+                foreach (var v in _upright)
+                {
+                    if (Math.Abs(v.X1 - px) >= 45) continue;
+                    if (Math.Abs(v.X1 - px) < r - 2 && v.Y1 < py - r - 5 && v.Y2 > py + r + 5) cost += ThroughPerson;
+                    else if (v.X1 > nl && v.X1 < nr && v.Y1 < nb && v.Y2 > nt) cost += ThroughName;
+                }
+            }
+            return cost + Width * (maxX - minX);
+        }
+
+        // Anyone else standing between one parent's children, and half-siblings far apart.
+        private double Siblings(double[] x)
+        {
+            double cost = 0;
+            foreach (var (kids, members, partners) in _groups)
+            {
+                double l = double.MaxValue, r = double.MinValue, t = double.MaxValue, b = double.MinValue;
+                foreach (var k in kids)
+                {
+                    (l, r) = (Math.Min(l, x[k]), Math.Max(r, x[k]));
+                    (t, b) = (Math.Min(t, _y[k]), Math.Max(b, _y[k]));
+                }
+                foreach (var n in _comp)
+                    if (x[n] > l + 0.5 && x[n] < r - 0.5 && _y[n] >= t - 60 && _y[n] <= b + 60 && !members.Contains(n))
+                        cost += partners.Contains(n) ? SpouseBetween : Stranger;
+            }
+            foreach (var (a, b) in _half)
+                cost += HalfSiblingGap * Math.Max(0, Math.Abs(x[a] - x[b]) - NodeSpacingX) / Math.Sqrt(_half.Count);
+            return cost;
+        }
     }
 
     // Sibling links (siblings with no shared parent on the tree) treat people and the lines
@@ -607,7 +995,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
 
     private sealed record Family(List<int> Parents, List<int> Children);
 
-    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] size, int[] side)
+    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] size, int[] side, string key)
     {
         var inComp = new HashSet<int>(comp);
 
@@ -617,30 +1005,82 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         var blockOf = new Dictionary<int, int>();
         for (var b = 0; b < blocks.Count; b++)
             foreach (var m in blocks[b].Members) blockOf[m] = b;
-        foreach (var bl in blocks)
-        {
-            bl.Top = bl.Members.Min(m => y[m] - size[m] / 2.0) - VerticalMargin / 2.0;
-            bl.Bottom = bl.NodeBottom = bl.Members.Max(m => y[m] + size[m] / 2.0 + LabelHeight) + VerticalMargin / 2.0;
-        }
 
         var families = comp.Where(i => g.Parents[i].Count > 0)
             .GroupBy(i => string.Join(",", g.Parents[i]))
             .Select(gr => new Family(g.Parents[gr.First()], [.. gr]))
             .ToList();
 
-        // A family's line runs from its parents straight down to just above the highest child
-        // (the connector builder's span sits 18 above the child's circle). The parents' block
-        // counts as reaching down that far when deciding which blocks overlap in height, so
-        // nobody from another family is packed into the path of that line.
-        foreach (var f in families)
+        // Heights depend on the sizes of the circles, and those on who is focused.
+        void Measure(int[] sizes)
         {
-            var spanY = f.Children.Min(c => y[c] - size[c] / 2.0) - 18;
-            foreach (var b in f.Parents.Where(inComp.Contains).Select(p => blockOf[p]).Distinct())
-                blocks[b].Bottom = Math.Max(blocks[b].Bottom, spanY);
+            foreach (var bl in blocks)
+            {
+                bl.Top = bl.Members.Min(m => y[m] - sizes[m] / 2.0) - VerticalMargin / 2.0;
+                bl.Bottom = bl.NodeBottom = bl.Members.Max(m => y[m] + sizes[m] / 2.0 + LabelHeight) + VerticalMargin / 2.0;
+            }
+            // A family's line runs from its parents straight down to just above the highest child
+            // (the connector builder's span sits 18 above the child's circle). The parents' block
+            // counts as reaching down that far when deciding which blocks overlap in height, so
+            // nobody from another family is packed into the path of that line.
+            foreach (var f in families)
+            {
+                var spanY = f.Children.Min(c => y[c] - sizes[c] / 2.0) - 18;
+                foreach (var b in f.Parents.Where(inComp.Contains).Select(p => blockOf[p]).Distinct())
+                    blocks[b].Bottom = Math.Max(blocks[b].Bottom, spanY);
+            }
         }
 
-        var rows = OrderLayers(g, comp, blocks, blockOf, years, side);
-        return SolveX(g, blocks, blockOf, rows, families);
+        // The arrangement (who stands left of whom) is chosen with everyone the same size, so
+        // clicking someone never moves anyone past anyone else. It's also remembered: the canvas
+        // asks for the layout on every render, and the search takes far longer than the rest.
+        Dictionary<int, List<int>> rows;
+        if (Arrangements.TryGetValue(key, out var known))
+        {
+            rows = known.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+            for (var b = 0; b < blocks.Count; b++) blocks[b].Members = [.. known.Members[b]];
+        }
+        else
+        {
+            var same = new int[g.N];
+            Array.Fill(same, Gen1Size);
+            Measure(same);
+            var searching = new XSolver(g, blocks, blockOf, families);
+            var judge = new DrawingJudge(g, comp, y, same);
+            rows = OrderLayers(g, comp, blocks, blockOf, years, side, r => judge.Cost(searching.Solve(r)));
+            if (Arrangements.Count >= ArrangementsKept) Arrangements.Clear();
+            Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
+        }
+
+        Measure(size);
+        var solver = new XSolver(g, blocks, blockOf, families);
+        return solver.Solve(rows, straighten: true);
+    }
+
+    private sealed record Arrangement(Dictionary<int, int[]> Rows, int[][] Members);
+
+    // Shared by every viewer (the engine is created per circuit). Holds positions in a list, no
+    // names; emptied when full, since recomputing is only slow, never wrong.
+    private const int ArrangementsKept = 200;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Arrangement> Arrangements = new();
+
+    // Everything the search reads, hashed: who is there (in canonical order), their layer, year,
+    // side and name width, and every link.
+    private static string ArrangementKey(Graph g, int[] layer, int[] years, int[] side)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < g.N; i++)
+        {
+            var p = g.People[i];
+            sb.Append(p.Id.ToString("N")).Append(' ').Append(layer[i]).Append(' ').Append(years[i]).Append(' ').Append(side[i])
+              .Append(' ').Append(p.FirstName.Length).Append(p.BirthDate is null ? 'u' : 'd');
+            foreach (var list in new[] { g.Parents[i], g.Partners[i], g.Siblings[i] }) sb.Append('|').AppendJoin(',', list);
+            sb.Append(';');
+        }
+        foreach (var c in g.Couples)
+            sb.Append(g.Index[c.PersonAId]).Append('+').Append(g.Index[c.PersonBId]).Append(':')
+              .AppendJoin(',', c.ChildIds.Where(g.Index.ContainsKey).Select(id => g.Index[id])).Append(';');
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
     // Partners side by side. With more than two (second marriages), the person with the most
@@ -668,10 +1108,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     }
 
     // Left-to-right order of blocks in each layer. Start from a depth-first walk down from
-    // the oldest families (keeps each family's descendants together), then alternate
-    // barycentre sweeps down and up, turning couples so each partner faces their own parents,
-    // and keep whichever order had the fewest crossings.
-    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, int[] side)
+    // the oldest families (keeps each family's descendants together), alternate barycentre
+    // sweeps down and up, turning couples so each partner faces their own parents, then try
+    // small changes one at a time. `cost` scores the drawing each order would give; the
+    // cheapest wins.
+    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, int[] side, Func<Dictionary<int, List<int>>, double> cost)
     {
         var inComp = new HashSet<int>(comp);
         var rows = blocks.Select(b => b.Layer).Distinct().ToDictionary(l => l, _ => new List<int>());
@@ -737,6 +1178,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             if (mem.Count > 2 && sib * 2 == mem.Count - 1) return Reach(mem[0]) < Reach(mem[^1]);
             return sib < (mem.Count - 1) / 2.0;
         }
+        var gathering = false;
         List<int> Glue(List<int> row)
         {
             var inRow = row.ToHashSet();
@@ -750,11 +1192,12 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 foreach (var f in mine.Where(f => !OnLeft(f))) Put(f);
             }
             foreach (var b in row.Where(b => !Glued(b))) Put(b);
-            return Gather(result);
+            return gathering ? Gather(result) : result;
         }
 
-        // Keeps each parent's children together (layout v3, 2026-12-17). The crossing count
-        // above doesn't care who stands between two siblings, so Ida landed between Ray and
+        // Keeps each parent's children together (layout v3, 2026-12-17). Only a starting
+        // point since 2026-12-18: the search also starts without it, and the drawing's score
+        // decides. Barycentres don't care who stands between two siblings, so Ida landed between Ray and
         // his half-brothers William and Morton, and Mitchell and Bruce between sisters Sarah
         // and Ellen. For every parent whose children share this row, anyone standing between
         // the first and last of them moves to just outside the group, on the nearer side, with
@@ -876,83 +1319,104 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             }
         }
 
-        var edges = comp.SelectMany(ch => g.Parents[ch].Where(inComp.Contains).Select(p => (P: p, C: ch))).ToList();
-        int Crossings()
+        // Two starting points, each swept down and up by barycentre: as they fall, and with
+        // each parent's children gathered. Every order met is drawn and scored.
+        (double Score, Dictionary<int, List<int>> Rows, List<List<int>> Members) Snapshot(double score) =>
+            (score, rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()), blocks.Select(bl => bl.Members.ToList()).ToList());
+        void Load((double Score, Dictionary<int, List<int>> Rows, List<List<int>> Members) from)
         {
-            var count = 0;
-            for (var a = 0; a < edges.Count; a++)
-                for (var b = a + 1; b < edges.Count; b++)
-                {
-                    var (e, f) = (edges[a], edges[b]);
-                    if (e.P == f.P || e.C == f.C) continue;
-                    if (blocks[blockOf[e.P]].Layer != blocks[blockOf[f.P]].Layer ||
-                        blocks[blockOf[e.C]].Layer != blocks[blockOf[f.C]].Layer) continue;
-                    if ((MPos(e.P) - MPos(f.P)) * (MPos(e.C) - MPos(f.C)) < 0) count++;
-                }
-            return count;
-        }
-
-        Orient();
-        GlueAll(); // a couple that turned moves its follower to the other side; score what's drawn
-        var best = (Score: Crossings(), Rows: rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()),
-                    Members: blocks.Select(bl => bl.Members.ToList()).ToList());
-        void Keep()
-        {
-            var score = Crossings();
-            if (score < best.Score)
-                best = (score, rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()), blocks.Select(bl => bl.Members.ToList()).ToList());
-        }
-
-        for (var it = 0; it < OrderingIterations && best.Score > 0; it++)
-        {
-            foreach (var l in layers.Skip(1))
-            {
-                rows[l] = Glue([.. rows[l].OrderBy(b => Bary(b, up: true)).ThenBy(b => rowIndex[b])]);
-                Reindex();
-            }
-            Orient();
-            GlueAll();
-            Keep();
-            foreach (var l in Enumerable.Reverse(layers).Skip(1))
-            {
-                rows[l] = Glue([.. rows[l].OrderBy(b => Bary(b, up: false)).ThenBy(b => rowIndex[b])]);
-                Reindex();
-            }
-            Orient();
-            GlueAll();
-            Keep();
-        }
-
-        // A couple with an orphan sibling glued to it decides which side the sibling takes, and
-        // nothing above turns it against Orient: a partner's lone parent always counts as the
-        // middle of their row, so Rebecca faced inward and her sister landed between two
-        // families, the sister's sons past Ray with her line drawn along his (found live
-        // 2026-10-24). Try each such couple the other way round, re-sort the rows by their
-        // parents, and keep it if that crosses less. Only these blocks: counting crossings is
-        // quadratic in the number of lines.
-        void Restore()
-        {
-            for (var b = 0; b < blocks.Count; b++) blocks[b].Members = [.. best.Members[b]];
-            rows = best.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+            for (var b = 0; b < blocks.Count; b++) blocks[b].Members = [.. from.Members[b]];
+            foreach (var l in layers) rows[l] = [.. from.Rows[l]];
             Reindex();
         }
-        var turnable = Enumerable.Range(0, blocks.Count)
-            .Where(b => blocks[b].Members.Count >= 2 && followers[b].Count > 0).ToList();
-        foreach (var b in turnable.Where(_ => best.Score > 0))
+        var start = Snapshot(0);
+        var best = Snapshot(double.MaxValue);
+        var tries = SearchTries;
+        // Different moves often land on the same arrangement, so each is drawn only once.
+        var seen = new HashSet<ulong>();
+        ulong Arrangement()
         {
-            Restore();
-            blocks[b].Members.Reverse();
-            GlueAll();
-            foreach (var l in layers.Skip(1))
+            var hash = 14695981039346656037UL;
+            void Add(int v) => hash = (hash ^ (uint)(v + 2)) * 1099511628211UL;
+            foreach (var l in layers)
             {
-                rows[l] = Glue([.. rows[l].OrderBy(x => Bary(x, up: true)).ThenBy(x => rowIndex[x])]);
-                Reindex();
+                foreach (var b in rows[l]) foreach (var m in blocks[b].Members) Add(m);
+                Add(-1);
             }
-            Keep();
+            return hash;
+        }
+        bool Keep()
+        {
+            if (!seen.Add(Arrangement())) return false;
+            tries--;
+            var score = cost(rows);
+            if (score >= best.Score - MinGain) return false;
+            best = Snapshot(score);
+            return true;
+        }
+        void SortBy(int l, bool up)
+        {
+            rows[l] = Glue([.. rows[l].OrderBy(b => Bary(b, up)).ThenBy(b => rowIndex[b])]);
+            Reindex();
         }
 
-        for (var b = 0; b < blocks.Count; b++) blocks[b].Members = best.Members[b];
-        rows = best.Rows;
+        foreach (var gather in new[] { false, true })
+        {
+            gathering = gather;
+            Load(start);
+            GlueAll();
+            Orient();
+            GlueAll(); // a couple that turned moves its follower to the other side; score what's drawn
+            Keep();
+            for (var it = 0; it < OrderingIterations; it++)
+            {
+                foreach (var l in layers.Skip(1)) SortBy(l, up: true);
+                Orient();
+                GlueAll();
+                Keep();
+                foreach (var l in Enumerable.Reverse(layers).Skip(1)) SortBy(l, up: false);
+                Orient();
+                GlueAll();
+                Keep();
+            }
+        }
+        gathering = false;
+
+        // Then small changes to the best so far, each kept only if the drawing gets better:
+        // turn a couple round, or move a block along its row. One move often needs the rows
+        // below or above to follow, so each is tried as it is and with those re-sorted.
+        bool Try(Action move, int layer)
+        {
+            for (var variant = 0; variant < 4 && tries > 0; variant++)
+            {
+                Load(best);
+                move();
+                GlueAll();
+                if ((variant & 1) != 0)
+                    foreach (var l in layers.Where(l => l > layer)) SortBy(l, up: true);
+                if ((variant & 2) != 0)
+                    foreach (var l in Enumerable.Reverse(layers).Where(l => l < layer)) SortBy(l, up: false);
+                if (Keep()) return true;
+            }
+            return false;
+        }
+        for (var improved = true; improved && tries > 0;)
+        {
+            improved = false;
+            for (var b = 0; b < blocks.Count; b++)
+            {
+                var (block, layer) = (b, blocks[b].Layer);
+                if (blocks[b].Members.Count > 1) improved |= Try(() => blocks[block].Members.Reverse(), layer);
+                if (leader[b] >= 0 && best.Rows[layer].Contains(leader[b])) continue; // moves with its leader
+                for (var to = 0; to < best.Rows[layer].Count; to++)
+                {
+                    if (best.Rows[layer].IndexOf(b) == to) continue;
+                    var target = to;
+                    improved |= Try(() => { rows[layer].Remove(block); rows[layer].Insert(target, block); }, layer);
+                }
+            }
+        }
+        Load(best);
 
         // The anchor's first parent's side goes on the left, as in the archived engine
         // (Doug's mother's family left, his father's right). Mirroring keeps every crossing.
@@ -1012,138 +1476,251 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // then a forward pass in constraint order that makes every constraint hold, then
     // coordinate descent that only moves a block within the room its neighbours leave, so
     // the result always satisfies every constraint.
-    private static double[] SolveX(Graph g, List<Block> blocks, Dictionary<int, int> blockOf, Dictionary<int, List<int>> rows, List<Family> families)
+    //
+    // Solved once per arrangement OrderLayers tries, so everything that doesn't depend on the
+    // arrangement is worked out once, in plain arrays.
+    private sealed class XSolver
     {
-        var nb = blocks.Count;
-        var off = new Dictionary<int, double>();
-        foreach (var bl in blocks)
-            for (var k = 0; k < bl.Members.Count; k++) off[bl.Members[k]] = k * SpouseSpacingX;
+        private readonly int _people, _nb;
+        private readonly List<Block> _blocks;
+        private readonly int[] _blockOf;
+        private readonly double[] _off, _bx, _width;
+        private readonly int[][] _famParents, _famKids;
+        private readonly (int F, int Child)[][] _asChild;
+        private readonly (int F, double Share)[][] _asParent;
+        private readonly (int Me, int Sib)[][] _siblings;
+        private readonly bool[,] _collide;
+        private readonly List<(int L, int R, double D)> _cons = [];
 
-        var bx = new double[nb];
-        foreach (var row in rows.Values)
+        public XSolver(Graph g, List<Block> blocks, Dictionary<int, int> blockOf, List<Family> families)
         {
-            double cur = 0;
-            foreach (var b in row) { bx[b] = cur; cur += blocks[b].Width + NodeSpacingX; }
-            var shift = (cur - NodeSpacingX) / 2;
-            foreach (var b in row) bx[b] -= shift;
-        }
-        double X(int m) => bx[blockOf[m]] + off[m];
+            (_people, _blocks, _nb) = (g.N, blocks, blocks.Count);
+            _blockOf = new int[g.N];
+            Array.Fill(_blockOf, -1);
+            foreach (var (m, b) in blockOf) _blockOf[m] = b;
+            _off = new double[g.N];
+            _bx = new double[_nb];
+            _width = [.. blocks.Select(b => b.Width)];
+            _famParents = [.. families.Select(f => f.Parents.ToArray())];
+            _famKids = [.. families.Select(f => f.Children.ToArray())];
 
-        var asChild = Enumerable.Range(0, nb).Select(_ => new List<(Family F, int Child)>()).ToArray();
-        var asParent = Enumerable.Range(0, nb).Select(_ => new List<Family>()).ToArray();
-        foreach (var f in families)
+            var asChild = Enumerable.Range(0, _nb).Select(_ => new List<(int, int)>()).ToArray();
+            var asParent = Enumerable.Range(0, _nb).Select(_ => new List<(int, double)>()).ToArray();
+            for (var f = 0; f < families.Count; f++)
+            {
+                var parentBlocks = _famParents[f].Select(p => _blockOf[p]).ToList();
+                foreach (var ch in _famKids[f])
+                    if (!parentBlocks.Contains(_blockOf[ch])) asChild[_blockOf[ch]].Add((f, ch));
+                foreach (var b in parentBlocks.Distinct())
+                    if (_famKids[f].All(ch => _blockOf[ch] != b))
+                        asParent[b].Add((f, parentBlocks.Count(p => p == b) / (double)parentBlocks.Count));
+            }
+            _asChild = [.. asChild.Select(l => l.ToArray())];
+            _asParent = [.. asParent.Select(l => l.ToArray())];
+
+            // Only siblings with no shared parent on the tree pull on each other: children of the
+            // same parents are already held together under them, and pulling half-siblings
+            // together moved a first marriage's child when a second marriage's child arrived.
+            _siblings = [.. Enumerable.Range(0, _nb).Select(b => blocks[b].Members
+                .SelectMany(m => g.Siblings[m].Where(blockOf.ContainsKey).Select(s => (Me: m, Sib: s)))
+                .Where(t => blockOf[t.Sib] != b && !g.Parents[t.Me].Intersect(g.Parents[t.Sib]).Any()).ToArray())];
+
+            // Pairs in different layers that overlap in height. A block's line zone (see
+            // PlaceComponent) is only kept clear of other families: its own children, from any
+            // of its marriages, hang from it, so between parent and child only the people
+            // themselves must not collide.
+            var parentOf = families.SelectMany(f => f.Parents.Select(p => blockOf[p]).Distinct()
+                .SelectMany(pb => f.Children.Select(ch => (pb, blockOf[ch])))).ToHashSet();
+            _collide = new bool[_nb, _nb];
+            for (var i = 0; i < _nb; i++)
+                for (var j = i + 1; j < _nb; j++)
+                {
+                    if (blocks[i].Layer == blocks[j].Layer) continue;
+                    var related = parentOf.Contains((i, j)) || parentOf.Contains((j, i));
+                    var (bi, bj) = related ? (blocks[i].NodeBottom, blocks[j].NodeBottom) : (blocks[i].Bottom, blocks[j].Bottom);
+                    _collide[i, j] = bi > blocks[j].Top && bj > blocks[i].Top;
+                }
+        }
+
+        private double Mean(int[] people)
         {
-            foreach (var ch in f.Children) asChild[blockOf[ch]].Add((f, ch));
-            foreach (var b in f.Parents.Select(p => blockOf[p]).Distinct()) asParent[b].Add(f);
+            double sum = 0;
+            foreach (var p in people) sum += _bx[_blockOf[p]] + _off[p];
+            return sum / people.Length;
         }
-        // Only siblings with no shared parent on the tree pull on each other: children of the
-        // same parents are already held together under them, and pulling half-siblings
-        // together moved a first marriage's child when a second marriage's child arrived.
-        var siblingPairs = Enumerable.Range(0, nb).Select(b => blocks[b].Members
-            .SelectMany(m => g.Siblings[m].Where(blockOf.ContainsKey).Select(s => (Me: m, Sib: s)))
-            .Where(t => blockOf[t.Sib] != b && !g.Parents[t.Me].Intersect(g.Parents[t.Sib]).Any()).ToList()).ToArray();
 
-        double Target(int b)
+        private double Target(int b)
         {
             double sum = 0, weight = 0;
-            foreach (var (f, ch) in asChild[b])
+            foreach (var (f, ch) in _asChild[b])
             {
-                if (f.Parents.Any(p => blockOf[p] == b)) continue;
-                sum += f.Parents.Average(X) - off[ch];
+                sum += Mean(_famParents[f]) - _off[ch];
                 weight += 1;
             }
-            foreach (var f in asParent[b])
+            foreach (var (f, share) in _asParent[b])
             {
-                if (f.Children.Any(ch => blockOf[ch] == b)) continue;
-                var share = f.Parents.Count(p => blockOf[p] == b) / (double)f.Parents.Count;
-                var shiftNeeded = (f.Children.Average(X) - f.Parents.Average(X)) / share;
-                sum += (bx[b] + shiftNeeded) * f.Children.Count;
-                weight += f.Children.Count;
+                var kids = _famKids[f];
+                sum += (_bx[b] + (Mean(kids) - Mean(_famParents[f])) / share) * kids.Length;
+                weight += kids.Length;
             }
-            foreach (var (me, sib) in siblingPairs[b])
+            foreach (var (me, sib) in _siblings[b])
             {
-                sum += 0.3 * (X(sib) - off[me]);
+                sum += 0.3 * (_bx[_blockOf[sib]] + _off[sib] - _off[me]);
                 weight += 0.3;
             }
-            return weight > 0 ? sum / weight : bx[b];
+            return weight > 0 ? sum / weight : _bx[b];
         }
 
-        var cons = new List<(int L, int R, double D)>();
-        foreach (var row in rows.Values)
-            for (var k = 0; k + 1 < row.Count; k++)
-                cons.Add((row[k], row[k + 1], blocks[row[k]].Width + NodeSpacingX));
-
-        void Project()
+        private void Relax()
         {
-            foreach (var (l, r, d) in cons)
-            {
-                var v = bx[l] + d - bx[r];
-                if (v > 0) { bx[l] -= v / 2; bx[r] += v / 2; }
-            }
-        }
-
-        void Relax()
-        {
+            var t = new double[_nb];
             for (var it = 0; it < RelaxIterations; it++)
             {
-                var t = Enumerable.Range(0, nb).Select(Target).ToArray();
-                for (var b = 0; b < nb; b++) bx[b] += 0.5 * (t[b] - bx[b]);
-                for (var p = 0; p < 4; p++) Project();
+                for (var b = 0; b < _nb; b++) t[b] = Target(b);
+                for (var b = 0; b < _nb; b++) _bx[b] += 0.5 * (t[b] - _bx[b]);
+                for (var p = 0; p < 4; p++)
+                    foreach (var (l, r, d) in _cons)
+                    {
+                        var v = _bx[l] + d - _bx[r];
+                        if (v > 0) { _bx[l] -= v / 2; _bx[r] += v / 2; }
+                    }
             }
         }
 
         // Every constraint L→R has L before R in `order`, so one pass makes them all hold.
-        void Enforce(IEnumerable<int> order)
+        // Then coordinate descent within the room the neighbours leave, until it settles.
+        private void EnforceAndPolish(IEnumerable<int> order)
         {
-            var preds = Enumerable.Range(0, nb).Select(_ => new List<(int, double)>()).ToArray();
-            foreach (var (l, r, d) in cons) preds[r].Add((l, d));
+            var preds = new List<(int, double)>[_nb];
+            var succs = new List<(int, double)>[_nb];
+            for (var b = 0; b < _nb; b++) (preds[b], succs[b]) = ([], []);
+            foreach (var (l, r, d) in _cons) { preds[r].Add((l, d)); succs[l].Add((r, d)); }
             foreach (var b in order)
-                foreach (var (l, d) in preds[b])
-                    bx[b] = Math.Max(bx[b], bx[l] + d);
-        }
-
-        void Polish()
-        {
-            var preds = Enumerable.Range(0, nb).Select(_ => new List<(int, double)>()).ToArray();
-            var succs = Enumerable.Range(0, nb).Select(_ => new List<(int, double)>()).ToArray();
-            foreach (var (l, r, d) in cons) { preds[r].Add((l, d)); succs[l].Add((r, d)); }
+                foreach (var (l, d) in preds[b]) _bx[b] = Math.Max(_bx[b], _bx[l] + d);
             for (var it = 0; it < PolishIterations; it++)
-                for (var b = 0; b < nb; b++)
+            {
+                double moved = 0;
+                for (var b = 0; b < _nb; b++)
                 {
-                    var lo = preds[b].Count > 0 ? preds[b].Max(p => bx[p.Item1] + p.Item2) : double.NegativeInfinity;
-                    var hi = succs[b].Count > 0 ? succs[b].Min(s => bx[s.Item1] - s.Item2) : double.PositiveInfinity;
-                    if (lo <= hi) bx[b] = Math.Clamp(Target(b), lo, hi);
+                    double lo = double.NegativeInfinity, hi = double.PositiveInfinity;
+                    foreach (var (l, d) in preds[b]) lo = Math.Max(lo, _bx[l] + d);
+                    foreach (var (r, d) in succs[b]) hi = Math.Min(hi, _bx[r] - d);
+                    if (lo > hi) continue;
+                    var to = Math.Clamp(Target(b), lo, hi);
+                    moved = Math.Max(moved, Math.Abs(to - _bx[b]));
+                    _bx[b] = to;
                 }
+                if (moved < 0.01) break;
+            }
         }
 
-        // Phase 1: layers only, like ordinary layered drawing.
-        Relax();
-        Enforce(rows.Keys.Order().SelectMany(l => rows[l]));
-        Polish();
+        // A child a few units off their parents' line leaves a small kink in it that looks like a
+        // mistake. Where there's room, close it by sliding one side: the child, the child with
+        // everyone below, the parents, or the parents with everyone above. Kept only if it
+        // leaves fewer kinks overall and breaks no spacing.
+        private const double Kink = 40;
 
-        // Phase 2: blocks in different layers that overlap in height must not collide either.
-        var parentOf = families.SelectMany(f => f.Parents.Where(blockOf.ContainsKey).Select(p => blockOf[p]).Distinct()
-            .SelectMany(pb => f.Children.Select(ch => (pb, blockOf[ch])))).ToHashSet();
-        var center = Enumerable.Range(0, nb).Select(b => bx[b] + blocks[b].Width / 2).ToArray();
-        for (var i = 0; i < nb; i++)
-            for (var j = i + 1; j < nb; j++)
+        private void Straighten()
+        {
+            var below = Reach(_asParent.Select(l => l.SelectMany(t => _famKids[t.F]).Select(m => _blockOf[m])));
+            var above = Reach(_asChild.Select(l => l.SelectMany(t => _famParents[t.F]).Select(m => _blockOf[m])));
+            for (var pass = 0; pass < 4; pass++)
             {
-                if (blocks[i].Layer == blocks[j].Layer) continue;
-                // A block's line zone (see PlaceComponent) is only kept clear of other
-                // families: its own children, from any of its marriages, hang from it, so
-                // between parent and child only the people themselves must not collide.
-                var related = parentOf.Contains((i, j)) || parentOf.Contains((j, i));
-                var (bi, bj) = related ? (blocks[i].NodeBottom, blocks[j].NodeBottom) : (blocks[i].Bottom, blocks[j].Bottom);
-                if (bi <= blocks[j].Top || bj <= blocks[i].Top) continue;
-                var (l, r) = center[i] < center[j] || (center[i] == center[j] && i < j) ? (i, j) : (j, i);
-                cons.Add((l, r, blocks[l].Width + NodeSpacingX));
+                var moved = false;
+                for (var f = 0; f < _famKids.Length; f++)
+                    foreach (var kid in _famKids[f])
+                    {
+                        var gap = Mean(_famParents[f]) - (_bx[_blockOf[kid]] + _off[kid]);
+                        if (Math.Abs(gap) is < 0.01 or > Kink) continue;
+                        var (kb, pb) = (_blockOf[kid], _blockOf[_famParents[f][0]]);
+                        if (kb == pb) continue;
+                        moved |= Slide([kb], gap) || Slide(below[kb], gap) || Slide([pb], -gap) || Slide(above[pb], -gap);
+                    }
+                if (!moved) break;
             }
-        Enforce(Enumerable.Range(0, nb).OrderBy(b => center[b]).ThenBy(b => b));
-        Polish();
+        }
 
-        var x = new double[g.N];
-        foreach (var bl in blocks)
-            foreach (var m in bl.Members) x[m] = X(m);
-        return x;
+        private static HashSet<int>[] Reach(IEnumerable<IEnumerable<int>> next)
+        {
+            var to = next.Select(n => n.Distinct().ToArray()).ToArray();
+            return [.. Enumerable.Range(0, to.Length).Select(b =>
+            {
+                var seen = new HashSet<int> { b };
+                var stack = new Stack<int>([b]);
+                while (stack.Count > 0)
+                    foreach (var n in to[stack.Pop()])
+                        if (seen.Add(n)) stack.Push(n);
+                return seen;
+            })];
+        }
+
+        private bool Slide(HashSet<int> set, double by)
+        {
+            foreach (var (l, r, d) in _cons)
+            {
+                var (inL, inR) = (set.Contains(l), set.Contains(r));
+                if (inL != inR && _bx[l] + (inL ? by : 0) + d > _bx[r] + (inR ? by : 0) + 0.01) return false;
+            }
+            var before = Kinks();
+            foreach (var b in set) _bx[b] += by;
+            if (Kinks() < before - 0.01) return true;
+            foreach (var b in set) _bx[b] -= by;
+            return false;
+        }
+
+        private double Kinks()
+        {
+            double count = 0;
+            for (var f = 0; f < _famKids.Length; f++)
+            {
+                var stem = Mean(_famParents[f]);
+                foreach (var kid in _famKids[f])
+                {
+                    var gap = Math.Abs(stem - _bx[_blockOf[kid]] - _off[kid]);
+                    if (gap > 0.5 && gap <= Kink) count += 1;
+                }
+                // Otherwise even: a family should also stay centred.
+                count += Math.Abs(stem - Mean(_famKids[f])) / 400;
+            }
+            return count;
+        }
+
+        // Positions for everyone, for the rows and the order inside each block as they are now.
+        public double[] Solve(Dictionary<int, List<int>> rows, bool straighten = false)
+        {
+            foreach (var bl in _blocks)
+                for (var k = 0; k < bl.Members.Count; k++) _off[bl.Members[k]] = k * SpouseSpacingX;
+            _cons.Clear();
+            foreach (var row in rows.Values)
+            {
+                double cur = 0;
+                foreach (var b in row) { _bx[b] = cur; cur += _width[b] + NodeSpacingX; }
+                var shift = (cur - NodeSpacingX) / 2;
+                foreach (var b in row) _bx[b] -= shift;
+                for (var k = 0; k + 1 < row.Count; k++) _cons.Add((row[k], row[k + 1], _width[row[k]] + NodeSpacingX));
+            }
+
+            // Phase 1: layers only, like ordinary layered drawing.
+            Relax();
+            EnforceAndPolish(rows.Keys.Order().SelectMany(l => rows[l]));
+
+            // Phase 2: blocks in different layers that overlap in height must not collide either.
+            var center = new double[_nb];
+            for (var b = 0; b < _nb; b++) center[b] = _bx[b] + _width[b] / 2;
+            for (var i = 0; i < _nb; i++)
+                for (var j = i + 1; j < _nb; j++)
+                {
+                    if (!_collide[i, j]) continue;
+                    var (l, r) = center[i] < center[j] || (center[i] == center[j] && i < j) ? (i, j) : (j, i);
+                    _cons.Add((l, r, _width[l] + NodeSpacingX));
+                }
+            EnforceAndPolish(Enumerable.Range(0, _nb).OrderBy(b => center[b]).ThenBy(b => b));
+            if (straighten) Straighten();
+
+            var x = new double[_people];
+            for (var b = 0; b < _nb; b++)
+                foreach (var m in _blocks[b].Members) x[m] = _bx[b] + _off[m];
+            return x;
+        }
     }
 }
