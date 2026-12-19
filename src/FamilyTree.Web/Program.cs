@@ -159,6 +159,7 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IAdminActivityService, AdminActivityService>();
 builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
 builder.Services.AddScoped<IDataIntegrityService, DataIntegrityService>();
 builder.Services.AddScoped<IDataCheckService, DataCheckService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
@@ -450,6 +451,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseDeviceRecording();
 app.UseAntiforgery();
 
 // For the App Service health check and an outside availability test: "Healthy" or "Unhealthy",

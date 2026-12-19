@@ -4,6 +4,11 @@
 
 ## Resume here (2026-12-19)
 
+- [x] Record which devices family members use (2026-12-19, `feat/track-devices`). Each signed-in
+      page load notes a label such as "iPhone · Safari" with first and last seen, shown in Admin ›
+      Users; the privacy page says so. An iPad in its default desktop mode reads as a Mac. Nothing
+      is recorded before the deploy. `AppUser.LastLoginAt` was never written by anything; it is no
+      longer read (drop the column with a later migration).
 - [x] v4 made the best version and released (2026-12-19; #158, #159). The family's site is on
       `TimelineBest`, so the deploy moves them from v2 to v4. Doug still to check it on a phone.
 - [ ] Growth test (2026-12-19): invented descendants under two half-brothers took the live tree

@@ -189,6 +189,7 @@ else
                 <MudTh>Display name</MudTh>
                 <MudTh>Role</MudTh>
                 <MudTh>Linked person</MudTh>
+                <MudTh>Devices</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd>@context.Email</MudTd>
@@ -255,6 +256,18 @@ else
                             <MudSelectItem T="Guid?" Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
                         }
                     </MudSelect>
+                </MudTd>
+                <MudTd Style="min-width:200px; font-size:13px;">
+                    @if (context.Devices.Count == 0)
+                    {
+                        <span style="color:var(--ft-text-muted);">Not seen yet</span>
+                    }
+                    @foreach (var d in context.Devices)
+                    {
+                        <div title="First seen @d.FirstSeenAt.ToString("MMM d, yyyy")">
+                            @d.Device <span style="color:var(--ft-text-muted);">@d.LastSeenAt.ToString("MMM d")</span>
+                        </div>
+                    }
                 </MudTd>
             </RowTemplate>
             <PagerContent>

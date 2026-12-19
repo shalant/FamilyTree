@@ -144,6 +144,15 @@ public sealed class TestDataSeeder(string connectionString)
         await db.SaveChangesAsync();
     }
 
+    public async Task<List<string>> GetDevicesAsync(string email)
+    {
+        await using var db = NewContext();
+        return await (from d in db.UserDevices
+                      join u in db.Users on d.UserId equals u.Id
+                      where u.Email == email
+                      select d.Device).ToListAsync();
+    }
+
     // PersonAId = parent, PersonBId = child for RelationshipType.Parent (PersonMapper's
     // convention, documented in CLAUDE.md's "Canonical Relationship Ordering" section).
     public async Task<List<Person>> GetChildrenAsync(Guid parentPersonId)
