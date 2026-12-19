@@ -35,6 +35,42 @@ public class AuthSetupTests
         google.SignInScheme.Should().Be(IdentityConstants.ExternalScheme);
     }
 
+    // Found live 2026-12-18: "The oauth state was missing or invalid" was unhandled, so the
+    // user got a 500 page and Doug got a "something broke" email.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task GoogleRemoteFailure_RedirectsToSignInInsteadOfThrowing()
+    {
+        var services = new ServiceCollection().AddLogging().AddSingleton<ProblemQueue>();
+        services.AddAuthentication(IdentityConstants.ApplicationScheme)
+            .AddCookie(IdentityConstants.ApplicationScheme)
+            .AddCookie(IdentityConstants.ExternalScheme)
+            .AddArborKinGoogle("client-id", "client-secret");
+        var provider = services.BuildServiceProvider();
+        var http = new DefaultHttpContext { RequestServices = provider };
+        http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.7");
+        http.Request.Headers.UserAgent = "FBAN/FBIOS";
+        var scheme = await provider.GetRequiredService<IAuthenticationSchemeProvider>()
+            .GetSchemeAsync(GoogleDefaults.AuthenticationScheme);
+        var options = provider.GetRequiredService<IOptionsMonitor<GoogleOptions>>()
+            .Get(GoogleDefaults.AuthenticationScheme);
+        var context = new RemoteFailureContext(http, scheme!, options,
+            new AuthenticationFailureException("The oauth state was missing or invalid."));
+
+        await options.Events.RemoteFailure(context);
+
+        context.Result.Handled.Should().BeTrue();
+        http.Response.StatusCode.Should().Be(StatusCodes.Status302Found);
+        http.Response.Headers.Location.ToString().Should().Contain("loginError=google_error");
+
+        // Listed for Admin > Problems with who and what, but never emailed.
+        var queue = provider.GetRequiredService<ProblemQueue>();
+        queue.Reader.TryRead(out var pending).Should().BeTrue();
+        pending!.Email.Should().BeFalse();
+        pending.Problem.Detail.Should().Contain("203.0.113.7").And.Contain("FBAN/FBIOS")
+            .And.Contain("oauth state");
+    }
+
     // Sessions made before the fix must end on the next request, not after the stamp
     // check's five-minute interval, whose account lookup throws on a Google subject ID.
     [Fact]
