@@ -158,6 +158,29 @@ could not be read.
 
 ---
 
+## Learn from real use: browser and device on problems (added 2026-12-18, not started)
+
+Context: the first real user gave a lot of useful feedback, and Doug wants to keep collecting
+it. On 2026-12-18 a failed Google sign-in ("oauth state missing or invalid") emailed "something
+broke" and nothing recorded who or what browser it was (App Service logs were off, and
+Application Insights collected nothing usable). The Google failure now stores address and
+browser in Admin > Problems (`AuthSetup.HandleRemoteFailure`); this extends the idea.
+
+- [ ] Record a browser and device summary on every red-toast problem (`ToastProblemRecorder`)
+      and server error: phone or desktop, browser name and version, screen width. Prefer a
+      coarse summary over the raw user agent string, so it answers "which phones have trouble"
+      without storing more than needed. Needs a `Problem` column and migration, and an Admin >
+      Problems filter or count by browser.
+- [ ] Decide what to store about the address: none, the full address (as the Google failure
+      does now), or only a country or network. Whatever is chosen, say it on `Privacy.razor`
+      and keep to the 90-day clean-up in `ProblemWriter.KeepFor`.
+- [ ] Show a small "problems by browser" summary in Admin > Problems, so patterns (one
+      in-app browser, one old phone) stand out without reading each row.
+- [ ] Consider a "send feedback" link for members, so what they notice but that never raises
+      a toast (confusing screens, slow pages) reaches Doug too.
+
+---
+
 ## Footer and About page (2026-12-12)
 
 - [x] Changed (`feat/footer-and-about`): the page footer is a soft green band with a "Back to
@@ -1163,6 +1186,47 @@ runs on Linux.
 - [ ] **Shorten the restart window.** Measure cold-start time after a deploy (EF
       migrations plus serverless SQL auto-resume) and trim what's avoidable, so whatever
       page covers the gap shows for as short a time as possible.
+- [ ] **Optional practice project: blue/green deployment (added 2026-12-18, Doug's idea, not
+      started, no deadline).** Not needed for ArborKin's own sake (about five family members;
+      the cheaper fixes in this section cover the same pain at $0). The point is practice for
+      blue/green at work, using this app as the sandbox. Today `deploy-web.yml` publishes
+      straight to the live App Service with no slot, no swap and no health gate. The Azure way
+      is a staging slot: deploy there, warm it up, check `/health`, then swap.
+      - Cost: slots need Standard (S1, ~$70/mo); the app is on Basic B1, which has none
+        (confirm under App Service > Deployment slots). S1 is billed by the hour (~$0.10), so
+        do it as a short window: scale up, practise, delete the slot (slots must go before
+        scaling down), scale back to B1. A weekend is a few dollars, not a month's bill.
+      - Practise on a throwaway copy of the app with its own disposable database, not the live
+        family data. Do not add a second copy to the live plan (findings below).
+      - Findings from the portal, 2026-12-18 (screenshots, not re-measured): the plan is one B1
+        Linux instance shared with one other app. Plan memory sits near 80% (about 1.4 GB of
+        1.75 GB), yet ArborKin itself averages about 157 MB (130-230 MB, flat, no leak) and the
+        other app about 112 MB, so most of the 80% is platform overhead, not the apps. A green
+        copy would add roughly 160 MB (about 9%), which is tight during a deploy. The last 24
+        hours show no unexplained restarts: both restarts (03:37Z, 05:10Z) came 1-2 minutes after
+        `Deploy Web` runs, a baseline for deploy downtime. Azure's two "critical" risk alerts are
+        accepted trade-offs: single instance (downtime on platform upgrades) and Health Check
+        off. Caution before enabling Health Check on `/health`: it checks the database, so a ping
+        every minute would probably keep the serverless SQL database awake (inference, not tested).
+        Process Full List (2026-12-17 21:12Z to 2026-12-18 20:47Z): user processes total about
+        15-25% of plan memory. ArborKin runs about 100-170 MB (spikes to 200-250 MB just after a
+        restart, then settles), the other app 70-130 MB, Kudu 25-100 MB, helpers a few MB each.
+        Nothing leaks and nothing is tunable. The rest of the 73-84% is not in that list; likely
+        page cache plus platform overhead (unconfirmed). Judge health by restarts and slow
+        requests, not the percentage.
+      - To try: staging slot and swap; slot-sticky settings (connection strings, secrets);
+        warm-up and a `/health` gate; swap with preview; rollback by swapping back, timed;
+        `deploy-web.yml` deploying to the slot, checking, then swapping.
+      - Worth writing up for interviews: both slots share one database and `MigrateAsync()`
+        runs on startup, so rollback needs expand-then-contract migrations. Also note Blazor
+        Server circuits reconnect at a swap, unlike a stateless app.
+      - A destructive migration would break the old slot the moment the new one starts, so
+        write the expand-then-contract rule down if this is built.
+      - What it fixes: the 502 window at deploy and a bad build reaching users (the existing
+        fail-to-start-on-migration-error would stop a swap, which is wanted).
+      - Smaller step first, useful with or without slots: add a `/health` check to
+        `deploy-web.yml` after deploy, failing the run when it isn't healthy.
+      - If built: record the slot in `docs/deployment.md` and `SITE_OPS_REGISTRY.md`.
 
 Already covered, so not a gap: errors while the app is running render the app's own pages
 via `UseExceptionHandler("/Error")` and `UseStatusCodePagesWithReExecute` (`Program.cs`).
