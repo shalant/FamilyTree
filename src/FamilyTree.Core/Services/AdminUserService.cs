@@ -30,6 +30,7 @@ public class AdminUserService(
                 .AsNoTracking()
                 .OrderBy(u => u.Email)
                 .ToListAsync(ct);
+            var devices = (await ctx.UserDevices.AsNoTracking().ToListAsync(ct)).ToLookup(d => d.UserId);
 
             var dtos = users.Select(u => new AdminUserDto
             {
@@ -40,7 +41,8 @@ public class AdminUserService(
                 Role = u.Role,
                 PersonId = u.PersonId,
                 CreatedAt = u.CreatedAt,
-                LastLoginAt = u.LastLoginAt,
+                Devices = devices[u.Id].OrderByDescending(d => d.LastSeenAt)
+                    .Select(d => new AdminUserDeviceDto(d.Device, d.FirstSeenAt, d.LastSeenAt)).ToList(),
             }).ToList();
 
             return ServiceResponse<List<AdminUserDto>>.Ok(dtos);

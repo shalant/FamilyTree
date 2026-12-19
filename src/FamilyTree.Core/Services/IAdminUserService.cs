@@ -14,8 +14,11 @@ public class AdminUserDto
     public UserRole Role { get; set; }
     public Guid? PersonId { get; set; }
     public DateTime? CreatedAt { get; set; }
-    public DateTime? LastLoginAt { get; set; }
+    // Most recently used first.
+    public List<AdminUserDeviceDto> Devices { get; set; } = [];
 }
+
+public record AdminUserDeviceDto(string Device, DateTime FirstSeenAt, DateTime LastSeenAt);
 
 public class AdminInviteDto
 {
