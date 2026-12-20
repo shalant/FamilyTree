@@ -313,8 +313,29 @@ third-party write-ups: confirm each against Microsoft Learn's .NET 11 breaking-c
 - [ ] 8. Decide: merge and deploy (only if App Service has the runtime), or close the branch
       and keep the notes. Roll back by redeploying the last .NET 10 commit.
 
+Done 2026-12-20 on `feat/dotnet-11` (steps 3-7; steps 0-2 skipped, step 8 below). SDK 11.0.101;
+`net11.0` in the six projects, EF Core / Google / Pkcs packages 11.0.1, CI and deploy on `11.0.x`.
+Results: Release build 0 errors; Core 479, Web 491 (7 skipped), E2E 32 passed on SQL Server;
+`has-pending-model-changes` reports none.
+- [ ] Before the next deploy: confirm App Service offers the .NET 11 runtime. Merging does not
+      deploy, but the next deploy from `master` will ship .NET 11.
+- [ ] Not done: the baseline counts (step 0) and the breaking-changes read (step 1).
+
 Notes for work:
-- (none yet)
+- The `dotnet-ef` global tool must match: 10.0.12 only warns on EF 11 (`dotnet tool update --global dotnet-ef`).
+- `dotnet ef ... --startup-project` with no value crashes the tool with IndexOutOfRange: a typo, not an upgrade bug.
+- NU1510: .NET 11 warns that `Microsoft.Extensions.Configuration.Abstractions` and
+  `Logging.Abstractions` references are redundant. Removed them from Core.
+- The .NET 11 SDK adds Blazor analyzer warnings BL0012, BL0013, BL0016 (about 114 here). Not fixed.
+- `packages.lock.json` files change with the package bump and are committed.
+- No code changes were needed for the build or any test.
+- `ci.yml` hard-coded `bin/Release/net10.0/playwright.ps1`, so the CI E2E job failed at "Install Playwright" (exit 64) until it
+  said `net11.0`. Search workflows for the framework folder name, not only `dotnet-version`.
+- `E2eAppFixture` also hard-coded `net10.0` when finding `FamilyTree.Web.dll`. Locally the old .NET 10 build was
+  still in `bin`, so the first "32 E2E passed" ran the .NET 10 app. CI had no stale build and failed
+  ("E2E fixture unavailable"). Fixed: the fixture uses the test assembly's own framework folder.
+  After the fix, with the old output deleted, E2E passes 32/32 on a real net11.0 web app.
+  Lesson: after a framework bump, delete `bin`/`obj` before trusting a green run.
 
 ---
 

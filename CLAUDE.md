@@ -51,7 +51,7 @@ Azure App Service config keys (double-underscore for nested):
 
 ## Architecture Overview
 
-Three-tier .NET 10 / C# 13 application — **no HTTP boundary between Web and Core**:
+Three-tier .NET 11 / C# 15 application — **no HTTP boundary between Web and Core**:
 
 ```
 FamilyTree.Web  (Blazor Server + MudBlazor)
@@ -268,7 +268,7 @@ This project follows Uncle Bob Martin's approach to AI-assisted development: **d
 - **Comprehensive test suites**: `FamilyTreeLayoutEngineTests` (regression suite with before/after pairs for classification transitions), `RelationshipServiceTests`, `AuthServiceTreeLinkingTests`, and integration tests hitting an EF Core InMemory database (a real EF pipeline and real `UserManager<AppUser>`, not mocked services — see `TestInfrastructure.cs`; not literally SQL Server, unlike the E2E suite below)
 - **Build verification**: `dotnet build FamilyTree.sln -c Release` must succeed; no warnings treated as acceptable
 - **Test runs**: `dotnet test` must pass 100% before any PR/commit
-- **Type safety**: C# 13 / .NET 10 strict nullable reference types; the compiler catches entire categories of null-reference bugs
+- **Type safety**: C# 15 / .NET 11 strict nullable reference types; the compiler catches entire categories of null-reference bugs
 - **Database constraints**: unique constraints on `(PersonAId, PersonBId, Type)` for relationships; referential integrity via EF Core; migrations auto-run with try/catch + critical logging on startup
 - **Integration testing**: stories and invites hit a real EF Core pipeline; auth flows tested end-to-end; layout engine tested against known genealogies (cross-root couples, orphaned siblings, multiple marriages)
 

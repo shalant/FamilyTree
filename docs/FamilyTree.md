@@ -14,7 +14,7 @@ simple and easy to overhaul.
 
 **Repo:** https://github.com/shalant/FamilyTree  
 **Hosting:** Azure App Service (free tier F1) + Azure SQL Database (free tier)  
-**Stack:** .NET 10, C# 13, Blazor Server, EF Core, MudBlazor, SQL Server
+**Stack:** .NET 11, C# 15, Blazor Server, EF Core, MudBlazor, SQL Server
 
 ---
 

@@ -117,6 +117,11 @@ public class E2eAppFixture : IAsyncLifetime
     // up to the repo root and back down — reusing whichever Debug/Release configuration
     // this very test assembly was itself built with, so `dotnet test -c Release` finds
     // the Release build of the web app rather than a stale or missing Debug one.
+    // The web app is built for the same framework as this test project; a hard-coded folder name
+    // left a stale net10.0 build running after the .NET 11 upgrade (2026-12-20).
+    private static string TargetFrameworkFolder =>
+        new DirectoryInfo(AppContext.BaseDirectory.TrimEnd('\\', '/')).Name;
+
     private static string? FindWebAppDll()
     {
         var configuration = AppContext.BaseDirectory.Contains("Release", StringComparison.OrdinalIgnoreCase)
@@ -129,7 +134,7 @@ public class E2eAppFixture : IAsyncLifetime
         if (dir is null)
             return null;
 
-        var candidate = Path.Combine(dir.FullName, "src", "FamilyTree.Web", "bin", configuration, "net10.0", "FamilyTree.Web.dll");
+        var candidate = Path.Combine(dir.FullName, "src", "FamilyTree.Web", "bin", configuration, TargetFrameworkFolder, "FamilyTree.Web.dll");
         return File.Exists(candidate) ? candidate : null;
     }
 
