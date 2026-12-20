@@ -143,6 +143,20 @@
                               stroke-dasharray="0.1 4" />
                     </g>
                 }
+
+                @* Half-siblings of the focus person only (2026-12-20): drawn on demand so the
+                   standing layout gains no lines. A bracket over them, in the focus colour. *@
+                @foreach (var h in HalfSiblingBrackets())
+                {
+                    <g class="ft-line-half-sibling">
+                        <title>@h.Label</title>
+                        <path d="M @F(h.FocusX) @F(h.FocusTop) L @F(h.FocusX) @F(h.BarY) L @F(h.OtherX) @F(h.BarY) L @F(h.OtherX) @F(h.OtherTop)"
+                              fill="none" stroke="var(--ft-green-600)" stroke-width="1.8"
+                              stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0.1 4.5" />
+                        <text x="@F(h.OtherX)" y="@F(h.BarY - 5)" text-anchor="middle" font-size="11"
+                              fill="var(--ft-green-600)">@h.Label</text>
+                    </g>
+                }
             </svg>
 
             @* Person nodes *@
@@ -181,6 +195,26 @@
     private IJSObjectReference? _jsModule;
     private Guid? _prevFocusId;
     private FamilyTreeLayout? _shownLayout; // what the browser is currently showing
+
+    private record HalfBracket(double FocusX, double FocusTop, double OtherX, double OtherTop, double BarY, string Label);
+
+    /// <summary>One bracket from the focus person to each half-sibling: someone who shares exactly
+    /// one recorded parent with them. Full siblings already hang from the same couple.</summary>
+    private IEnumerable<HalfBracket> HalfSiblingBrackets()
+    {
+        var focus = _layout.Nodes.FirstOrDefault(n => n.IsFocus);
+        if (focus?.Person.ParentIds is not { Count: > 0 } mine) yield break;
+        var step = 0;
+        foreach (var other in _layout.Nodes.Where(n => n != focus && n.Person.ParentIds is { Count: > 0 })
+                     .Where(n => n.Person.ParentIds!.Intersect(mine).Count() == 1
+                              && !n.Person.ParentIds!.ToHashSet().SetEquals(mine))
+                     .OrderBy(n => n.X))
+        {
+            var top = Math.Min(focus.Y - focus.Size / 2.0, other.Y - other.Size / 2.0);
+            yield return new HalfBracket(focus.X, focus.Y - focus.Size / 2.0, other.X, other.Y - other.Size / 2.0,
+                top - 24 - 14 * step++, "half-sibling");
+        }
+    }
 
     protected override void OnParametersSet()
     {
