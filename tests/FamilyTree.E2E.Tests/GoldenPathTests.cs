@@ -35,5 +35,8 @@ public class GoldenPathTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         // own success message appeared — query the seeded anchor's own relationships.
         var childOfAnchor = await Fixture.Seeder.GetChildrenAsync(anchorPersonId);
         Assert.Contains(childOfAnchor, p => p.FirstName == "Willa" && p.LastName == "Testuser");
+
+        // Loading a page while signed in notes the device (the Users tab shows it).
+        Assert.Contains(await Fixture.Seeder.GetDevicesAsync(inviteEmail), d => d.EndsWith("· Chrome"));
     }
 }

@@ -25,6 +25,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Story> Stories => Set<Story>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
     public DbSet<Problem> Problems => Set<Problem>();
+    public DbSet<UserDevice> UserDevices => Set<UserDevice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -163,6 +164,14 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(u => u.PersonId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── USER DEVICE ───────────────────────────────────────────────────────
+        modelBuilder.Entity<UserDevice>(e =>
+        {
+            e.Property(d => d.Device).HasMaxLength(60).IsRequired();
+            e.HasIndex(d => new { d.UserId, d.Device }).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // ── USER FAMILY ───────────────────────────────────────────────────────
