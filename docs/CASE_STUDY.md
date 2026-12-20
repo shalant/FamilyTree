@@ -1,7 +1,7 @@
 # ArborKin — Family Tree Web App
 ### Portfolio Case Study
 
-**Stack:** .NET 10 · C# 13 · Blazor Server · EF Core · MudBlazor · Azure App Service · Azure Blob Storage · SQL Server  
+**Stack:** .NET 11 · C# 15 · Blazor Server · EF Core · MudBlazor · Azure App Service · Azure Blob Storage · SQL Server  
 **Repo:** https://github.com/shalant/FamilyTree  
 **Live:** Azure App Service (invite-only)
 
