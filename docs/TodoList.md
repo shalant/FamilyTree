@@ -2701,3 +2701,10 @@ mobile touch-target sizing (44×44px), secrets hygiene (`.gitignore` correctly e
 
 
 - Introductory demo
+- [x] Half-siblings (asked 2026-12-19, done 2026-12-20, `feat/half-sibling-bar`). The always-on dotted bar
+      added 3,674 crossings across 500 generated families (limit 600), so it was dropped. Instead
+      `FamilyTreeCanvas` draws a dotted green bracket, labelled "half-sibling", from the focused person
+      to each half-sibling (one shared parent). Drawn in the canvas, so it works under every engine, adds no
+      lines to the standing layout and needs no new layout version.
+      Test: `FamilyTreeCanvasRenderTests.HalfSiblingBrackets_AreDrawnOnlyForTheFocusedPerson`.
+      Still open: look at Ray/Morton/William on the live tree after deploy; list half-siblings in the detail drawer.
