@@ -331,6 +331,11 @@ Notes for work:
 - No code changes were needed for the build or any test.
 - `ci.yml` hard-coded `bin/Release/net10.0/playwright.ps1`, so the CI E2E job failed at "Install Playwright" (exit 64) until it
   said `net11.0`. Search workflows for the framework folder name, not only `dotnet-version`.
+- `E2eAppFixture` also hard-coded `net10.0` when finding `FamilyTree.Web.dll`. Locally the old .NET 10 build was
+  still in `bin`, so the first "32 E2E passed" ran the .NET 10 app. CI had no stale build and failed
+  ("E2E fixture unavailable"). Fixed: the fixture uses the test assembly's own framework folder.
+  After the fix, with the old output deleted, E2E passes 32/32 on a real net11.0 web app.
+  Lesson: after a framework bump, delete `bin`/`obj` before trusting a green run.
 
 ---
 
