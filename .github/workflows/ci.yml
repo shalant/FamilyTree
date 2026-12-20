@@ -102,7 +102,7 @@ jobs:
       # guarantees the installed browser version always matches the package version
       # actually referenced, with no separate version to keep in sync.
       - name: Install Playwright browsers
-        run: pwsh tests/FamilyTree.E2E.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+        run: pwsh tests/FamilyTree.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: E2E Test
         env:

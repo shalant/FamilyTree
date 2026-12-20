@@ -329,6 +329,8 @@ Notes for work:
 - The .NET 11 SDK adds Blazor analyzer warnings BL0012, BL0013, BL0016 (about 114 here). Not fixed.
 - `packages.lock.json` files change with the package bump and are committed.
 - No code changes were needed for the build or any test.
+- `ci.yml` hard-coded `bin/Release/net10.0/playwright.ps1`, so the CI E2E job failed at "Install Playwright" (exit 64) until it
+  said `net11.0`. Search workflows for the framework folder name, not only `dotnet-version`.
 
 ---
 
