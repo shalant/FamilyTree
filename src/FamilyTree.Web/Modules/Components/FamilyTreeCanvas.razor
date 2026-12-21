@@ -144,8 +144,21 @@
                     </g>
                 }
 
-                @* Half-siblings of the focus person only (2026-12-20): drawn on demand so the
-                   standing layout gains no lines. A bracket over them, in the focus colour. *@
+                @* Half-siblings who sit near each other (2026-12-20): a light dotted line from
+                   circle to circle, like the sibling-only links above, so brothers by different
+                   mothers read as brothers. Drawn here, not by the engine: nobody moves. *@
+                @foreach (var hl in _halfLinks)
+                {
+                    <g class="ft-line-half-sibling-link">
+                        <title>Half-siblings</title>
+                        <line x1="@F(hl.X1)" y1="@F(hl.Y1)" x2="@F(hl.X2)" y2="@F(hl.Y2)"
+                              stroke="var(--ft-gray-300)" stroke-width="1.6"
+                              stroke-linecap="round" stroke-dasharray="0.1 4" />
+                    </g>
+                }
+
+                @* Half-siblings of the focus person (2026-12-20): a labelled green bracket for
+                   those the dotted link above doesn't reach (too far apart or blocked). *@
                 @foreach (var h in HalfSiblingBrackets())
                 {
                     <g class="ft-line-half-sibling">
@@ -192,6 +205,7 @@
     [Parameter] public EventCallback<PersonDto> OnPersonSelected { get; set; }
 
     private FamilyTreeLayout _layout = FamilyTreeLayout.Empty;
+    private List<HalfSiblingLinks.Link> _halfLinks = [];
     private IJSObjectReference? _jsModule;
     private Guid? _prevFocusId;
     private FamilyTreeLayout? _shownLayout; // what the browser is currently showing
@@ -205,7 +219,10 @@
         var focus = _layout.Nodes.FirstOrDefault(n => n.IsFocus);
         if (focus?.Person.ParentIds is not { Count: > 0 } mine) yield break;
         var step = 0;
+        var alreadyLinked = _halfLinks.Where(l => l.A == focus.Person.Id || l.B == focus.Person.Id)
+            .Select(l => l.A == focus.Person.Id ? l.B : l.A).ToHashSet();
         foreach (var other in _layout.Nodes.Where(n => n != focus && n.Person.ParentIds is { Count: > 0 })
+                     .Where(n => !alreadyLinked.Contains(n.Person.Id))
                      .Where(n => n.Person.ParentIds!.Intersect(mine).Count() == 1
                               && !n.Person.ParentIds!.ToHashSet().SetEquals(mine))
                      .OrderBy(n => n.X))
@@ -219,6 +236,7 @@
     protected override void OnParametersSet()
     {
         _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
+        _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
