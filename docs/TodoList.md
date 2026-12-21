@@ -317,9 +317,24 @@ Done 2026-12-20 on `feat/dotnet-11` (steps 3-7; steps 0-2 skipped, step 8 below)
 `net11.0` in the six projects, EF Core / Google / Pkcs packages 11.0.1, CI and deploy on `11.0.x`.
 Results: Release build 0 errors; Core 479, Web 491 (7 skipped), E2E 32 passed on SQL Server;
 `has-pending-model-changes` reports none.
-- [ ] Before the next deploy: confirm App Service offers the .NET 11 runtime. Merging does not
-      deploy, but the next deploy from `master` will ship .NET 11.
+- [x] Deployed 2026-12-20, after one failed attempt (see "Runtime lesson"). arborkin.com now runs
+      .NET 11 (STS): `dotnet|11` in the portal, `/health` 200.
 - [ ] Not done: the baseline counts (step 0) and the breaking-changes read (step 1).
+
+Runtime lesson (2026-12-20), the one that mattered most:
+- Merging does not deploy, but the first deploy of the .NET 11 build to an App Service still on the
+  .NET 10 stack took arborkin.com down: `/health` 502 then 503 and stayed down. There is no slot,
+  swap or health gate, so the failure was live for about 10 minutes.
+- I had not confirmed the runtime first because `az webapp config show` kept resetting the
+  connection, and `az webapp list-runtimes --os-type linux` (CLI with updates pending) listed only
+  `DOTNETCORE|10.0`. That list was stale: the portal (Configuration > Stack settings) offered
+  ".NET 11 (STS)". For work, check the host in the portal, not only the CLI, before the first deploy.
+- Rollback needed a deploy from a branch at the last .NET 10 commit (`gh workflow run ... --ref`
+  takes a branch or tag, not a SHA), so a `rollback/net10` branch was created. Now that the stack is
+  switched, rolling back is two steps: redeploy the .NET 10 commit and set the stack back to .NET 10.
+- Order that worked: set the stack to .NET 11 in the portal, deploy `master` straight away, watch
+  `/health`. The app restarts on the new runtime first, so expect a short gap (502 for ~15 s).
+- Wrong order = outage. Pick a quiet moment and have the rollback branch ready first.
 
 Notes for work:
 - The `dotnet-ef` global tool must match: 10.0.12 only warns on EF 11 (`dotnet tool update --global dotnet-ef`).
