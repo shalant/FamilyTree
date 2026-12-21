@@ -253,7 +253,7 @@ depth, which would remove the fragile birth-year inference machinery entirely.
 
 **Edits record what they changed** (2026-12-16): person updates and relationship create/update/delete store old and new values (`AuditChanges.CaptureAsync`, read from the change tracker just before `SaveChanges`), shown line by line in Admin › Audit log. A new write path that changes people or links should capture the same way, so a wrong edit can be seen and put back.
 
-**Problem reports** (2026-11-26): every `ToastType.Error` toast and every `LogError` ends up in Admin > Problems (`ProblemRecording.cs`, super-user only); only logged errors email. So log at Error only for real faults, report failures to users with an error toast, and add any new token-bearing route to `ProblemText`.
+**Problem reports** (2026-11-26): every `ToastType.Error` toast and every `LogError` ends up in Admin > Problems (`ProblemRecording.cs`, super-user only); only logged errors email. So log at Error only for real faults, report failures to users with an error toast, and add any new token-bearing route to `ProblemText`. **A photo whose file is gone from storage** (2026-12-20) is a data problem, not a crash: `MediaAccessService` logs it once as a Warning with `MediaEvents.FileMissing`, naming the owner and person id, which `ProblemLoggerProvider` lists in Problems with no email (`BlobStorageService` stays silent on a 404 so it isn't logged twice). Any other warning is not recorded.
 
 ## Testing & Quality Strategy
 
