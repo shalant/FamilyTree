@@ -286,6 +286,20 @@ submitted story without help. Then send Sarah's. Note where she stops, if she do
 
 ---
 
+## Missing photo files in Admin > Problems (asked 2026-12-20)
+
+- [x] A photo row pointing at a file Azure Storage no longer has (`BlobNotFound`) logged two Error
+      entries per view with a stack trace and no owner. Now one Warning that names the owner, the
+      person id and whether it is a profile photo or a gallery photo (`MediaEvents.FileMissing`),
+      listed in Problems, never emailed. Branch `feat/missing-photo-problems`. Tests:
+      `MediaAccessServiceTests` (missing profile and gallery file, other failures still Error) and
+      `ProblemRecordingTests`. Not checked: the new tests failing against the old code (they
+      reference the new event, so they don't compile there).
+- [ ] The missing file seen 2026-12-20 (`photo-c5db87cf-...jpg`): after deploy, open Problems to see
+      whose it is, then re-upload or clear it.
+
+---
+
 ## .NET 11 upgrade rehearsal (planned 2026-12-12)
 
 Practice for the same upgrade at work. Little gain for ArborKin itself: .NET 11 is STS, .NET 10
