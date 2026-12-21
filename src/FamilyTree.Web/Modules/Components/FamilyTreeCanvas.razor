@@ -144,9 +144,10 @@
                     </g>
                 }
 
-                @* Half-siblings who sit near each other (2026-12-20): a light dotted line from
-                   circle to circle, like the sibling-only links above, so brothers by different
-                   mothers read as brothers. Drawn here, not by the engine: nobody moves. *@
+                @* Half-siblings who sit near each other (2026-12-20): a light dotted line like the
+                   sibling-only links above, run along one brother's connector bar across to the
+                   other family's line, so brothers by different mothers read as brothers. Drawn
+                   here, not by the engine: nobody moves. *@
                 @foreach (var hl in _halfLinks)
                 {
                     <g class="ft-line-half-sibling-link">
@@ -236,7 +237,7 @@
     protected override void OnParametersSet()
     {
         _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
-        _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes);
+        _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes, _layout.Connectors);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -17,7 +17,13 @@ public static class HalfSiblingLinks
 
     public sealed record Link(Guid A, Guid B, double X1, double Y1, double X2, double Y2);
 
-    public static List<Link> Compute(IReadOnlyList<LayoutNode> nodes)
+    /// <summary>
+    /// Where the line goes. First choice (asked 2026-12-20, after the first version): along one
+    /// half-sibling's own connector bar, across to the other family's drop from its marriage, so
+    /// the link reads as part of the family lines (Ray's bar running over to the line from Louis
+    /// and Libby to Morton and William). Without that geometry, a short line between the circles.
+    /// </summary>
+    public static List<Link> Compute(IReadOnlyList<LayoutNode> nodes, IReadOnlyList<FamilyUnit>? connectors = null)
     {
         var links = new List<Link>();
         var seen = new HashSet<(Guid, Guid)>();
@@ -40,11 +46,41 @@ public static class HalfSiblingLinks
                 var key = a.Person.Id.CompareTo(b.Person.Id) < 0 ? (a.Person.Id, b.Person.Id) : (b.Person.Id, a.Person.Id);
                 if (!seen.Add(key)) continue;
 
-                var link = Between(a, b);
+                var link = AlongTheBar(a, b, connectors, nodes) ?? Between(a, b);
                 if (!Blocked(link, nodes, a, b)) links.Add(link);
             }
         }
         return links;
+    }
+
+    // The unit a person hangs from: the family whose drop lands on their circle.
+    private static FamilyUnit? ParentUnit(LayoutNode n, IReadOnlyList<FamilyUnit> units) =>
+        units.FirstOrDefault(u => u.Drops.Any(d =>
+            Math.Abs(d.CenterX - n.X) < 1.5 && Math.Abs(d.BotY - (n.Y - n.Size / 2.0)) < 8));
+
+    // Across at one person's bar height to the other family's stem, if the stem reaches that
+    // height. Tries both ways round and keeps the shorter.
+    private static Link? AlongTheBar(LayoutNode a, LayoutNode b, IReadOnlyList<FamilyUnit>? units, IReadOnlyList<LayoutNode> nodes)
+    {
+        if (units is null) return null;
+        var ua = ParentUnit(a, units); var ub = ParentUnit(b, units);
+        if (ua is null || ub is null || ua == ub) return null;
+
+        Link? Try(LayoutNode from, FamilyUnit own, FamilyUnit other)
+        {
+            var y = own.Span?.Y ?? own.Stem.BotY;
+            if (y <= other.Stem.TopY + 1 || y > other.Stem.BotY + 1) return null;
+            var run = Math.Abs(other.Stem.X - from.X);
+            if (run < 1 || run > MaxDistanceX) return null;
+            return new Link(a.Person.Id, b.Person.Id, from.X, y, other.Stem.X, y);
+        }
+
+        var viaA = Try(a, ua, ub);
+        var viaB = Try(b, ub, ua);
+        static double Len(Link l) => Math.Abs(l.X2 - l.X1);
+        if (viaA is null) return viaB;
+        if (viaB is null) return viaA;
+        return Len(viaB) < Len(viaA) ? viaB : viaA;
     }
 
     private static Link Between(LayoutNode a, LayoutNode b)

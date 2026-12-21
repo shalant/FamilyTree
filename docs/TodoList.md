@@ -2771,6 +2771,12 @@ mobile touch-target sizing (44×44px), secrets hygiene (`.gitignore` correctly e
       engine change, no new layout version, nobody moves. Tests: `HalfSiblingLinksTests`. Live look: Ray to
       Morton gets a link; William joins through Morton (full brothers share one connector).
       Not tried: a half-sibling pair with an unusually crowded row (the blocked case just hides the line).
+- [x] Half-sibling link moved onto the family lines (asked 2026-12-20 after seeing it live, with a marked
+      screenshot; `feat/half-sibling-bus-link`). The circle-to-circle diagonal read as an afterthought. Now
+      the dotted line runs along one brother's own connector bar (Ray's, at his bar height) across to the line
+      from the other family's marriage (Louis and Libby) down to Morton and William, 100px on the live tree.
+      Used when that line reaches the bar's height and the run is within 400px; otherwise the circle line.
+      Test: `HalfSiblingLinksTests.LiveRay_...` uses the live numbers. Not tried on the live tree yet.
 
 - [x] The ended-marriage mark is a small grey drawn broken heart, not the bright red emoji (asked
       2026-12-19; canvas and SVG export).

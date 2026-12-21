@@ -1,4 +1,4 @@
-using FamilyTree.Shared.DTOs.Person;
+﻿using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Web.Services;
 using FluentAssertions;
 using Xunit;
@@ -75,5 +75,58 @@ public class HalfSiblingLinksTests
         var a = P("A", _dad, _first); var b = P("B", _dad, _second); var c = P("C", _dad, third);
 
         HalfSiblingLinks.Compute([At(a, 100, 100), At(b, 250, 100), At(c, 400, 100)]).Should().HaveCount(2);
+    }
+
+    // Asked 2026-12-20: the link runs along Ray's own connector bar to the line from his
+    // father's other marriage, not diagonally between the circles.
+    [Fact]
+    public void LinkRunsAlongOneBrothersBar_ToTheOtherFamilysStem()
+    {
+        var ray = P("Ray", _dad, _first); var morton = P("Morton", _dad, _second);
+        var rayNode = At(ray, 300, 300); var mortonNode = At(morton, 500, 340);
+        FamilyUnit[] units =
+        [
+            new(null, new StemLine(100, 100, 280), new SiblingSpan(100, 300, 280), [new ChildDrop(300, 270)]),
+            new(null, new StemLine(420, 100, 310), new SiblingSpan(420, 500, 310), [new ChildDrop(500, 310)]),
+        ];
+
+        var l = HalfSiblingLinks.Compute([rayNode, mortonNode], units).Single();
+
+        (l.Y1, l.Y2).Should().Be((280.0, 280.0)); // Ray's bar height
+        (l.X1, l.X2).Should().Be((300.0, 420.0)); // Ray's drop to the other family's stem
+    }
+
+    // The numbers from the live tree (screenshot 2026-12-20): Ray's drop at x 322 on a bar at y 190, the
+    // line from Louis and Libby's marriage at x 423 running down to Morton and William's bar at y 210.
+    [Fact]
+    public void LiveRay_LinkIsA100pxHorizontal_AtRaysBar_ToTheLouisAndLibbyLine()
+    {
+        var ray = P("Ray", _dad, _first); var morton = P("Morton", _dad, _second); var william = P("William", _dad, _second);
+        FamilyUnit[] units =
+        [
+            new(null, new StemLine(85, 95, 190), new SiblingSpan(85, 322, 190), [new ChildDrop(322, 222)]),
+            new(null, new StemLine(423, 95, 210), new SiblingSpan(423, 727, 210), [new ChildDrop(525, 244), new ChildDrop(727, 244)]),
+        ];
+
+        var links = HalfSiblingLinks.Compute(
+            [At(ray, 322, 252), At(morton, 525, 274), At(william, 727, 274)], units);
+
+        var l = links.Should().ContainSingle().Subject;
+        (l.X1, l.Y1, l.X2, l.Y2).Should().Be((322.0, 190.0, 423.0, 190.0));
+    }
+
+    [Fact]
+    public void WhenTheOtherStemDoesNotReachTheBar_TheLineFallsBackToTheCircles()
+    {
+        var ray = P("Ray", _dad, _first); var morton = P("Morton", _dad, _second);
+        FamilyUnit[] units =
+        [
+            new(null, new StemLine(100, 100, 120), new SiblingSpan(100, 300, 280), [new ChildDrop(300, 270)]),
+            new(null, new StemLine(420, 100, 150), new SiblingSpan(420, 500, 150), [new ChildDrop(500, 310)]),
+        ];
+
+        var l = HalfSiblingLinks.Compute([At(ray, 300, 300), At(morton, 500, 340)], units).Single();
+
+        l.Y1.Should().NotBe(l.Y2); // diagonal, circle to circle
     }
 }
