@@ -1,4 +1,5 @@
-﻿using FamilyTree.Core.Data;
+﻿using Azure;
+using FamilyTree.Core.Data;
 using FamilyTree.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -57,20 +58,38 @@ public class MediaAccessService(
             var suffix = "/" + name;
             var medium = await ctx.Media
                 .Where(m => m.Url.EndsWith(suffix) && ctx.MediaPeople.Any(t => t.MediumId == m.Id && visible.Any(p => p.Id == t.PersonId)))
-                .Select(m => new { m.Url, m.MimeType })
+                .Select(m => new { m.Id, m.Url, m.MimeType, m.PersonId })
                 .FirstOrDefaultAsync(ct);
 
             string? url = medium?.Url;
+            Guid? ownerId = medium?.PersonId;
             if (url == null)
             {
-                url = await visible
+                var profile = await visible
                     .Where(p => p.ProfilePhotoUrl != null && p.ProfilePhotoUrl.EndsWith(suffix))
-                    .Select(p => p.ProfilePhotoUrl)
+                    .Select(p => new { p.Id, p.ProfilePhotoUrl })
                     .FirstOrDefaultAsync(ct);
+                url = profile?.ProfilePhotoUrl;
+                ownerId = profile?.Id;
             }
             if (url == null) return ServiceResponse<MediaContent>.Fail(NotFound);
 
-            return ServiceResponse<MediaContent>.Ok(await DownloadAsync(name, medium?.MimeType, ct));
+            try
+            {
+                return ServiceResponse<MediaContent>.Ok(await DownloadAsync(name, medium?.MimeType, ct));
+            }
+            catch (RequestFailedException ex) when (ex.Status == 404)
+            {
+                // The database points at a file storage no longer has. Say whose, so the owner of
+                // the site can fix it from Admin > Problems without querying the database.
+                var owner = await ctx.People.IgnoreQueryFilters().Where(p => p.Id == ownerId)
+                    .Select(p => p.FirstName + " " + p.LastName).FirstOrDefaultAsync(CancellationToken.None);
+                logger.LogWarning(MediaEvents.FileMissing,
+                    "Photo file missing from storage: {Blob}. Owner: {Owner} (person {PersonId}). Where: {Where}. " +
+                    "Re-upload the photo, or clear it from the person.",
+                    name, owner ?? "unknown", ownerId, medium != null ? $"photo {medium.Id}" : "profile photo");
+                return ServiceResponse<MediaContent>.Fail(NotFound);
+            }
         }
         catch (Exception ex)
         {
@@ -88,15 +107,25 @@ public class MediaAccessService(
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
             var now = DateTime.UtcNow;
             // People's query filter hides a deleted subject, so their photo goes with them.
-            var photoUrl = await ctx.StoryInvites
+            var invite = await ctx.StoryInvites
                 .Where(i => i.Token == token && i.ExpiresAt > now && i.Person != null)
-                .Select(i => i.Person!.ProfilePhotoUrl)
+                .Select(i => new { i.PersonId, i.Person!.ProfilePhotoUrl })
                 .FirstOrDefaultAsync(ct);
 
-            var name = MediaPaths.BlobName(photoUrl);
+            var name = MediaPaths.BlobName(invite?.ProfilePhotoUrl);
             if (name == null) return ServiceResponse<MediaContent>.Fail(NotFound);
 
-            return ServiceResponse<MediaContent>.Ok(await DownloadAsync(name, null, ct));
+            try
+            {
+                return ServiceResponse<MediaContent>.Ok(await DownloadAsync(name, null, ct));
+            }
+            catch (RequestFailedException ex) when (ex.Status == 404)
+            {
+                logger.LogWarning(MediaEvents.FileMissing,
+                    "Photo file missing from storage: {Blob}. Where: profile photo of person {PersonId}, shown on a story invite.",
+                    name, invite!.PersonId);
+                return ServiceResponse<MediaContent>.Fail(NotFound);
+            }
         }
         catch (Exception ex)
         {

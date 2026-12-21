@@ -41,6 +41,24 @@ public class ProblemRecordingTests
     }
 
     [Fact]
+    public void AMissingPhotoFile_IsListedWithItsOwner_ButNeverEmailed_AndOtherWarningsStayOut()
+    {
+        var queue = new ProblemQueue();
+        var service = new ProblemLoggerProvider(queue).CreateLogger("FamilyTree.Core.Services.MediaAccessService");
+
+        service.LogWarning("a warning that is not a problem");
+        service.LogWarning(MediaEvents.FileMissing, "Photo file missing. Owner: {Owner}", "Ada Lane");
+        // The same event at Information is not a problem either.
+        service.LogInformation(MediaEvents.FileMissing, "just chatter");
+
+        var queued = Drain(queue);
+        queued.Should().ContainSingle();
+        queued[0].Problem.Message.Should().Be("Photo file missing. Owner: Ada Lane");
+        queued[0].Problem.Kind.Should().Be(Problem.Unexpected);
+        queued[0].Email.Should().BeFalse();
+    }
+
+    [Fact]
     public void LoggedErrorsAreQueuedForEmail_ButNotNoiseOrUploadFailuresTwice()
     {
         var queue = new ProblemQueue();

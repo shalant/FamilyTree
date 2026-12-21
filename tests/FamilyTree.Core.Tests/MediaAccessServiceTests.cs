@@ -97,6 +97,69 @@ public class MediaAccessServiceTests
         return token;
     }
 
+    private sealed class ListLogger<T> : Microsoft.Extensions.Logging.ILogger<T>
+    {
+        public List<(Microsoft.Extensions.Logging.LogLevel Level, Microsoft.Extensions.Logging.EventId Event, string Message)> Entries { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId,
+            TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, eventId, formatter(state, exception)));
+    }
+
+    private static Azure.RequestFailedException BlobGone() =>
+        new(404, "The specified blob does not exist.", "BlobNotFound", null);
+
+    // Found live 2026-12-20: a photo row pointing at a file storage no longer had logged two Error
+    // entries per view (one from the blob service, one from here), with no hint whose photo it was.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task MissingProfilePhotoFile_IsNotFound_AndLogsOneWarningNamingTheOwner()
+    {
+        var p = await AddPersonAsync(photo: Blob + "photo-gone.jpg");
+        var log = new ListLogger<MediaAccessService>();
+        var service = new MediaAccessService(_db, new FakeBlobStorageService { DownloadFails = BlobGone() }, log,
+            new FakeCurrentUserService { UserId = Guid.NewGuid(), FamilyId = _family });
+
+        var r = await service.OpenAsync("photo-gone.jpg");
+
+        r.Success.Should().BeFalse();
+        log.Entries.Should().ContainSingle();
+        var entry = log.Entries[0];
+        entry.Level.Should().Be(Microsoft.Extensions.Logging.LogLevel.Warning);
+        entry.Event.Id.Should().Be(MediaEvents.FileMissing.Id);
+        entry.Message.Should().Contain("Ada Lane").And.Contain(p.Id.ToString()).And.Contain("profile photo");
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task MissingGalleryPhotoFile_NamesThePhotoAndTheOwner()
+    {
+        var p = await AddPersonAsync();
+        await AddMediumAsync(p.Id, "photo-lost.jpg", "image/jpeg");
+        var log = new ListLogger<MediaAccessService>();
+        var service = new MediaAccessService(_db, new FakeBlobStorageService { DownloadFails = BlobGone() }, log,
+            new FakeCurrentUserService { UserId = Guid.NewGuid(), FamilyId = _family });
+
+        (await service.OpenAsync("photo-lost.jpg")).Success.Should().BeFalse();
+
+        log.Entries.Should().ContainSingle().Which.Message.Should().Contain("Ada Lane").And.Contain("photo ");
+    }
+
+    [Fact]
+    public async Task ADownloadThatFailsForAnotherReason_StillLogsAnError()
+    {
+        await AddPersonAsync(photo: Blob + "photo-broken.jpg");
+        var log = new ListLogger<MediaAccessService>();
+        var service = new MediaAccessService(_db,
+            new FakeBlobStorageService { DownloadFails = new Azure.RequestFailedException(500, "boom") }, log,
+            new FakeCurrentUserService { UserId = Guid.NewGuid(), FamilyId = _family });
+
+        (await service.OpenAsync("photo-broken.jpg")).Success.Should().BeFalse();
+
+        log.Entries.Should().ContainSingle().Which.Level.Should().Be(Microsoft.Extensions.Logging.LogLevel.Error);
+    }
+
     [Fact]
     public async Task OwnFamilysPhoto_IsServedAsAnImage()
     {
