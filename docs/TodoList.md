@@ -2762,7 +2762,15 @@ mobile touch-target sizing (44×44px), secrets hygiene (`.gitignore` correctly e
       to each half-sibling (one shared parent). Drawn in the canvas, so it works under every engine, adds no
       lines to the standing layout and needs no new layout version.
       Test: `FamilyTreeCanvasRenderTests.HalfSiblingBrackets_AreDrawnOnlyForTheFocusedPerson`.
-      Still open: look at Ray/Morton/William on the live tree after deploy; list half-siblings in the detail drawer.
+      Still open: list half-siblings in the detail drawer.
+- [x] Half-siblings always linked (asked 2026-12-20, `feat/half-sibling-link`): "I want a reasonable visual
+      representation that half brothers are indeed siblings." `HalfSiblingLinks` draws a light grey
+      dotted line (same dots as the sibling-only links) from circle edge to circle edge between half-siblings
+      within 400px, as a left-to-right chain; skipped if full siblings, too far apart, or a person stands on
+      the line. The green focus bracket remains for those the line doesn't reach. Drawn in the canvas: no
+      engine change, no new layout version, nobody moves. Tests: `HalfSiblingLinksTests`. Live look: Ray to
+      Morton gets a link; William joins through Morton (full brothers share one connector).
+      Not tried: a half-sibling pair with an unusually crowded row (the blocked case just hides the line).
 
 - [x] The ended-marriage mark is a small grey drawn broken heart, not the bright red emoji (asked
       2026-12-19; canvas and SVG export).

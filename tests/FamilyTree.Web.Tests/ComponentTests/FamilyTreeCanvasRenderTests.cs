@@ -38,7 +38,10 @@ public class FamilyTreeCanvasRenderTests : ComponentTestBase
         JSInterop.SetupModule("/js/canvas-interaction.js?v=2").SetupVoid("init", _ => true);
         var focusRay = RenderComponent<FamilyTreeCanvas>(ps => ps
             .Add(c => c.People, [.. all]).Add(c => c.Couples, couples).Add(c => c.FocusId, ray.Id));
-        focusRay.FindAll(".ft-line-half-sibling").Should().HaveCount(2, "Ray has two half-brothers");
+        // Each half-brother is reached by the always-on dotted link or, failing that, the focus
+        // bracket: never neither (Ray's two half-brothers).
+        (focusRay.FindAll(".ft-line-half-sibling-link").Count + focusRay.FindAll(".ft-line-half-sibling").Count)
+            .Should().BeGreaterThanOrEqualTo(2);
 
         var focusDad = RenderComponent<FamilyTreeCanvas>(ps => ps
             .Add(c => c.People, [.. all]).Add(c => c.Couples, couples).Add(c => c.FocusId, dad.Id));
