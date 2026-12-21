@@ -67,7 +67,9 @@ public class BlobStorageService : IBlobStorageService
             _logger.LogInformation("Downloaded blob {BlobName}", blobName);
             return download.Value.Content;
         }
-        catch (Exception ex)
+        // A missing file is reported once by the caller, who knows whose photo it was
+        // (MediaEvents.FileMissing); logging it here as well doubled every entry in Problems.
+        catch (Exception ex) when (ex is not Azure.RequestFailedException { Status: 404 })
         {
             _logger.LogError(ex, "Error downloading blob {FileIdentifier}", fileIdentifier);
             throw;

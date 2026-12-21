@@ -90,8 +90,13 @@ internal sealed class FakeBlobStorageService : IBlobStorageService
         return $"https://fake-blob/{fileName}";
     }
 
+    /// <summary>When set, downloads throw it (a file that has gone from storage).</summary>
+    public Exception? DownloadFails { get; set; }
+
     public Task<Stream> DownloadAsync(string fileIdentifier, CancellationToken ct = default)
-        => Task.FromResult<Stream>(new MemoryStream(LastUploadedBytes ?? []));
+        => DownloadFails != null
+            ? Task.FromException<Stream>(DownloadFails)
+            : Task.FromResult<Stream>(new MemoryStream(LastUploadedBytes ?? []));
 
     public Task<bool> DeleteAsync(string fileIdentifier, CancellationToken ct = default)
         => Task.FromResult(true);

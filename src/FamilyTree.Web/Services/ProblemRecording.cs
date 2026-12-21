@@ -93,12 +93,18 @@ public sealed class ProblemLoggerProvider(ProblemQueue queue) : ILoggerProvider
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error && logLevel != LogLevel.None;
+        // Warnings pass this gate so a MediaEvents.FileMissing one can reach Log; any other
+        // warning is dropped there.
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning && logLevel != LogLevel.None;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
             if (!IsEnabled(logLevel) || _ignored || Writing.Value) return;
+            // A photo missing from storage: listed with its owner's name for the site owner to fix,
+            // never emailed. Other warnings are not problems.
+            var missingMedia = eventId.Id == MediaEvents.FileMissing.Id && logLevel == LogLevel.Warning;
+            if (logLevel < LogLevel.Error && !missingMedia) return;
             // A phone locking or a tab closing mid-call is not a fault.
             if (exception is OperationCanceledException or JSDisconnectedException) return;
 
@@ -108,7 +114,7 @@ public sealed class ProblemLoggerProvider(ProblemQueue queue) : ILoggerProvider
                 Source = category,
                 Message = formatter(state, exception),
                 Detail = exception?.ToString(),
-            }, _email);
+            }, _email && !missingMedia);
         }
     }
 }
