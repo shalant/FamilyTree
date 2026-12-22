@@ -9,8 +9,8 @@
    also a keyboard-reachable button. *@
 <div class="person-node @(IsFocus ? "person-node--focus" : "") @(HasPhoto ? "" : "person-node--no-photo person-node--leaf") @(IsLeafFlipped ? "person-node--leaf-flip" : "")"
      style="position:absolute; left:@(Left)px; top:@(Top)px; width:@(Size)px; height:@(Size)px;
-    border:@BorderWidth solid @BorderColor; background:@BgColor; --d:@GrowDelayCss;"
-     title="@Tooltip"
+    border:@BorderWidth solid @BorderColor; background:@BgColor; --d:@GrowDelayCss; --b:@BreezeDelayCss; --tint:@LeafTint; --amp:@SwayCss;"
+     title="@Tooltip" data-row="@BreezeRow"
      role="button" tabindex="0" aria-label="@Tooltip"
      @onclick="() => OnClick.InvokeAsync(Person)"
      @onkeydown="OnKeyDown"
@@ -90,6 +90,37 @@
     /// (<c>.ft-leaf-intro</c>, app.css). Does nothing the rest of the time.</summary>
     [Parameter] public double GrowDelay { get; set; }
 
+    /// <summary>Seconds after this person's generation starts its breeze turn before the wave reaches
+    /// them (<see cref="Breeze"/>). Only photoless leaves take part.</summary>
+    [Parameter] public double BreezeDelay { get; set; }
+    /// <summary>Which generation this is, so the breeze (ftBreezeStart in ftUtils.js) can take one at a time.</summary>
+    [Parameter] public int BreezeRow { get; set; }
+
+    private string BreezeDelayCss => BreezeDelay.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "s";
+    /// <summary>A well-mixed number from all 16 bytes of an id and a salt (FNV-1a, then a murmur
+    /// finaliser), so the leaf colour, lean and sway don't depend on any one byte. Ids made in a
+    /// burst (seed data, sequential GUIDs) share most bytes, and picking from the last byte alone left
+    /// one colour on 53 of 68 leaves.</summary>
+    private static uint Mix(Guid id, uint salt)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        id.TryWriteBytes(bytes);
+        var h = 2166136261u ^ salt;
+        foreach (var b in bytes) h = (h ^ b) * 16777619u;
+        h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; h ^= h >> 16;
+        return h;
+    }
+
+    /// <summary>How far this leaf swings in the breeze, 0.7 to 1.3 times the base angle, fixed by id,
+    /// so a row doesn't sway in lockstep.</summary>
+    public static double LeafSway(Guid id)
+    {
+        return Math.Round(0.7 + (Mix(id, 3) % 256) / 255.0 * 0.6, 2);
+    }
+
+    private string SwayCss => LeafSway(Person.Id).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+    private string LeafTint => $"var(--ft-leaf-tint-{LeafColorIndex(Person.Id)})";
+
     private string GrowDelayCss => GrowDelay.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "s";
     [Parameter, EditorRequired] public int Left { get; set; }
     [Parameter, EditorRequired] public int Top { get; set; }
@@ -132,9 +163,7 @@
     /// canopy of them doesn't read as one stamp repeated. Fixed by id, from a different byte than the colour.</summary>
     public static bool LeafLeansTheOtherWay(Guid id)
     {
-        Span<byte> bytes = stackalloc byte[16];
-        id.TryWriteBytes(bytes);
-        return (bytes[14] & 1) == 1;
+        return (Mix(id, 2) & 0x80) != 0;
     }
 
     // Only a leaf (no photo) leans; a photo is a circle. On a flipped leaf the straight part of the
@@ -143,9 +172,7 @@
 
     public static int LeafColorIndex(Guid id)
     {
-        Span<byte> bytes = stackalloc byte[16];
-        id.TryWriteBytes(bytes);
-        return bytes[15] % 5;
+        return (int)(Mix(id, 1) % 5);
     }
 
     private async Task OnKeyDown(KeyboardEventArgs e)
@@ -190,7 +217,7 @@
         ? "var(--ft-green-800)"
         : IsFocus
             ? "var(--ft-focus-text)"
-            : "var(--ft-green-800)";
+            : HasPhoto ? "var(--ft-green-800)" : $"var(--ft-leaf-ink-{LeafColorIndex(Person.Id)})";
 
     private void OnMouseEnter() { _hovered = true; StateHasChanged(); }
     private void OnMouseLeave() { _hovered = false; StateHasChanged(); }
