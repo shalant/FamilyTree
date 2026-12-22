@@ -2,7 +2,8 @@
    faint, lopsided sketch of a family tree. Used twice so the two waits read as one: inside
    App.razor's #ft-splash (before the circuit connects) and by Home.razor (while it loads
    people and resolves focus). Both place it identically, so the swap between them is
-   invisible. Static markup only, so it renders in App.razor's non-interactive shell. *@
+   invisible. Static markup only, so it renders in App.razor's non-interactive shell.
+   The people are leaves, the same shape as a photoless person on the tree. *@
 
 <div class="ft-loading-surface" role="status">
     <div class="ft-loading-art">
@@ -19,15 +20,31 @@
                 <path d="M280 130 H290" />
             </g>
             <g class="ft-loading-nodes">
-                <circle class="g1" cx="104" cy="32" r="21" />
-                <circle class="g1" cx="188" cy="32" r="21" />
-                <circle class="g2" cx="62" cy="130" r="18" />
-                <circle class="g2" cx="172" cy="130" r="18" />
-                <circle class="g2" cx="262" cy="130" r="18" />
-                <circle class="g2" cx="308" cy="130" r="16" />
-                <circle class="g3" cx="62" cy="208" r="15" />
+                @for (var i = 0; i < Leaves.Length; i++)
+                {
+                    var (cx, cy, r) = Leaves[i];
+                    <path class="@(r >= 20 ? "g1" : r >= 17 ? "g2" : "g3")" d="@LeafPath(cx, cy, r)" />
+                }
             </g>
         </svg>
         <p class="ft-loading-text">Opening your tree</p>
     </div>
 </div>
+
+@code {
+    private static readonly (int Cx, int Cy, int R)[] Leaves =
+    [
+        (104, 32, 21), (188, 32, 21),
+        (62, 130, 18), (172, 130, 18), (262, 130, 18), (308, 130, 16),
+        (62, 208, 15),
+    ];
+
+    /// <summary>A leaf in a circle's box: top-left and bottom-right fully round, the other two corners
+    /// short points. The same shape PersonNode draws for a person with no photo (<c>.person-node--leaf</c>).</summary>
+    private static string LeafPath(int cx, int cy, int r)
+    {
+        const int s = 3; // how much of each pointed corner is rounded off
+        return $"M{cx - r} {cy} A{r} {r} 0 0 1 {cx} {cy - r} L{cx + r - s} {cy - r} Q{cx + r} {cy - r} {cx + r} {cy - r + s} " +
+               $"V{cy} A{r} {r} 0 0 1 {cx} {cy + r} L{cx - r + s} {cy + r} Q{cx - r} {cy + r} {cx - r} {cy + r - s} Z";
+    }
+}

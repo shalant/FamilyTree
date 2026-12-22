@@ -20,6 +20,17 @@
     --ft-green-700: #15623d;
     --ft-green-800: #0f472c;
     --ft-green-900: #082d1b;
+    /* Leaf tints for people with no photo (PersonNode picks one by id) and the birthday bird */
+    --ft-leaf-tint-0: var(--ft-green-200);
+    /* Greens only: on a family tree a colour reads as meaning something (which side, which gender),
+       so the variety stays within one hue family. */
+    --ft-leaf-tint-1: #c9e7b0;
+    --ft-leaf-tint-2: #b9dfa8;
+    --ft-leaf-tint-3: #d6ebb8;
+    --ft-leaf-tint-4: #a7d8b5;
+    --ft-bird-body: #d9572b;
+    --ft-bird-beak: #e0a93b;
+    --ft-bird-ink: #2b2a26;
     /* Grays */
     --ft-gray-50: #f8f9fa;
     --ft-gray-100: #f1f3f5;
@@ -92,6 +103,11 @@
     --ft-green-700: #9dd6ba;
     --ft-green-800: #c8ebda;
     --ft-green-900: #e8f7f0;
+    --ft-leaf-tint-1: #2f4f25;
+    --ft-leaf-tint-2: #3a5a2a;
+    --ft-leaf-tint-3: #28502f;
+    --ft-leaf-tint-4: #34532b;
+    --ft-bird-body: #f08a5d;
     /* Grays — inverted */
     --ft-gray-50: #0d0f12;
     --ft-gray-100: #16191d;
@@ -753,20 +769,32 @@ html body #blazor-error-ui .dismiss {
     opacity: 0.45;
 }
 
-.ft-loading-nodes circle {
+.ft-loading-nodes path {
     fill: var(--ft-green-100);
     stroke: var(--ft-green-300);
     stroke-width: 2;
-    animation: ft-loading-breathe 2.4s ease-in-out infinite;
+    opacity: 0.9;
 }
 
-/* One slow pulse, a beat later per generation, so it reads as the tree filling downward. */
-.ft-loading-nodes .g2 { animation-delay: 0.25s; }
-.ft-loading-nodes .g3 { animation-delay: 0.5s; }
+/* Once a day (leaf-intro.js puts .ft-leaf-intro on <html>) the real tree grows in: lines first, then
+   each person and their labels arrive one at a time, nearest the focus person first. --d is each
+   one's delay (FamilyTreeCanvas spaces them so the last lands within 4s). Class comes off after. */
+.ft-leaf-intro .person-node,
+.ft-leaf-intro .person-label {
+    animation: ft-grow-in 1.2s ease-out both;
+    animation-delay: var(--d, 0s);
+}
 
-@keyframes ft-loading-breathe {
-    0%, 100% { opacity: 0.45; }
-    50%      { opacity: 0.95; }
+/* The glass blur on photo nodes is the expensive part of animating a big tree (every frame re-blurs
+   what is behind each fading node), so it is off for the 4 seconds. */
+.ft-leaf-intro .person-node:not(.person-node--focus) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+@keyframes ft-grow-in {
+    from { opacity: 0; transform: scale(0.6); }
+    to   { opacity: 1; transform: scale(1); }
 }
 
 .ft-loading-text {
@@ -778,7 +806,8 @@ html body #blazor-error-ui .dismiss {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ft-loading-nodes circle { animation: none; opacity: 0.7; }
+    .ft-leaf-intro .person-node,
+    .ft-leaf-intro .person-label { animation: none; }
 }
 
 /*.ft-viewport {
@@ -2587,6 +2616,46 @@ body:has(.ft-person-form) { overflow: visible; }
     font-weight: 600;
     letter-spacing: 0.02em;
     user-select: none;
+}
+
+/* A person with no photo is a leaf, not a disc (2026-12-21). Same bounding box and the same four edge
+   midpoints as the circle (the top-left and bottom-right corners stay fully round), so every line
+   still meets it where it did; the other two corners are the leaf's points. Colour comes from the
+   --ft-leaf-tint tokens, picked by id in PersonNode. */
+.person-node--leaf {
+    border-radius: 50% 8% 50% 8%;
+}
+
+/* About half the leaves (by id) lean the other way: round corners top-right and bottom-left. */
+.person-node--leaf-flip {
+    border-radius: 8% 50% 8% 50%;
+}
+
+/* The birthday bird: perched on a person's top edge, never in the way of a click. */
+.person-bird {
+    position: absolute;
+    z-index: 5;
+    width: 30px;
+    height: 18px;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+    animation: ft-bird-hop 0.9s ease-out 0.4s 1 both;
+}
+.person-bird svg { display: block; overflow: visible; }
+.person-bird__body, .person-bird__tail { fill: var(--ft-bird-body); }
+.person-bird__beak { fill: var(--ft-bird-beak); }
+.person-bird__eye { fill: var(--ft-bird-ink); }
+.person-bird__legs { fill: none; stroke: var(--ft-bird-ink); stroke-width: 1.4; stroke-linecap: round; }
+
+@keyframes ft-bird-hop {
+    0%   { transform: translateY(-14px); opacity: 0; }
+    55%  { transform: translateY(2px);   opacity: 1; }
+    75%  { transform: translateY(-4px); }
+    100% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .person-bird { animation: none; }
 }
 
 /* "Add a photo" badge on a node with none. Sits outside the circle, which clips its contents. */

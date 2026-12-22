@@ -2,6 +2,18 @@
 
 ---
 
+## Leaf motifs (2026-12-21, branch `feat/leaf-motifs`, not yet merged)
+
+Inspired by the cut-paper board book in the design-inspiration note (principles only, none of its art; photos stay out of the repo). Four of the eight ideas in the "ArborKin: small upgrade ideas" artifact:
+
+- **1. Leaves for people without photos.** `.person-node--leaf`, five green-only `--ft-leaf-tint-0…4` tokens (light and dark) picked by id (greens only, since a colour on a family tree reads as meaning something). About half the leaves lean the other way (`person-node--leaf-flip`, by id) so a canopy doesn't read as one stamp.
+- **2. The tree grows in, once a day.** The loading splash is now leaf-shaped but still. The first time the tree page loads each local day (`localStorage` key `ft-leaf-intro`, `leaf-intro.js` sets `.ft-leaf-intro` on `<html>`), the real tree draws its lines and then each person and their labels grow in, focus person first, then outward (`GrowIn.Delays`, spaced so the last has landed within 4 seconds; `--d` on each node). `FamilyTreeCanvas` calls `ftLeafIntroSettle`, which removes the class 4.5s later. Skipped under reduced motion and in automated browsers (`navigator.webdriver`, so the E2E suite is unaffected). The glass blur on nodes is off while it plays. Not tested on a phone with hundreds of people; if it janks, animate only the ~40 nearest the focus person.
+- **First-load zoom capped at 1.5x** (was 2.5x, `canvas-interaction.js`): a family of three or four filled the whole window. This affects the live site for small trees too.
+- **3. A welcome for the empty tree.** Bare trunk and one dashed leaf on the "Your family tree" empty state.
+- **7. A bird on birthdays.** `Birthday.IsToday` plus `.person-bird`, living people only, on the viewer's own date.
+- Checked in a real browser on the local dev tree (leaf shape, bird perch, empty-tree sketch). The loading leaves were checked in tests only, not seen animating. Not done: `SvgExportService` still draws photoless people as circles.
+- Left for later from the same list: 4 seasons on the canvas, 5 night mode with a moon, 6 a tree that fills in, 8 hills behind the canvas.
+
 ## Resume here (2026-12-19)
 
 - [x] Record which devices family members use (2026-12-19, `feat/track-devices`). Each signed-in
