@@ -485,3 +485,26 @@ These are the three Low items left from Doug's 2026-11-19 phone walkthrough (`do
 - **Theme copies.** The three identical theme copies in MainLayout, TreeLayout and AuthLayout became one, `ArborKinTheme`. The `--mud-palette-*` lines in `app.css` turned out to lose to the theme provider on the live page.
 - **Not seen.** Not rendered in a browser after the change. After the deploy, look at the tree in dark mode ("Add Person") and at Add person's Save button.
 - **Effect on the score:** none until it's seen live. "Craft and consistency" was held back mostly by this drift.
+
+### Addendum 2026-12-21: leaf motifs and the breeze (#169, #170, deployed 2026-12-21)
+
+Same fixed weights. This is a delta, not a full re-score: the last full pass was 2026-11-15 (78), and the 2026-11-22 and 2026-11-24 fixes were never re-seen live, so their points are still unclaimed. Reviewer: Claude (Sonnet 5.5), which also built the motion, so allow about 3 points either way.
+
+**What changed.** People without a photo are leaves in five colours (deep green, yellow-green, gold, teal, burnt orange, chosen by Doug from a mock-up) with a matching initials ink, about half leaning the other way. Once a day the real tree grows in (4s, focus person first). Every 20s a gust crosses one generation: each leaf leans slightly in 3D and brightens, two blurred ribbons cross with it. A living person's birthday puts a small bird on their leaf. The empty tree shows a trunk and one dashed leaf.
+
+**What was viewed.** The local dev tree (about 70 made-up people), desktop 1372px, light and then dark (the theme attribute forced on the page), signed in as the dev super-user. Measured in the browser: the five colours spread 10/13/18/13/14 after a hash fix (the first version put 53 of 68 leaves on gold); initials readable on every tint in both themes; one generation sways per pass; the blur peaks at about 1.2px. **Not viewed:** a real phone, a tree of hundreds, the live site, the empty-tree welcome (seen only as injected markup), the loading leaves animating.
+
+| Area | Was | Now | Why |
+|---|---|---|---|
+| Identity and first impression | 12 | **13** | The tree now has its own shape and palette instead of identical green discs, which is what the bad cop's "forgettable" and "stock" lines were about. Seen on the dev tree, not on the live family tree. |
+| Others | | unchanged | Nothing here moves the invite flow, forms, mobile or the error pages. The empty-tree welcome and loading leaves belong to "Empty, error and loading states" but are not seen, so they earn nothing yet. |
+
+**Running total: 79 / 100, provisional** (78 + 1). The breeze itself earns no points: it is decoration, not a task or readability gain.
+
+**New bad-cop findings (all Low, open):**
+1. **L1 Motion with no in-app off switch.** The breeze runs every 20s for everyone; only the OS "reduce motion" setting stops it. A small "Calm" toggle would let a relative who finds it distracting turn it off.
+2. **L2 Colour can read as a code.** Gold and orange beside the red hearts and the orange bird invite "what does this colour mean?" It is by id and means nothing; the About or FAQ page could say so in a line.
+3. **L3 Export mismatch.** `SvgExportService` still draws photoless people as circles, so a downloaded tree doesn't match the screen.
+4. **L4 First-view zoom is lower.** The cap dropped from 2.5 to 1.5 for tiny families (so the leaves aren't huge). A one- or two-person tree now looks small on a big screen; unseen on the live site.
+
+**Still needed for a real re-score:** a walk of the live site on a real phone (colours, breeze, grow-in), the empty-tree welcome on a new account, and the 2026-11-22 and 2026-11-24 fixes.
