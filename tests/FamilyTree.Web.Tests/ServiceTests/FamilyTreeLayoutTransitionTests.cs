@@ -1,4 +1,4 @@
-using FamilyTree.Core.Mappers;
+﻿using FamilyTree.Core.Mappers;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.Enums;
@@ -288,6 +288,59 @@ public class FamilyTreeLayoutTransitionTests
         AssertSound(t, before);
         AssertSound(after, afterLayout);
         AssertChildUnderParents(after, afterLayout, kit);
+    }
+
+    // A woman with three husbands in turn (two ended, one current), a child by each, whose husbands
+    // then gain parents of their own one at a time, then each parent a second child. Every step is
+    // a different structural bucket for a husband ("parentless partner hung beside her" to
+    // "child of a root couple, married into another family"), and the question asked of the tree is
+    // whether every additional node still lands somewhere sound and her earlier children stay under
+    // her. Made-up family; the real one is private (the repo is public).
+    //
+    // Archived engine: once a husband's parents have a second child, that brother is drawn on top of
+    // his father or mother (Pa overlaps Bro). The archived engine is frozen and the family sees
+    // TimelineBest, which passes, so this is skipped here and still runs against the prototype
+    // through TimelineEngineSuiteTests.
+    [Theory(Skip = KnownOpen + "\"Archived engine overlaps a husband's brother with his parent (2026-12-21)\"; passes under TimelineLayoutEngine"), InlineData(false), InlineData(true)]
+    public void WomanWithThreeHusbands_WhoGainParentsOneByOne_EveryoneStaysPlacedAndHerChildrenStayPut(bool reverseIds)
+    {
+        var t = new Tree(reverseIds);
+        var sarah = t.Add("Sarah", "Fox", 1922);
+        var hal = t.Add("Hal", "Stone", 1920);
+        var ben = t.Add("Ben", "Gray", 1918);
+        var sol = t.Add("Sol", "Weiss", 1915);
+        var c1 = t.Add("Cy", "Stone", 1944);
+        var c2 = t.Add("Dee", "Gray", 1952);
+        var c3 = t.Add("Eli", "Weiss", 1962);
+        t.Marry(hal, sarah, ended: new DateOnly(1946, 1, 1)).Parent(hal, c1).Parent(sarah, c1)
+         .Marry(ben, sarah, ended: new DateOnly(1958, 1, 1)).Parent(ben, c2).Parent(sarah, c2)
+         .Marry(sol, sarah).Parent(sol, c3).Parent(sarah, c3);
+
+        AssertSound(t, t.Layout(sarah));
+
+        var current = t;
+        var children = new[] { c1, c2, c3 };
+        foreach (var (husband, born, surname) in new[] { (hal, 1890, "Stone"), (ben, 1888, "Gray"), (sol, 1885, "Weiss") })
+        {
+            current = current.Clone();
+            var father = current.Add("Pa", surname, born);
+            var mother = current.Add("Ma", surname, born + 3);
+            current.Marry(father, mother).Parent(father, husband).Parent(mother, husband);
+            var layout = current.Layout(sarah);
+
+            AssertSound(current, layout);
+            // Not asserted for the husband himself: he is placed beside his wife, so how far he sits from
+            // his own parents is a trade-off, not a fault (checked by eye in the gallery instead).
+            foreach (var c in children) AssertChildUnderParents(current, layout, c);
+
+            // A brother for the husband, so each new family has more than one child under it.
+            var brother = current.Add("Bro", surname, born + 5);
+            current.Parent(father, brother).Parent(mother, brother);
+            var withBrother = current.Layout(sarah);
+            AssertSound(current, withBrother);
+            AssertChildUnderParents(current, withBrother, brother);
+            foreach (var c in children) AssertChildUnderParents(current, withBrother, c);
+        }
     }
 
     // R7 through the spouse safety net: Harvey has no group of his own (two childless

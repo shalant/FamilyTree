@@ -23,6 +23,12 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
 - Phone look, 2026-12-21 (Doug's Galaxy screenshots): the breeze reads well on mobile; cut-off nodes at the edges and the collapsed toolbar are liked as they are. Still open: the Save bar on a long form can sit over the next field.
 - Not done: the settings are per browser, not per account; the loading sketch and SVG export stay leaf-shaped/circles regardless.
 
+## Layout check: a woman with three husbands who gain parents (2026-12-21)
+
+- [x] Doug's worry: does every added node land in a sound place when a woman's several husbands each gain parents? Test `FamilyTreeLayoutTransitionTests.WomanWithThreeHusbands_WhoGainParentsOneByOne_...` (made-up family; the real one is private): Sarah with three husbands (two ended, one current), a child by each, then each husband gains two parents and a brother in turn, checked after every step under ascending and descending ids. **`TimelineLayoutEngine` (what the family sees, `TimelineBest` v4) passes:** nothing overlaps and her children stay under her. A husband can sit more than a spouse-width from his own parents because he is anchored beside his wife; that is not asserted.
+- [ ] **Archived engine only (frozen, not the family's):** once a husband's parents have a second child, the brother is drawn on top of his father or mother. Skipped in the archived run with this pointer; still runs against the prototype.
+- Not covered: the real family's exact shape, and a husband whose parents are themselves already placed elsewhere (a cross-root marriage).
+
 ## Resume here (2026-12-19)
 
 - [x] Record which devices family members use (2026-12-19, `feat/track-devices`). Each signed-in
