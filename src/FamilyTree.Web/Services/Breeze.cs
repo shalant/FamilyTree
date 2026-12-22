@@ -14,7 +14,7 @@ public static class Breeze
     /// <summary>A new generation starts every this many seconds (the JS timer's period).</summary>
     public const double CycleSeconds = 20.0;
     /// <summary>How long the wave takes to cross one generation, first person to last.</summary>
-    public const double SweepSeconds = 4.0;
+    public const double SweepSeconds = 6.0;
 
     /// <summary>Seconds each person waits, after their generation's turn starts, before they turn:
     /// 0 for the leftmost in the generation, <see cref="SweepSeconds"/> for the rightmost.</summary>

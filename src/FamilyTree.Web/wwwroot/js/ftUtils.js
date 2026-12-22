@@ -176,10 +176,10 @@ window.ftLeafIntroSettle = () => {
 };
 
 // The light breeze (FamilyTreeCanvas calls this on first draw): every 20 seconds one generation's
-// photoless leaves sway (.ft-breeze-go, app.css), a gust crossing left to right over 4 seconds, and the
+// photoless leaves sway (.ft-breeze-go, app.css), a gust crossing left to right over 6 seconds, and the
 // next 20 seconds the next generation, round and round, so only one row ever moves at a time.
 // Skipped while the tab is hidden or the once-a-day grow-in is playing, and never under reduced motion.
-// Twin ribbons: two faint curved lines that cross the row with the gust (4s), a short-lived overlay.
+// Twin ribbons: two faint curved lines that cross the row with the gust (6.6s), a short-lived overlay.
 function ftBreezeRibbons(leaves) {
     const host = leaves[0].offsetParent;
     if (!host) return;
@@ -189,15 +189,15 @@ function ftBreezeRibbons(leaves) {
     const el = document.createElement('div');
     el.className = 'ft-breeze-ribbons';
     el.setAttribute('aria-hidden', 'true');
-    el.style.cssText = `position:absolute;left:0;top:${cy - 70}px;width:320px;height:140px;pointer-events:none;opacity:0;color:var(--ft-green-500)`;
-    el.innerHTML = '<svg width="320" height="140" viewBox="0 0 320 140"><defs><linearGradient id="ftrg" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset=".5" stop-color="currentColor" stop-opacity=".55"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="M0 52 C80 30 160 78 320 46" fill="none" stroke="url(#ftrg)" stroke-width="2.5" stroke-linecap="round"/><path d="M20 92 C110 66 190 112 300 84" fill="none" stroke="url(#ftrg)" stroke-width="1.8" stroke-linecap="round"/></svg>';
-    host.appendChild(el); // at the end, so Blazor's child indexes are undisturbed; it is gone again in 4.6s
+    el.style.cssText = `position:absolute;left:0;top:${cy - 70}px;width:320px;height:140px;pointer-events:none;opacity:0;color:var(--ft-green-500);filter:blur(3.5px)`;
+    el.innerHTML = '<svg width="320" height="140" viewBox="0 0 320 140"><defs><linearGradient id="ftrg" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset=".5" stop-color="currentColor" stop-opacity=".55"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="M0 52 C80 30 160 78 320 46" fill="none" stroke="url(#ftrg)" stroke-width="4" stroke-linecap="round"/><path d="M20 92 C110 66 190 112 300 84" fill="none" stroke="url(#ftrg)" stroke-width="3" stroke-linecap="round"/></svg>';
+    host.appendChild(el); // at the end, so Blazor's child indexes are undisturbed; it is gone again in 7s
     el.animate([
         { transform: `translateX(${minX - 340}px)`, opacity: 0 },
         { opacity: 1, offset: 0.12 },
         { opacity: 1, offset: 0.85 },
         { transform: `translateX(${maxX + 20}px)`, opacity: 0 }
-    ], { duration: 4300, easing: 'linear', delay: 300, fill: 'both' }).onfinish = () => el.remove();
+    ], { duration: 6600, easing: 'linear', delay: 400, fill: 'both' }).onfinish = () => el.remove();
 }
 let _breezeTimer = null;
 let _breezeNext = 0;
@@ -212,7 +212,7 @@ window.ftBreezeStart = () => {
         const go = leaves.filter(n => +n.dataset.row === row);
         go.forEach(n => n.classList.add('ft-breeze-go'));
         ftBreezeRibbons(go);
-        setTimeout(() => go.forEach(n => n.classList.remove('ft-breeze-go')), 7500);
+        setTimeout(() => go.forEach(n => n.classList.remove('ft-breeze-go')), 12000);
     };
     _breezeTimer = setInterval(tick, 20000);
     setTimeout(tick, 4000);

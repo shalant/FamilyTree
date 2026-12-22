@@ -14,7 +14,7 @@ public class BreezeTests
         new(new PersonDto { Id = Guid.NewGuid(), FirstName = "P", LastName = "Q" }, x, depth * 100, depth, false, 60);
 
     [Fact]
-    public void WithinAGeneration_TheWaveGoesLeftToRight_InFourSeconds()
+    public void WithinAGeneration_TheWaveGoesLeftToRight_InSixSeconds()
     {
         var left = Node(100, 0);
         var middle = Node(400, 0);
@@ -23,7 +23,7 @@ public class BreezeTests
         var d = Breeze.Delays([middle, right, left]);
 
         d[left.Person.Id].Should().Be(0);
-        Breeze.SweepSeconds.Should().Be(4.0);
+        Breeze.SweepSeconds.Should().Be(6.0);
         d[middle.Person.Id].Should().BeApproximately(Breeze.SweepSeconds / 2, 0.01);
         d[right.Person.Id].Should().BeApproximately(Breeze.SweepSeconds, 0.01);
     }
@@ -32,13 +32,13 @@ public class BreezeTests
     public void EveryGeneration_StartsItsOwnSweepAtZero_SoOnlyOneRowIsEverMidTurn()
     {
         // The JS timer starts one generation per cycle, so each row's delays are relative to its own
-        // start: leftmost 0, rightmost the sweep. A row's wave (sweep plus the 3s sway) ends well
+        // start: leftmost 0, rightmost the sweep. A row's wave (sweep plus the 5s sway) ends well
         // inside the 20-second cycle, so two rows are never swaying at once, however many there are.
         var d = Breeze.Delays(Enumerable.Range(0, 12).SelectMany(depth => new[] { Node(0, depth), Node(300, depth), Node(900, depth) }).ToList());
 
         d.Values.Min().Should().Be(0);
         d.Values.Max().Should().Be(Breeze.SweepSeconds);
-        (Breeze.SweepSeconds + 3.0).Should().BeLessThan(Breeze.CycleSeconds);
+        (Breeze.SweepSeconds + 5.0).Should().BeLessThan(Breeze.CycleSeconds);
     }
 
     [Fact]
