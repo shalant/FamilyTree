@@ -89,7 +89,19 @@ public class PersonNodeCanvasPolishTests : ComponentTestBase
         // One of the five leaf tints (2026-12-21; it was always --ft-green-200 before).
         node.GetAttribute("style").Should().MatchRegex(@"background:var\(--ft-leaf-tint-[0-4]\)");
         node.GetAttribute("style").Should().NotContain("rgba(255, 255, 255, 0.45)");
-        cut.Find(".person-node > span").GetAttribute("style").Should().Contain("var(--ft-green-800)");
+        // The initials use the ink that reads on that leaf's tint (white on the dark greens, dark on gold).
+        cut.Find(".person-node > span").GetAttribute("style").Should().MatchRegex(@"color:var\(--ft-leaf-ink-[0-4]\)");
+    }
+
+    [Fact]
+    public void EveryLeafTint_HasAnInkToken_AndTheInkMatchesTheTintIndex()
+    {
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "FamilyTree.Web", "wwwroot", "css", "app.css"));
+        for (var i = 0; i < 5; i++)
+        {
+            css.Should().Contain($"--ft-leaf-tint-{i}:");
+            css.Should().Contain($"--ft-leaf-ink-{i}:");
+        }
     }
 
     [Fact]

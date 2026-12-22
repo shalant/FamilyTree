@@ -184,6 +184,8 @@
                             IsFocus="@node.IsFocus"
                             Today="_today"
                             GrowDelay="@GrowDelayOf(node.Person.Id)"
+                            BreezeDelay="@(_breezeDelays.GetValueOrDefault(node.Person.Id))"
+                            BreezeRow="@node.Depth"
                             OnClick="OnPersonSelected" />
             }
         </div>
@@ -245,7 +247,10 @@
         _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
         _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes, _layout.Connectors);
         _growDelays = GrowIn.Delays(_layout.Nodes);
+        _breezeDelays = Breeze.Delays(_layout.Nodes);
     }
+
+    private Dictionary<Guid, double> _breezeDelays = [];
 
     // The once-a-day grow-in (app.css .ft-leaf-intro): each person's wait before they appear.
     private Dictionary<Guid, double> _growDelays = [];
@@ -265,6 +270,8 @@
             _shownLayout = _layout;
 
             // Starts the 4.5s countdown after which the once-a-day grow-in class comes off <html>.
+            try { await JS.InvokeVoidAsync("ftBreezeStart"); }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
             try { await JS.InvokeVoidAsync("ftLeafIntroSettle"); }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
 

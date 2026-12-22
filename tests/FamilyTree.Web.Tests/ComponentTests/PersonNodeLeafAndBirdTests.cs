@@ -29,6 +29,27 @@ public class PersonNodeLeafAndBirdTests : ComponentTestBase
             .Add(x => x.RelativeDepth, 1).Add(x => x.IsFocus, false).Add(x => x.Today, today));
 
     [Fact]
+    [Trait("Category", "Regression")]
+    public void LeafColours_SpreadEvenly_EvenWhenIdsShareTheirLastByte()
+    {
+        // Found live on the dev tree 2026-12-21: ids made in a burst share most bytes, and picking from
+        // the last byte alone put the same colour on 53 of 68 leaves.
+        var ids = Enumerable.Range(0, 500).Select(n =>
+        {
+            var b = Guid.NewGuid().ToByteArray();
+            b[15] = 7;
+            b[14] = 3;
+            return new Guid(b);
+        }).ToList();
+
+        var counts = ids.GroupBy(PersonNode.LeafColorIndex).ToDictionary(g => g.Key, g => g.Count());
+
+        counts.Keys.Should().BeEquivalentTo(new[] { 0, 1, 2, 3, 4 });
+        counts.Values.Should().OnlyContain(c => c > 50 && c < 150);
+        ids.Count(PersonNode.LeafLeansTheOtherWay).Should().BeInRange(190, 310);
+    }
+
+    [Fact]
     public void PersonWithNoPhoto_IsALeaf_AndPersonWithAPhotoIsNot()
     {
         Render(Person()).Find(".person-node").ClassList.Should().Contain("person-node--leaf");
