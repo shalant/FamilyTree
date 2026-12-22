@@ -27,6 +27,8 @@ public abstract class ComponentTestBase : TestContext
         Services.AddSingleton<TreeContextService>();
         Services.AddSingleton<ThemeService>();
         Services.AddSingleton<ViewPreferences>();
+        Services.AddSingleton<ProblemQueue>();
+        Services.AddSingleton<LayoutWatch>();
 
         // MudBlazor services
         Services.AddMudServices();

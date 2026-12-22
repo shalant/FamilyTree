@@ -1,4 +1,4 @@
-# Family App — Todo List
+﻿# Family App — Todo List
 
 ---
 
@@ -22,6 +22,12 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
   - **Years down the side** (Hidden / Faint / Clear, default Faint). Faint is 10px at 40% opacity with no backing; Clear is the old size and colour. Why: on a phone at a wide zoom-out the decade labels keep their size while the tree shrinks and pile into names (seen on the live site 2026-12-21).
 - Phone look, 2026-12-21 (Doug's Galaxy screenshots): the breeze reads well on mobile; cut-off nodes at the edges and the collapsed toolbar are liked as they are. Still open: the Save bar on a long form can sit over the next field.
 - Not done: the settings are per browser, not per account; the loading sketch and SVG export stay leaf-shaped/circles regardless.
+
+## Layout warning and quieter local runs (2026-12-21, branch `feat/layout-warning`)
+
+- [x] **Extra warning when the layout is janky.** `LayoutHealth.Check` (overlaps, a person between a couple's partners; the same two rules the layout tests call "sound") runs in `FamilyTreeCanvas.OnParametersSet`. `LayoutWatch` queues one Problem (Admin > Problems, names the people) plus an email per distinct problem per 24h; the email says only that the tree looks wrong. Own throttle window, so an error mail doesn't swallow it. Not checked: crossings, long lines, children above parents (quality scores, not faults).
+- [x] **Local runs no longer email.** About ten "something broke" mails over a few days were most likely from local runs: a Development run has the developer's real SMTP in user secrets and logs an Error when Azurite lacks a photo blob (seen in this session's dev log). `ProblemWriter` now skips the email when the host is Development; reports are still stored. Not confirmed against the inbox.
+- Not done: the same check for the Development-only upload-failure mail (`UploadFailureReporter`).
 
 ## Layout check: a woman with three husbands who gain parents (2026-12-21)
 

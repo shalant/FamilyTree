@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using FamilyTree.Core.Data;
@@ -124,6 +124,7 @@ public sealed class ProblemWriter(
     IDbContextFactory<AppDbContext> dbFactory,
     IServiceScopeFactory scopes,
     IConfiguration configuration,
+    IHostEnvironment environment,
     ILogger<ProblemWriter> logger) : BackgroundService
 {
     public static readonly TimeSpan KeepFor = TimeSpan.FromDays(90);
@@ -176,10 +177,23 @@ public sealed class ProblemWriter(
 
     private async Task EmailAsync(Problem problem)
     {
+        // Local runs use the developer's own mail settings (user secrets), so an error logged on a laptop
+        // (a photo blob that Azurite doesn't have, say) used to email the real inbox.
+        if (environment.IsDevelopment()) return;
+        var layout = problem.Source == LayoutWatch.Source;
         var to = configuration["Ops:AlertEmail"] ?? configuration["SuperUser:Email"];
-        if (string.IsNullOrWhiteSpace(to) || !_throttle.TryAcquire("problems", DateTime.UtcNow)) return;
+        // Its own throttle window, so a layout warning isn't swallowed by an error mail a minute earlier.
+        if (string.IsNullOrWhiteSpace(to) || !_throttle.TryAcquire(layout ? "layout" : "problems", DateTime.UtcNow)) return;
 
-        var html = $"""
+        // The layout warning never names people: the email is only a nudge to open Admin > Problems.
+        var html = layout
+            ? $"""
+            <p><strong>The family tree looks wrong on ArborKin.</strong></p>
+            <p>{WebUtility.HtmlEncode(problem.Message)}</p>
+            <p>Time (UTC): {problem.OccurredAt:u}</p>
+            <p>Who is affected is in Admin &gt; Problems. Each distinct problem is sent once a day.</p>
+            """
+            : $"""
             <p><strong>Something broke on ArborKin.</strong></p>
             <p>{WebUtility.HtmlEncode(problem.Message)}</p>
             <p>Source: {WebUtility.HtmlEncode(problem.Source)}<br>Time (UTC): {problem.OccurredAt:u}</p>
@@ -190,6 +204,6 @@ public sealed class ProblemWriter(
         using var scope = scopes.CreateScope();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         await scope.ServiceProvider.GetRequiredService<IEmailSender>()
-            .SendAsync(to, "ArborKin: something broke", html, cts.Token);
+            .SendAsync(to, layout ? "ArborKin: the family tree looks wrong" : "ArborKin: something broke", html, cts.Token);
     }
 }

@@ -1,4 +1,4 @@
-# CLAUDE.md
+﻿# CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -68,7 +68,7 @@ SQL Server (local) / Azure SQL Database (prod)
 
 **CI/CD:** Two separate workflows. `ci.yml` runs build + test automatically on every push/PR to `master`/`main`. `deploy-web.yml` is **manual only** (`workflow_dispatch`) — merging to `master` never deploys by itself; deploying to Azure App Service is a deliberate, separate trigger. The deploy workflow requires `AZURE_WEB_APP_NAME` and `AZURE_WEB_PUBLISH_PROFILE`/`AZURE_CREDENTIALS` secrets in the GitHub repo, and pushes straight to the live App Service (no deployment slot/swap, no health gate). EF migrations run automatically on every Web startup (dev and prod alike) via `ctx.Database.MigrateAsync()` in `Program.cs`, wrapped in try/catch: a failed migration logs `LogCritical`, best-effort emails `Ops:AlertEmail` (falls back to `SuperUser:Email`) with the exception via `IEmailSender`, then rethrows — the app deliberately fails to start rather than serve requests against a schema the code doesn't match.
 
-**Monitoring:** There are **no Azure alerts** on ArborKin (checked 2026-12-09). `docs/MONITORING.md` and `scripts/setup-azure-monitoring.sh` describe three that were never created or have since gone. What exists: in-app migration-failure emails, Admin > Problems, and `/health` (added 2026-12-10, healthy when the database answers). Alerts are planned: `docs/TodoList.md`, "Security and Azure Well-Architected plan".
+**Monitoring:** There are **no Azure alerts** on ArborKin (checked 2026-12-09). `docs/MONITORING.md` and `scripts/setup-azure-monitoring.sh` describe three that were never created or have since gone. What exists: in-app migration-failure emails, Admin > Problems, `/health`, and (2026-12-21) a **layout warning**: `LayoutHealth.Check` runs on every layout the canvas draws and finds two people drawn on top of each other or someone standing between a couple's partners; `LayoutWatch` reports each distinct problem once a day to Admin > Problems and emails the super-user a nudge that names nobody. **A Development run never emails** problem reports (`ProblemWriter` checks `IHostEnvironment`): local errors such as a photo blob Azurite lacks used to reach the real inbox through the developer's own SMTP user secrets (added 2026-12-10, healthy when the database answers). Alerts are planned: `docs/TodoList.md`, "Security and Azure Well-Architected plan".
 
 ## Key Architectural Decisions
 

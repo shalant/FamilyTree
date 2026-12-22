@@ -1,4 +1,4 @@
-using FamilyTree.Core.Data;
+﻿using FamilyTree.Core.Data;
 using FamilyTree.Core.Models;
 using FamilyTree.Core.Services;
 using FamilyTree.Web.Services;
@@ -92,10 +92,12 @@ public class ProblemRecordingTests
     private sealed class Email : IEmailSender
     {
         public List<string> Bodies { get; } = [];
+        public List<string> Subjects { get; } = [];
 
         public Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default)
         {
             Bodies.Add(htmlBody);
+            Subjects.Add(subject);
             return Task.CompletedTask;
         }
     }
@@ -107,7 +109,15 @@ public class ProblemRecordingTests
             : new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
     }
 
-    private static ProblemWriter Writer(IDbContextFactory<AppDbContext> factory, Email email) => new(
+    private sealed class Env(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "test";
+        public string ContentRootPath { get; set; } = ".";
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
+    }
+
+    private static ProblemWriter Writer(IDbContextFactory<AppDbContext> factory, Email email, string environment = "Production") => new(
         new ProblemQueue(),
         factory,
         new ServiceCollection().AddSingleton<IEmailSender>(email).BuildServiceProvider()
@@ -115,6 +125,7 @@ public class ProblemRecordingTests
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["SuperUser:Email"] = "su@example.com" })
             .Build(),
+        new Env(environment),
         NullLogger<ProblemWriter>.Instance);
 
     [Fact]
@@ -146,5 +157,40 @@ public class ProblemRecordingTests
             .ProcessAsync(new PendingProblem(new Problem { Message = "db" }, true));
 
         email.Bodies.Should().ContainSingle();
+    }
+
+    // Local runs use the developer's own mail settings, so they must not email the real inbox.
+    [Fact]
+    public async Task OnADevelopmentMachine_AReportIsStoredButNeverEmailed()
+    {
+        var factory = new Factory(Guid.NewGuid().ToString());
+        var email = new Email();
+
+        await Writer(factory, email, "Development").ProcessAsync(new PendingProblem(new Problem { Message = "blob missing" }, true));
+
+        email.Bodies.Should().BeEmpty();
+        await using var check = factory.CreateDbContext();
+        check.Problems.Should().ContainSingle(p => p.Message == "blob missing");
+    }
+
+    [Fact]
+    public async Task ALayoutWarning_HasItsOwnSubject_AndNamesNobody()
+    {
+        var factory = new Factory(Guid.NewGuid().ToString());
+        var email = new Email();
+        var writer = Writer(factory, email);
+        var watch = new LayoutWatch(new ProblemQueue(), NullLogger<LayoutWatch>.Instance);
+
+        // An ordinary error first, so the layout mail must not be swallowed by its throttle window.
+        await writer.ProcessAsync(new PendingProblem(new Problem { Message = "something else" }, true));
+        await writer.ProcessAsync(new PendingProblem(new Problem
+        {
+            Source = LayoutWatch.Source,
+            Message = "The tree layout looks wrong: 1 placing problem(s) (X layout engine)",
+            Detail = "• Ann Fox and Bob Fox are drawn on top of each other",
+        }, true));
+
+        email.Subjects.Should().Equal("ArborKin: something broke", "ArborKin: the family tree looks wrong");
+        email.Bodies[1].Should().NotContain("Ann").And.NotContain("Bob").And.Contain("Admin &gt; Problems");
     }
 }
