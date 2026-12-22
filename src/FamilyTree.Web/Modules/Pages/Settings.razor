@@ -1,0 +1,56 @@
+@page "/settings"
+@rendermode InteractiveServer
+
+@using FamilyTree.Web.Services
+@using MudBlazor
+
+@inject ViewPreferences Prefs
+
+<PageTitle>Settings — ArborKin</PageTitle>
+
+<div class="ft-settings" style="max-width:640px; margin:0 auto; padding:32px 24px 80px; font-family:var(--ft-font-body);">
+    <div style="font-size:28px; font-weight:700; font-style:italic; font-family:var(--ft-font-display);
+        color:var(--ft-green-800); line-height:1.2; margin-bottom:4px;">
+        Settings
+    </div>
+    <div style="font-size:14px; color:var(--ft-gray-400); margin-bottom:24px;">
+        How the tree looks to you. These are kept in this browser only.
+    </div>
+
+    <div class="ft-settings-row">
+        <div>
+            <div style="font-weight:600;">Leaves</div>
+            <div class="ft-settings-help">
+                People with no photo are leaves, with a light breeze, a daily grow-in and a birthday bird.
+                Off, they are plain circles, as before.
+            </div>
+        </div>
+        <MudSwitch T="bool" Value="Prefs.Leaves" ValueChanged="OnLeavesChanged" Color="Color.Primary"
+                   aria-label="Leaves" />
+    </div>
+
+    <div class="ft-settings-row" style="align-items:flex-start;">
+        <div>
+            <div style="font-weight:600;">Years down the side</div>
+            <div class="ft-settings-help">The decade labels (1950, 1960 ...) beside the tree.</div>
+        </div>
+        <MudRadioGroup T="YearLabels" Value="Prefs.Years" ValueChanged="OnYearsChanged">
+            <MudRadio T="YearLabels" Value="YearLabels.Hidden" Color="Color.Primary">Hidden</MudRadio>
+            <MudRadio T="YearLabels" Value="YearLabels.Faint" Color="Color.Primary">Faint</MudRadio>
+            <MudRadio T="YearLabels" Value="YearLabels.Clear" Color="Color.Primary">Clear</MudRadio>
+        </MudRadioGroup>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Prefs.InitAsync();
+        StateHasChanged();
+    }
+
+    private Task OnLeavesChanged(bool leaves) => Prefs.SetLeavesAsync(leaves);
+
+    private Task OnYearsChanged(YearLabels years) => Prefs.SetYearsAsync(years);
+}

@@ -164,6 +164,7 @@ builder.Services.AddScoped<IDataIntegrityService, DataIntegrityService>();
 builder.Services.AddScoped<IDataCheckService, DataCheckService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<ThemeService>();
+builder.Services.AddScoped<ViewPreferences>();
 builder.Services.AddScoped<ToastService>();
 // Admin > Problems: red toasts and logged errors (ProblemRecording.cs).
 builder.Services.AddSingleton<ProblemQueue>();

@@ -139,6 +139,12 @@
                            OnClick='() => Nav.NavigateTo("/dashboard")' />
         </MudTooltip>
 
+        <MudTooltip Text="Settings" Placement="Placement.Bottom">
+            <MudIconButton aria-label="Settings" Icon="@Icons.Material.Outlined.Tune"
+                           Style="color:var(--ft-gray-400);"
+                           OnClick='() => Nav.NavigateTo("/settings")' />
+        </MudTooltip>
+
         <MudTooltip Text="@(_isDark ? "Light mode" : "Dark mode")" Placement="Placement.Bottom">
             <MudIconButton aria-label='@(_isDark ? "Switch to light mode" : "Switch to dark mode")' Icon="@(_isDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
                            Style="color:var(--ft-gray-400);"
@@ -265,6 +271,10 @@
         <div class="ft-drawer-divider"></div>
 
         <nav class="ft-drawer-nav">
+            <div class="ft-drawer-item" @onclick="@(() => NavTo("/settings"))">
+                <MudIcon Icon="@Icons.Material.Outlined.Tune" Class="ft-drawer-icon" />
+                <span>Settings</span>
+            </div>
             <div class="ft-drawer-item" @onclick="ToggleTheme">
                 <MudIcon Icon="@(_isDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
                          Class="ft-drawer-icon" />

@@ -26,6 +26,7 @@ public abstract class ComponentTestBase : TestContext
             new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), CurrentUser));
         Services.AddSingleton<TreeContextService>();
         Services.AddSingleton<ThemeService>();
+        Services.AddSingleton<ViewPreferences>();
 
         // MudBlazor services
         Services.AddMudServices();

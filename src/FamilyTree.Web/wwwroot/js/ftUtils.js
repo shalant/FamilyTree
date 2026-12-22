@@ -25,6 +25,14 @@ window.ftTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || nu
 window.ftSetTheme = (theme) =>
     document.documentElement.setAttribute('data-theme', theme);
 
+// The viewer's look settings (ViewPreferences): leaves 'on'|'off', years 'off'|'faint'|'clear'.
+// app.css reads data-leaves and data-years; leaf-intro.js sets the same attributes before first paint.
+window.ftSetViewPrefs = (leaves, years) => {
+    const root = document.documentElement;
+    root.setAttribute('data-leaves', leaves);
+    root.setAttribute('data-years', years);
+};
+
 // Compresses an image from <input id=inputId> at fileIndex.
 // Returns base64-encoded JPEG, or null if not an image / compression fails.
 window.ftCompressImage = (inputId, fileIndex, maxPx, quality) => {
@@ -204,7 +212,8 @@ let _breezeNext = 0;
 window.ftBreezeStart = () => {
     if (_breezeTimer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const tick = () => {
-        if (document.hidden || document.documentElement.classList.contains('ft-leaf-intro')) return;
+        if (document.hidden || document.documentElement.classList.contains('ft-leaf-intro')
+            || document.documentElement.getAttribute('data-leaves') === 'off') return;
         const leaves = [...document.querySelectorAll('.person-node--leaf:not(.person-node--focus)[data-row]')];
         const rows = [...new Set(leaves.map(n => +n.dataset.row))].sort((a, b) => a - b);
         if (!rows.length) return;
