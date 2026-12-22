@@ -6,6 +6,13 @@
 // after the 4 seconds; the timer below is the fallback if the canvas never draws (an empty tree).
 (function () {
     try {
+        // The viewer's look settings (ViewPreferences) go on <html> first, so a saved choice never flashes.
+        var leaves = localStorage.getItem('ft-leaves') === 'off' ? 'off' : 'on';
+        var years = localStorage.getItem('ft-years');
+        if (years !== 'off' && years !== 'clear') years = 'faint';
+        document.documentElement.setAttribute('data-leaves', leaves);
+        document.documentElement.setAttribute('data-years', years);
+        if (leaves === 'off') return; // plain look: no grow-in either
         if (location.pathname !== '/') return;
         if (navigator.webdriver) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

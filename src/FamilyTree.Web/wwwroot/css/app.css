@@ -2995,3 +2995,39 @@ body:has(.ft-person-form) { overflow: visible; }
     .mud-button.mud-button-root.ft-ring { border: 2px solid; }
     .ft-ring::before, .ft-ring::after { display: none; }
 }
+
+/* ── The viewer's look settings (2026-12-21, ViewPreferences) ──────────────── */
+
+/* Decade labels: Hidden / Faint (default) / Clear. At a wide zoom-out the labels keep their size
+   while the tree shrinks, so full-size ones pile into names; the default is small and pale. */
+html[data-years="off"] .ft-band-label { display: none; }
+html[data-years="faint"] .ft-band-label {
+    font-size: 10px;
+    font-weight: 500;
+    opacity: 0.4;
+    background: none;
+    padding: 0;
+}
+
+/* Plain look (leaves off): the app as it was before the leaf motifs. A person with no photo is the
+   tinted disc again, and the breeze (ftUtils.js), grow-in (leaf-intro.js) and bird are gone. */
+html[data-leaves="off"] .person-node--leaf:not(.person-node--focus) {
+    border-radius: 50%;
+    background: var(--ft-green-200) !important;
+}
+html[data-leaves="off"] .person-node--leaf:not(.person-node--focus) > span {
+    color: var(--ft-green-800) !important;
+}
+html[data-leaves="off"] .person-node--leaf { border-radius: 50%; }
+html[data-leaves="off"] .person-bird { display: none; }
+
+.ft-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--ft-line-border);
+}
+.ft-settings-row:last-child { border-bottom: 0; }
+.ft-settings-help { font-size: 13px; color: var(--ft-gray-400); margin-top: 2px; }
