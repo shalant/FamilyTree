@@ -17,6 +17,7 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
 
 ## FAQ: what the leaf colours mean (2026-12-21, branch `docs/faq-leaf-colours`)
 
+- [x] **Gentle motion setting** (UX/UI review L1, same branch because the FAQ mentions it): a third Settings switch, default on. Off stops the breeze, the daily grow-in, the loading animation and the bird's hop (`data-motion="off"`, key `ft-motion`, applied before first paint by `leaf-intro.js`); it works on top of the OS reduced-motion setting, which was the only off switch before.
 - [x] Added "Why are some people leaves, in different colours?" to the FAQ's Getting started section (UX/UI review L2): the colour is picked from five by id, means nothing, a photo turns the leaf into a circle, and Settings can turn leaves and motion off. `FaqLeafTests`.
 
 ## Loading and reconnect screens get motion (2026-12-21, branch `feat/loading-motion`)

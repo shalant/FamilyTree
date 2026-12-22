@@ -1,4 +1,4 @@
-// Once a day the tree grows in: the first time the tree page loads each (local) day, the people
+﻿// Once a day the tree grows in: the first time the tree page loads each (local) day, the people
 // arrive one at a time over 4 seconds (app.css, .ft-leaf-intro). Never on a reload or later visit
 // that day, under reduced motion, or in an automated browser (the E2E suite measures and clicks
 // nodes). This runs in <head>, before anything paints, and only sets a class on <html>.
@@ -11,8 +11,10 @@
         var years = localStorage.getItem('ft-years');
         if (years !== 'off' && years !== 'clear') years = 'faint';
         document.documentElement.setAttribute('data-leaves', leaves);
+        var motion = localStorage.getItem('ft-motion') === 'off' ? 'off' : 'on';
         document.documentElement.setAttribute('data-years', years);
-        if (leaves === 'off') return; // plain look: no grow-in either
+        document.documentElement.setAttribute('data-motion', motion);
+        if (leaves === 'off' || motion === 'off') return; // plain look or still tree: no grow-in either
         if (location.pathname !== '/') return;
         if (navigator.webdriver) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
