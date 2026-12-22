@@ -1,7 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using FamilyTree.Shared.DTOs;
 using FamilyTree.Shared.DTOs.Person;
+using FamilyTree.Web.Modules.Components;
 
 namespace FamilyTree.Web.Services;
 
@@ -10,6 +11,20 @@ public enum SvgColorTheme { Forest, Ocean, Sepia, Mono }
 
 public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
 {
+    // The five leaf colours and the ink on each, mirroring --ft-leaf-tint-0..4 and --ft-leaf-ink-0..4 in
+    // app.css (an exported file has no CSS variables). SvgExportTests checks they match.
+    internal static readonly string[] LeafTints = ["#3f6f3a", "#8db26b", "#e0a93b", "#2f6b5a", "#c97b3a"];
+    internal static readonly string[] LeafInks = ["#ffffff", "#1c2b12", "#2e2205", "#ffffff", "#2b1608"];
+
+    /// <summary>A leaf in a circle's box: top-left and bottom-right fully round, the other two corners
+    /// short points, the same shape PersonNode and the loading sketch draw.</summary>
+    internal static string LeafPath(int cx, int cy, int r)
+    {
+        const int s = 2; // how much of each pointed corner is rounded off
+        return $"M{cx - r} {cy} A{r} {r} 0 0 1 {cx} {cy - r} L{cx + r - s} {cy - r} Q{cx + r} {cy - r} {cx + r} {cy - r + s} " +
+               $"V{cy} A{r} {r} 0 0 1 {cx} {cy + r} L{cx - r + s} {cy + r} Q{cx - r} {cy + r} {cx - r} {cy + r - s} Z";
+    }
+
     // ── Public entry point ────────────────────────────────────────────────────
 
     public string GenerateSvg(
@@ -144,16 +159,28 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
                 fillRef = flatFill;
             }
 
-            if (showShadow)
-                sb.AppendLine($"""<circle cx="{cx}" cy="{cy + 2}" r="{r}" fill="rgba(0,0,0,0.10)"/>""");
+            // A person with no photo is a leaf here too (2026-12-21, as on the canvas): the circle's box with
+            // two pointed corners, in one of the five leaf colours picked by id; the focus person keeps the
+            // theme's focus fill. Someone with a photo, or whose photo can't be shown, is still a circle.
+            var leaf = string.IsNullOrWhiteSpace(p.ProfilePhotoUrl);
+            var leafIndex = PersonNode.LeafColorIndex(p.Id);
+            if (leaf && !node.IsFocus)
+                fillRef = LeafTints[leafIndex];
+            var flip = leaf && PersonNode.LeafLeansTheOtherWay(p.Id) ? $" transform=\"translate({2 * cx} 0) scale(-1 1)\"" : "";
+            string Shape(int y, string attrs) => leaf
+                ? $"""<path d="{LeafPath(cx, y, r)}" {attrs}{flip}/>"""
+                : $"""<circle cx="{cx}" cy="{y}" r="{r}" {attrs}/>""";
 
-            sb.AppendLine($"""<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fillRef}"/>""");
+            if (showShadow)
+                sb.AppendLine(Shape(cy + 2, "fill=\"rgba(0,0,0,0.10)\""));
+
+            sb.AppendLine(Shape(cy, $"fill=\"{fillRef}\""));
 
             if (!useGradients)
             {
                 // Minimal: add a subtle border
                 var borderColor = node.IsFocus ? palette.FocusBg : palette.OtherBg;
-                sb.AppendLine($"""<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{borderColor}" stroke-width="1.5"/>""");
+                sb.AppendLine(Shape(cy, $"fill=\"none\" stroke=\"{borderColor}\" stroke-width=\"1.5\""));
             }
 
             if (showFocusRing && node.IsFocus)
@@ -161,7 +188,8 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
 
             var initials = $"{p.FirstName?.FirstOrDefault()}{p.LastName?.FirstOrDefault()}".ToUpperInvariant().Trim();
             var fSize    = node.IsFocus ? 16 : Math.Abs(relDep) <= 1 ? 14 : 12;
-            var textFill = (style == SvgStyle.Minimal && !node.IsFocus) ? palette.NameText : palette.CircleText;
+            var textFill = leaf && !node.IsFocus ? LeafInks[leafIndex]
+                         : (style == SvgStyle.Minimal && !node.IsFocus) ? palette.NameText : palette.CircleText;
             sb.AppendLine($"""<text x="{cx}" y="{cy + (int)(fSize * 0.38)}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="{fSize}" font-weight="600" fill="{textFill}">{Escape(initials)}</text>""");
 
             var nameLabel = Trim14(p.FirstName ?? "");

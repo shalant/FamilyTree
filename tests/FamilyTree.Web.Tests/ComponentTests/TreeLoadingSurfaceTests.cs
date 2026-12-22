@@ -46,7 +46,7 @@ public class TreeLoadingSurfaceTests : ComponentTestBase
     public void TheMotionCss_StopsForReducedMotion_AndTheReconnectCardUsesLeaves()
     {
         var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "FamilyTree.Web");
-        var css = File.ReadAllText(Path.Combine(root, "wwwroot", "css", "app.css"));
+        var css = File.ReadAllText(Path.Combine(root, "wwwroot", "css", "app.css")).Replace("\r\n", "\n");
         var app = File.ReadAllText(Path.Combine(root, "App", "App.razor"));
 
         css.Should().Contain("@keyframes ft-loading-grow").And.Contain("@keyframes ft-loading-sway");

@@ -1,4 +1,4 @@
-# UX/UI review: good cop / bad cop (2026-11-14)
+﻿# UX/UI review: good cop / bad cop (2026-11-14)
 
 First pass at a good cop / bad cop review of ArborKin. The repo is public, so this names no family members and includes no screenshots of live data.
 
@@ -504,7 +504,7 @@ Same fixed weights. This is a delta, not a full re-score: the last full pass was
 **New bad-cop findings (all Low, open):**
 1. **L1 Motion with no in-app off switch.** The breeze runs every 20s for everyone; only the OS "reduce motion" setting stops it. A small "Calm" toggle would let a relative who finds it distracting turn it off.
 2. **L2 Colour can read as a code.** Gold and orange beside the red hearts and the orange bird invite "what does this colour mean?" It is by id and means nothing; the About or FAQ page could say so in a line.
-3. **L3 Export mismatch.** `SvgExportService` still draws photoless people as circles, so a downloaded tree doesn't match the screen.
+3. **L3 Export mismatch.** `SvgExportService` still draws photoless people as circles, so a downloaded tree doesn't match the screen. **Addressed 2026-12-21 (`feat/svg-export-leaves`):** the export draws leaves; not yet live.
 4. **L4 First-view zoom is lower.** The cap dropped from 2.5 to 1.5 for tiny families (so the leaves aren't huge). A one- or two-person tree now looks small on a big screen; unseen on the live site.
 
 **Still needed for a real re-score:** a walk of the live site on a real phone (colours, breeze, grow-in), the empty-tree welcome on a new account, and the 2026-11-22 and 2026-11-24 fixes.
