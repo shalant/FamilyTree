@@ -1,4 +1,4 @@
-/* ═══════════════════════════════════════════════════════════════════════════
+﻿/* ═══════════════════════════════════════════════════════════════════════════
    FamilyTree — design tokens + global styles
    ───────────────────────────────────────────────────────────────────────────
    All colour/spacing decisions live here as --ft-* custom properties.
@@ -35,6 +35,8 @@
     --ft-leaf-ink-3: #ffffff;
     --ft-leaf-ink-4: #2b1608;
     --ft-breeze-lift: 38%;
+    --ft-reconnect-btn-bg: #1f7a4d;
+    --ft-reconnect-btn-ink: #ffffff;
     --ft-bird-body: #d9572b;
     --ft-bird-beak: #e0a93b;
     --ft-bird-ink: #2b2a26;
@@ -111,6 +113,8 @@
     --ft-green-800: #c8ebda;
     --ft-green-900: #e8f7f0;
     --ft-breeze-lift: 18%;
+    --ft-reconnect-btn-bg: #8fd1ae;
+    --ft-reconnect-btn-ink: #0f2a1c;
     --ft-bird-body: #f08a5d;
     /* Grays — inverted */
     --ft-gray-50: #0d0f12;
@@ -755,7 +759,7 @@ html body #blazor-error-ui .dismiss {
 }
 
 .ft-loading-art {
-    width: min(340px, 78vw);
+    width: min(440px, 80vw);
 }
 
 .ft-loading-art svg {
@@ -771,13 +775,56 @@ html body #blazor-error-ui .dismiss {
     stroke-width: 2;
     stroke-linecap: round;
     opacity: 0.45;
+    /* pathLength="1" on each path, so one dash of 1 draws the whole line. */
+    stroke-dasharray: 1;
+    animation: ft-loading-draw 0.7s ease-out both;
+    animation-delay: calc(var(--l, 0) * 0.12s + 0.5s);
 }
 
+/* The leaves wear the app's own leaf colours, softened, so the wait already looks like the tree. */
 .ft-loading-nodes path {
-    fill: var(--ft-green-100);
-    stroke: var(--ft-green-300);
+    --tint: var(--ft-leaf-tint-0);
+    fill: color-mix(in srgb, var(--tint) 55%, var(--ft-green-50));
+    stroke: color-mix(in srgb, var(--tint) 70%, white);
     stroke-width: 2;
     opacity: 0.9;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    /* Grows in a leaf at a time, then sways for as long as the wait lasts. The sway starts and ends at
+       rest, so a swap to the second loading surface (Resumed) is not seen. */
+    animation:
+        ft-loading-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1.15) both,
+        ft-loading-sway 4.8s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 0.16s), calc(var(--i, 0) * 0.16s + 1.4s);
+}
+.ft-loading-nodes .t1 { --tint: var(--ft-leaf-tint-1); }
+.ft-loading-nodes .t2 { --tint: var(--ft-leaf-tint-2); }
+.ft-loading-nodes .t3 { --tint: var(--ft-leaf-tint-3); }
+.ft-loading-nodes .t4 { --tint: var(--ft-leaf-tint-4); }
+
+.ft-loading-surface--resumed .ft-loading-lines path { animation: none; stroke-dasharray: none; }
+.ft-loading-surface--resumed .ft-loading-nodes path {
+    animation: ft-loading-sway 4.8s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 0.16s);
+}
+.ft-loading-surface--resumed .ft-loading-text { animation: none; }
+
+@keyframes ft-loading-draw {
+    from { stroke-dashoffset: 1; opacity: 0; }
+    to   { stroke-dashoffset: 0; opacity: 0.45; }
+}
+@keyframes ft-loading-grow {
+    from { transform: scale(0); opacity: 0; }
+    to   { transform: scale(1); opacity: 0.9; }
+}
+@keyframes ft-loading-sway {
+    0%, 100% { transform: rotate(0deg); }
+    35%      { transform: rotate(3.5deg); }
+    70%      { transform: rotate(-2.5deg); }
+}
+@keyframes ft-loading-breathe-text {
+    0%, 100% { opacity: 0.55; }
+    50%      { opacity: 0.9; }
 }
 
 /* Once a day (leaf-intro.js puts .ft-leaf-intro on <html>) the real tree grows in: lines first, then
@@ -807,11 +854,16 @@ html body #blazor-error-ui .dismiss {
     font: italic 500 17px/1.4 Georgia, serif;
     color: var(--ft-green-800);
     opacity: 0.8;
+    animation: ft-loading-breathe-text 2.6s ease-in-out 1.6s infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .ft-leaf-intro .person-node,
     .ft-leaf-intro .person-label { animation: none; }
+    .ft-loading-lines path,
+    .ft-loading-nodes path,
+    .ft-loading-text,
+    .ft-reconnect-leaf { animation: none !important; stroke-dasharray: none; }
 }
 
 /*.ft-viewport {
@@ -1601,40 +1653,77 @@ html.ft-no-select * {
 
 .ft-reconnect-btn {
     margin-top: 6px;
-    padding: 9px 22px;
+    padding: 10px 26px;
     border: none;
-    border-radius: 8px;
-    background: var(--ft-green-600);
-    color: #fff;
+    border-radius: 999px;
+    background: var(--ft-reconnect-btn-bg);
+    color: var(--ft-reconnect-btn-ink);
     font-family: var(--ft-font-body);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: filter 0.15s;
 }
 
-.ft-reconnect-btn:hover { background: var(--ft-green-700); }
+.ft-reconnect-btn:hover { filter: brightness(1.08); }
 
 .ft-reconnect-btn--ghost {
     background: transparent;
-    color: var(--ft-text-muted);
+    color: var(--ft-text-secondary);
     border: 1px solid var(--ft-line-border);
     margin-top: 0;
 }
 
 .ft-reconnect-btn--ghost:hover {
     background: rgba(0, 0, 0, 0.04);
-    color: var(--ft-text-secondary);
+    filter: none;
 }
 
-.ft-reconnect-spinner {
-    width: 32px;
-    height: 32px;
-    border: 3px solid var(--ft-green-100);
-    border-top-color: var(--ft-green-600);
-    border-radius: 50%;
-    animation: ft-spin 0.8s linear infinite;
+/* Reconnecting: three of the tree's leaves, swaying one after another. */
+.ft-reconnect-leaves {
+    display: flex;
+    gap: 8px;
+    height: 40px;
+    align-items: flex-end;
 }
+.ft-reconnect-leaf {
+    width: 26px;
+    height: 26px;
+    transform-origin: 50% 100%;
+}
+.ft-reconnect-leaf path {
+    fill: color-mix(in srgb, var(--ft-leaf-tint-1) 70%, var(--ft-green-50));
+    stroke: var(--ft-leaf-tint-0);
+    stroke-width: 2;
+}
+.ft-reconnect-leaves .ft-reconnect-leaf:nth-child(2) path { fill: color-mix(in srgb, var(--ft-leaf-tint-2) 70%, var(--ft-green-50)); stroke: var(--ft-leaf-tint-2); }
+.ft-reconnect-leaves .ft-reconnect-leaf:nth-child(3) path { fill: color-mix(in srgb, var(--ft-leaf-tint-3) 60%, var(--ft-green-50)); stroke: var(--ft-leaf-tint-3); }
+.ft-reconnect-leaves .ft-reconnect-leaf {
+    animation: ft-reconnect-bob 1.6s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 0.22s);
+}
+@keyframes ft-reconnect-bob {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-9px) rotate(8deg); }
+}
+
+/* Connection lost / session expired: one leaf, drooping, instead of a stray emoji. */
+.ft-reconnect-icon--droop { margin: 6px 0 12px; }
+.ft-reconnect-icon--droop .ft-reconnect-leaf {
+    width: 34px;
+    height: 34px;
+    transform: rotate(32deg);
+    opacity: 0.8;
+}
+.ft-reconnect-icon--droop .ft-reconnect-leaf path {
+    fill: var(--ft-green-100);
+    stroke: var(--ft-gray-400);
+}
+
+.ft-reconnect-body .ft-reconnect-btn { margin-top: 10px; }
+.ft-reconnect-body--failed, .ft-reconnect-body--rejected { gap: 6px; }
 
 @keyframes ft-spin {
     to { transform: rotate(360deg); }

@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using FamilyTree.Web.Modules.Components;
 using FluentAssertions;
 using Xunit;
@@ -19,5 +19,39 @@ public class TreeLoadingSurfaceTests : ComponentTestBase
         cut.Find(".ft-loading-text").TextContent.Should().Be("Opening your tree");
         cut.FindAll(".ft-loading-nodes path").Should().HaveCount(7);
         cut.Find("svg").GetAttribute("aria-hidden").Should().Be("true");
+    }
+
+    // 2026-12-21: the wait has motion. Leaves wear the app's leaf colours and are staggered; lines draw
+    // themselves; the second surface (Home, after the splash) must not replay the grow-in.
+    [Fact]
+    public void LeavesAreStaggeredAndTinted_AndLinesCanDrawThemselves()
+    {
+        var cut = RenderComponent<TreeLoadingSurface>();
+
+        cut.FindAll(".ft-loading-nodes path").Select(p => p.GetAttribute("style")).Should().OnlyHaveUniqueItems();
+        cut.FindAll(".ft-loading-nodes path").Select(p => p.ClassList.First(c => c.StartsWith('t') && c.Length == 2)).Distinct().Should().HaveCount(5);
+        cut.FindAll(".ft-loading-lines path").Should().OnlyContain(p => p.GetAttribute("pathLength") == "1");
+        cut.Find(".ft-loading-surface").ClassList.Should().NotContain("ft-loading-surface--resumed");
+    }
+
+    [Fact]
+    public void WhenResumed_TheGrowInIsSkipped()
+    {
+        var cut = RenderComponent<TreeLoadingSurface>(p => p.Add(x => x.Resumed, true));
+
+        cut.Find(".ft-loading-surface").ClassList.Should().Contain("ft-loading-surface--resumed");
+    }
+
+    [Fact]
+    public void TheMotionCss_StopsForReducedMotion_AndTheReconnectCardUsesLeaves()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "FamilyTree.Web");
+        var css = File.ReadAllText(Path.Combine(root, "wwwroot", "css", "app.css"));
+        var app = File.ReadAllText(Path.Combine(root, "App", "App.razor"));
+
+        css.Should().Contain("@keyframes ft-loading-grow").And.Contain("@keyframes ft-loading-sway");
+        css.Should().Contain(".ft-loading-nodes path,\n    .ft-loading-text,");
+        app.Should().Contain("ft-reconnect-leaves").And.NotContain("ft-reconnect-spinner");
+        app.Should().NotContain("📡");
     }
 }

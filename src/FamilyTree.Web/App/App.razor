@@ -1,4 +1,4 @@
-@using FamilyTree.Web.Modules.Components
+﻿@using FamilyTree.Web.Modules.Components
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -35,19 +35,19 @@
             </div>
 
             <div class="ft-reconnect-body ft-reconnect-body--reconnecting">
-                <div class="ft-reconnect-spinner"></div>
+                <div class="ft-reconnect-leaves"><svg class="ft-reconnect-leaf" style="--i:0" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg><svg class="ft-reconnect-leaf" style="--i:1" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg><svg class="ft-reconnect-leaf" style="--i:2" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg></div>
                 <p>Reconnecting…</p>
                 <p class="ft-reconnect-sub">Hang tight, this only takes a moment.</p>
             </div>
             <div class="ft-reconnect-body ft-reconnect-body--failed">
-                <div class="ft-reconnect-icon ft-reconnect-icon--warn">📡</div>
+                <div class="ft-reconnect-icon ft-reconnect-icon--droop"><svg class="ft-reconnect-leaf" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg></div>
                 <p>Connection lost</p>
                 <p class="ft-reconnect-sub">Check your connection and try again.</p>
                 <button class="ft-reconnect-btn" id="ft-reconnect-retry">Try again</button>
                 <button class="ft-reconnect-btn ft-reconnect-btn--ghost" id="ft-reconnect-reload">Reload page</button>
             </div>
             <div class="ft-reconnect-body ft-reconnect-body--rejected">
-                <div class="ft-reconnect-icon">⏳</div>
+                <div class="ft-reconnect-icon ft-reconnect-icon--droop"><svg class="ft-reconnect-leaf" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg></div>
                 <p>Session expired</p>
                 <p class="ft-reconnect-sub">Reloading in <span id="ft-reload-countdown">3</span>s…</p>
                 <button class="ft-reconnect-btn" id="ft-reconnect-reload-now">Reload now</button>

@@ -62,7 +62,7 @@
 {
     @* Auth state still resolving (prevents LoginOverlay flashing on logout), then people and
        focus loading. The same surface as App.razor's pre-circuit splash, so it reads as one wait. *@
-    <TreeLoadingSurface />
+    <TreeLoadingSurface Resumed="true" />
 }
 else if (!_people.Any())
 {

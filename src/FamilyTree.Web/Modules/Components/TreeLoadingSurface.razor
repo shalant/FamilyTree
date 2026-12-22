@@ -1,29 +1,32 @@
-@* What the tree page shows until the canvas is ready: the canvas's own green surface with a
+﻿@* What the tree page shows until the canvas is ready: the canvas's own green surface with a
    faint, lopsided sketch of a family tree. Used twice so the two waits read as one: inside
    App.razor's #ft-splash (before the circuit connects) and by Home.razor (while it loads
    people and resolves focus). Both place it identically, so the swap between them is
    invisible. Static markup only, so it renders in App.razor's non-interactive shell.
-   The people are leaves, the same shape as a photoless person on the tree. *@
+   The people are leaves, the same shape and colours as a photoless person on the tree. They grow in
+   one generation at a time, the lines draw themselves, and the leaves then sway slowly until the
+   tree arrives (2026-12-21). Resumed: the second use (Home, after the splash) skips the grow-in so
+   the swap does not replay it; the sway starts and ends at rest, so it carries on unseen. *@
 
-<div class="ft-loading-surface" role="status">
+<div class="ft-loading-surface @(Resumed ? "ft-loading-surface--resumed" : "")" role="status">
     <div class="ft-loading-art">
         <svg viewBox="0 0 340 236" aria-hidden="true" focusable="false">
             @* Couple, then three children (uneven on purpose), a spouse, a grandchild *@
             <g class="ft-loading-lines">
-                <path d="M104 52 Q104 74 146 74 Q188 74 188 52" />
-                <path d="M146 74 V100" />
-                <path d="M62 100 H262" />
-                <path d="M62 100 V112" />
-                <path d="M172 100 V112" />
-                <path d="M262 100 V112" />
-                <path d="M62 148 V190" />
-                <path d="M280 130 H290" />
+                <path pathLength="1" style="--l:0" d="M104 52 Q104 74 146 74 Q188 74 188 52" />
+                <path pathLength="1" style="--l:1" d="M146 74 V100" />
+                <path pathLength="1" style="--l:2" d="M62 100 H262" />
+                <path pathLength="1" style="--l:3" d="M62 100 V112" />
+                <path pathLength="1" style="--l:4" d="M172 100 V112" />
+                <path pathLength="1" style="--l:5" d="M262 100 V112" />
+                <path pathLength="1" style="--l:6" d="M62 148 V190" />
+                <path pathLength="1" style="--l:7" d="M280 130 H290" />
             </g>
             <g class="ft-loading-nodes">
                 @for (var i = 0; i < Leaves.Length; i++)
                 {
                     var (cx, cy, r) = Leaves[i];
-                    <path class="@(r >= 20 ? "g1" : r >= 17 ? "g2" : "g3")" d="@LeafPath(cx, cy, r)" />
+                    <path class="@(r >= 20 ? "g1" : r >= 17 ? "g2" : "g3") t@(i % 5)" style="--i:@i" d="@LeafPath(cx, cy, r)" />
                 }
             </g>
         </svg>
@@ -32,6 +35,9 @@
 </div>
 
 @code {
+    /// <summary>True when this replaces the splash that already played the grow-in.</summary>
+    [Parameter] public bool Resumed { get; set; }
+
     private static readonly (int Cx, int Cy, int R)[] Leaves =
     [
         (104, 32, 21), (188, 32, 21),
