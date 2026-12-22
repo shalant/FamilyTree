@@ -1,4 +1,4 @@
-# Family App — Todo List
+﻿# Family App — Todo List
 
 ---
 
@@ -14,6 +14,12 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
 - Checked in a real browser on the local dev tree (leaf shape, bird perch, empty-tree sketch). The loading leaves were checked in tests only, not seen animating. Not done: `SvgExportService` still draws photoless people as circles.
 - **Light breeze (own branch `feat/leaf-breeze`, 2026-12-21, not yet merged).** Every 20 seconds one generation's photoless leaves sway (`ftBreezeStart` in `ftUtils.js` adds `.ft-breeze-go` to one row, the next row the next time, round and round, so only one row ever moves). A gust crosses the row left to right over 6 seconds (`Breeze.Delays` sets `--b`); each leaf swings a few degrees on its stem (pivot at its bottom pointed corner), past rest and back, settling over 5s with a faint blur at the peaks (slowed and softened at the user's request, 2026-12-21; the ribbons are blurred 3.5px), with a soft brightening (the leaf's own green, `--ft-breeze-lift` toward white) that fades with it; each leaf's swing is 0.7 to 1.3 times the base angle by id (`--amp`). The leaf also leans slightly toward and away from the viewer (3D, `perspective(500px)`), and two faint twin ribbons (chosen by the user from five swoosh mock-ups) cross the row with the gust (`ftBreezeRibbons`, a short-lived overlay appended to the node container). A first try turned each leaf a quarter turn (z-axis flip); it read as a flip, not a breeze, so it was replaced. Never the focus person, off while the grow-in plays, when the tab is hidden and under reduced motion. Brightness only, no hue change, so it can't be read as meaning something. A first version ran every row on a staggered 20s CSS loop and, on a 12-row tree, had up to 14 leaves turning at once across several rows; the JS timer fixes that. Open questions: does it distract from reading the tree, and does an always-on animation cost battery or smoothness on a phone with a big tree? Decide after living with it; to remove, delete the `ft-breeze` block in `app.css` (the `--b` and `--tint` styles are harmless).
 - Left for later from the same list: 4 seasons on the canvas, 5 night mode with a moon, 6 a tree that fills in, 8 hills behind the canvas.
+
+## Loading and reconnect screens get motion (2026-12-21, branch `feat/loading-motion`)
+
+- [x] **"Opening your tree"** (`TreeLoadingSurface`): the sketch is bigger (up to 440px), its leaves wear the five app leaf colours, grow in one at a time, the lines draw themselves, then the leaves sway slowly and the caption breathes. Home's copy (`Resumed`) skips the grow-in so the swap from the splash isn't replayed. Reduced motion shows it still.
+- [x] **Reconnect card** (Doug's screenshot of "Connection lost"): the spinner is three bobbing leaves, the satellite and hourglass emoji are a drooping leaf, the buttons are readable pills (`--ft-reconnect-btn-bg/ink`, light and dark) with no stray gap.
+- Seen in a real browser on the dev site (injected shell markup, so the timing against a real connect wasn't). Not seen on a phone.
 
 ## Settings: the viewer's look (2026-12-21, branch `feat/settings-experience`)
 
