@@ -80,13 +80,14 @@ public class PersonNodeCanvasPolishTests : ComponentTestBase
     }
 
     [Fact]
-    public void PersonWithNoPhoto_IsASolidTintedDisc_NotAGhost()
+    public void PersonWithNoPhoto_IsASolidTintedLeaf_NotAGhost()
     {
         var cut = Render(Person());
         var node = cut.Find(".person-node");
 
         node.ClassList.Should().Contain("person-node--no-photo");
-        node.GetAttribute("style").Should().Contain("background:var(--ft-green-200)");
+        // One of the five leaf tints (2026-12-21; it was always --ft-green-200 before).
+        node.GetAttribute("style").Should().MatchRegex(@"background:var\(--ft-leaf-tint-[0-4]\)");
         node.GetAttribute("style").Should().NotContain("rgba(255, 255, 255, 0.45)");
         cut.Find(".person-node > span").GetAttribute("style").Should().Contain("var(--ft-green-800)");
     }

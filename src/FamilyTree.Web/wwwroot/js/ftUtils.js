@@ -169,6 +169,12 @@ window.ftHideSplash = () => {
     document.getElementById('ft-splash')?.remove();
 };
 
+// Called when the tree canvas first draws: the once-a-day grow-in (leaf-intro.js) has 4 seconds
+// from here, then its class comes off so nothing added later animates.
+window.ftLeafIntroSettle = () => {
+    setTimeout(() => document.documentElement.classList.remove('ft-leaf-intro'), 4500);
+};
+
 // True on a touch screen (a phone or tablet), where the tree zooms by pinching, not scrolling.
 window.ftIsTouchScreen = () => window.matchMedia('(pointer: coarse)').matches;
 

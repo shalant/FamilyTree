@@ -182,6 +182,8 @@
                             Size="@node.Size"
                             RelativeDepth="@(node.Depth - _layout.FocusDepth)"
                             IsFocus="@node.IsFocus"
+                            Today="_today"
+                            GrowDelay="@GrowDelayOf(node.Person.Id)"
                             OnClick="OnPersonSelected" />
             }
         </div>
@@ -211,6 +213,10 @@
     private Guid? _prevFocusId;
     private FamilyTreeLayout? _shownLayout; // what the browser is currently showing
 
+    // The viewer's own date, for the birthday bird. Starts as the server's (UTC) date and is corrected
+    // from the browser's time zone after the first render, so a 9pm Central viewer isn't shown tomorrow's birthdays.
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.UtcNow);
+
     private record HalfBracket(double FocusX, double FocusTop, double OtherX, double OtherTop, double BarY, string Label);
 
     /// <summary>One bracket from the focus person to each half-sibling: someone who shares exactly
@@ -238,20 +244,36 @@
     {
         _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
         _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes, _layout.Connectors);
+        _growDelays = GrowIn.Delays(_layout.Nodes);
     }
+
+    // The once-a-day grow-in (app.css .ft-leaf-intro): each person's wait before they appear.
+    private Dictionary<Guid, double> _growDelays = [];
+    private double GrowDelayOf(Guid id) => _growDelays.GetValueOrDefault(id);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=5");
+                "import", "/js/canvas-interaction.js?v=6");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",
                 v.FocusX, v.FocusY, v.TopY, v.BotY, v.LeftX, v.RightX);
             _prevFocusId = FocusId;
             _shownLayout = _layout;
+
+            // Starts the 4.5s countdown after which the once-a-day grow-in class comes off <html>.
+            try { await JS.InvokeVoidAsync("ftLeafIntroSettle"); }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
+
+            var viewerToday = DateOnly.FromDateTime((await ViewerTime.ReadAsync(JS)).Local(DateTime.UtcNow));
+            if (viewerToday != _today)
+            {
+                _today = viewerToday;
+                StateHasChanged();
+            }
         }
         else if (_jsModule != null)
         {

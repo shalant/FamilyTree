@@ -87,7 +87,9 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
             zoomW = availW / (genRightX - genLeftX);
         }
 
-        const fit = Math.min(zoomH, 2.5);
+        // Capped at 1.5x (was 2.5x until 2026-12-21): a family of three or four filled the whole
+        // window with names the size of headlines.
+        const fit = Math.min(zoomH, 1.5);
         const widthLimited = zoomW < fit;
         _zoom = Math.max(Math.min(fit, zoomW), 0.3);
 
