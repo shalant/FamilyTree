@@ -168,6 +168,7 @@ builder.Services.AddScoped<ViewPreferences>();
 builder.Services.AddScoped<ToastService>();
 // Admin > Problems: red toasts and logged errors (ProblemRecording.cs).
 builder.Services.AddSingleton<ProblemQueue>();
+builder.Services.AddSingleton<LayoutWatch>();
 builder.Services.AddSingleton<ILoggerProvider, ProblemLoggerProvider>();
 builder.Services.AddHostedService<ProblemWriter>();
 builder.Services.AddScoped<IToastProblemRecorder, ToastProblemRecorder>();

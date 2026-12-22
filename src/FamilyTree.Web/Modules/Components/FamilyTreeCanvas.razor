@@ -1,4 +1,4 @@
-@using FamilyTree.Shared.DTOs
+﻿@using FamilyTree.Shared.DTOs
 @using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Web.Services
 @using Microsoft.JSInterop
@@ -6,6 +6,8 @@
 
 @inject IFamilyTreeLayoutEngine LayoutEngine
 @inject IJSRuntime JS
+@inject LayoutWatch Watch
+@inject NavigationManager Nav
 
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
 <div id="ft-viewport" class="ft-viewport">
@@ -245,9 +247,26 @@
     protected override void OnParametersSet()
     {
         _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
+        WatchLayout();
         _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes, _layout.Connectors);
         _growDelays = GrowIn.Delays(_layout.Nodes);
         _breezeDelays = Breeze.Delays(_layout.Nodes);
+    }
+
+    // Anyone looking at a tree with people drawn on top of each other is the first to know, but the site
+    // owner is not looking: report it (once a day per distinct problem, LayoutWatch).
+    private void WatchLayout()
+    {
+        try
+        {
+            var faults = LayoutHealth.Check(_layout, Couples);
+            if (faults.Count > 0)
+                Watch.Report(faults, LayoutEngine.GetType().Name, ProblemText.Page(Nav.Uri), DateTime.UtcNow);
+        }
+        catch
+        {
+            // A health check must never stop the tree drawing.
+        }
     }
 
     private Dictionary<Guid, double> _breezeDelays = [];
