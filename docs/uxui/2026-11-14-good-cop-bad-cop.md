@@ -502,8 +502,8 @@ Same fixed weights. This is a delta, not a full re-score: the last full pass was
 **Running total: 79 / 100, provisional** (78 + 1). The breeze itself earns no points: it is decoration, not a task or readability gain.
 
 **New bad-cop findings (all Low, open):**
-1. **L1 Motion with no in-app off switch.** The breeze runs every 20s for everyone; only the OS "reduce motion" setting stops it. A small "Calm" toggle would let a relative who finds it distracting turn it off.
-2. **L2 Colour can read as a code.** Gold and orange beside the red hearts and the orange bird invite "what does this colour mean?" It is by id and means nothing; the About or FAQ page could say so in a line.
+1. **L1 Motion with no in-app off switch.** The breeze runs every 20s for everyone; only the OS "reduce motion" setting stops it. A small "Calm" toggle would let a relative who finds it distracting turn it off. **Addressed 2026-12-21 (`docs/faq-leaf-colours`):** Settings has a Gentle motion switch; not yet live.
+2. **L2 Colour can read as a code.** Gold and orange beside the red hearts and the orange bird invite "what does this colour mean?" It is by id and means nothing; the About or FAQ page could say so in a line. **Addressed 2026-12-21 (`docs/faq-leaf-colours`):** the FAQ now has "Why are some people leaves, in different colours?", saying the colour means nothing; not yet live.
 3. **L3 Export mismatch.** `SvgExportService` still draws photoless people as circles, so a downloaded tree doesn't match the screen. **Addressed 2026-12-21 (`feat/svg-export-leaves`):** the export draws leaves; not yet live.
 4. **L4 First-view zoom is lower.** The cap dropped from 2.5 to 1.5 for tiny families (so the leaves aren't huge). A one- or two-person tree now looks small on a big screen; unseen on the live site.
 

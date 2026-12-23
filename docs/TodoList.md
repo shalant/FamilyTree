@@ -19,6 +19,11 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
 
 - [x] `SvgExportService` draws a person with no photo as a leaf (same shape and `LeafColorIndex`/`LeafLeansTheOtherWay` as the tree) in the five leaf colours (hex copies of the app.css tokens, a test keeps them equal); a person with a photo is still a circle (UX/UI review L3). The focus person keeps the theme's focus fill but takes the leaf shape. The export shows no photos at all, only initials. Looked at one export in a browser.
 
+## FAQ: what the leaf colours mean (2026-12-21, branch `docs/faq-leaf-colours`)
+
+- [x] **Gentle motion setting** (UX/UI review L1, same branch because the FAQ mentions it): a third Settings switch, default on. Off stops the breeze, the daily grow-in, the loading animation and the bird's hop (`data-motion="off"`, key `ft-motion`, applied before first paint by `leaf-intro.js`); it works on top of the OS reduced-motion setting, which was the only off switch before.
+- [x] Added "Why are some people leaves, in different colours?" to the FAQ's Getting started section (UX/UI review L2): the colour is picked from five by id, means nothing, a photo turns the leaf into a circle, and Settings can turn leaves and motion off. `FaqLeafTests`.
+
 ## Loading and reconnect screens get motion (2026-12-21, branch `feat/loading-motion`)
 
 - [x] **"Opening your tree"** (`TreeLoadingSurface`): the sketch is bigger (up to 440px), its leaves wear the five app leaf colours, grow in one at a time, the lines draw themselves, then the leaves sway slowly and the caption breathes. Home's copy (`Resumed`) skips the grow-in so the swap from the splash isn't replayed. Reduced motion shows it still.

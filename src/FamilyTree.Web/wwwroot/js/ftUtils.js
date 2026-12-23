@@ -1,4 +1,4 @@
-window.ftDownloadFile = (filename, content, mimeType) => {
+﻿window.ftDownloadFile = (filename, content, mimeType) => {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -27,10 +27,11 @@ window.ftSetTheme = (theme) =>
 
 // The viewer's look settings (ViewPreferences): leaves 'on'|'off', years 'off'|'faint'|'clear'.
 // app.css reads data-leaves and data-years; leaf-intro.js sets the same attributes before first paint.
-window.ftSetViewPrefs = (leaves, years) => {
+window.ftSetViewPrefs = (leaves, years, motion) => {
     const root = document.documentElement;
     root.setAttribute('data-leaves', leaves);
     root.setAttribute('data-years', years);
+    root.setAttribute('data-motion', motion);
 };
 
 // Compresses an image from <input id=inputId> at fileIndex.
@@ -213,7 +214,8 @@ window.ftBreezeStart = () => {
     if (_breezeTimer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const tick = () => {
         if (document.hidden || document.documentElement.classList.contains('ft-leaf-intro')
-            || document.documentElement.getAttribute('data-leaves') === 'off') return;
+            || document.documentElement.getAttribute('data-leaves') === 'off'
+            || document.documentElement.getAttribute('data-motion') === 'off') return;
         const leaves = [...document.querySelectorAll('.person-node--leaf:not(.person-node--focus)[data-row]')];
         const rows = [...new Set(leaves.map(n => +n.dataset.row))].sort((a, b) => a - b);
         if (!rows.length) return;

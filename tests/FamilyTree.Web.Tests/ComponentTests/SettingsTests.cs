@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using FamilyTree.Web.Modules.Pages;
 using FamilyTree.Web.Services;
@@ -46,7 +46,7 @@ public class SettingsTests : ComponentTestBase
 
         JSInterop.Invocations["localStorage.setItem"].Should().Contain(i => i.Arguments[0]!.ToString() == "ft-leaves" && i.Arguments[1]!.ToString() == "off");
         JSInterop.Invocations["localStorage.setItem"].Should().Contain(i => i.Arguments[0]!.ToString() == "ft-years" && i.Arguments[1]!.ToString() == "clear");
-        JSInterop.Invocations["ftSetViewPrefs"].Last().Arguments.Should().Equal("off", "clear");
+        JSInterop.Invocations["ftSetViewPrefs"].Last().Arguments.Should().Equal("off", "clear", "on");
     }
 
     [Fact]
@@ -85,6 +85,46 @@ public class SettingsTests : ComponentTestBase
     {
         Read("wwwroot", "js", "ftUtils.js").Should().Contain("getAttribute('data-leaves') === 'off'");
         var intro = Read("wwwroot", "js", "leaf-intro.js");
-        intro.Should().Contain("ft-leaves").And.Contain("if (leaves === 'off') return;");
+        intro.Should().Contain("ft-leaves").And.Contain("leaves === 'off' || motion === 'off'");
+    }
+
+    [Fact]
+    public async Task GentleMotion_IsOnByDefault_CanBeSavedOff_AndIsAppliedToThePage()
+    {
+        var prefs = new ViewPreferences(JSInterop.JSRuntime);
+        await prefs.InitAsync();
+        prefs.Motion.Should().BeTrue();
+
+        await prefs.SetMotionAsync(false);
+
+        JSInterop.Invocations["localStorage.setItem"].Should().Contain(i => i.Arguments[0]!.ToString() == "ft-motion" && i.Arguments[1]!.ToString() == "off");
+        JSInterop.Invocations["ftSetViewPrefs"].Last().Arguments[2].Should().Be("off");
+    }
+
+    [Fact]
+    public async Task ASavedStillTree_IsReadBack()
+    {
+        JSInterop.Setup<string?>("localStorage.getItem", ViewPreferences.MotionKey).SetResult("off");
+        var prefs = new ViewPreferences(JSInterop.JSRuntime);
+
+        await prefs.InitAsync();
+
+        prefs.Motion.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheStillTree_StopsTheBreeze_TheGrowIn_AndTheLoadingAnimation()
+    {
+        Read("wwwroot", "js", "ftUtils.js").Should().Contain("getAttribute('data-motion') === 'off'");
+        Read("wwwroot", "js", "leaf-intro.js").Should().Contain("motion === 'off'");
+        var css = Read("wwwroot", "css", "app.css");
+        css.Should().Contain("html[data-motion=\"off\"] .ft-loading-nodes path");
+        css.Should().Contain("html[data-motion=\"off\"] .person-bird");
+    }
+
+    [Fact]
+    public void SettingsPage_OffersGentleMotion()
+    {
+        RenderComponent<Settings>().Markup.Should().Contain("Gentle motion");
     }
 }
