@@ -140,7 +140,7 @@
         </MudTooltip>
 
         <MudTooltip Text="Settings" Placement="Placement.Bottom">
-            <MudIconButton aria-label="Settings" Icon="@Icons.Material.Outlined.Tune"
+            <MudIconButton aria-label="Settings" Icon="@Icons.Material.Outlined.Settings"
                            Style="color:var(--ft-gray-400);"
                            OnClick='() => Nav.NavigateTo("/settings")' />
         </MudTooltip>
@@ -196,6 +196,7 @@
                 {
                     <MudMenuItem Icon="@Icons.Material.Outlined.AdminPanelSettings" OnClick='() => Nav.NavigateTo("/admin")'>Admin</MudMenuItem>
                 }
+                <MudMenuItem Icon="@Icons.Material.Outlined.Settings"     OnClick='() => Nav.NavigateTo("/settings")'>Settings</MudMenuItem>
                 <MudDivider />
                 <MudMenuItem Icon="@Icons.Material.Outlined.Info"         OnClick='() => Nav.NavigateTo("/about")'>About</MudMenuItem>
                 <MudMenuItem Icon="@Icons.Material.Outlined.HelpOutline"  OnClick='() => Nav.NavigateTo("/faq")'>FAQ & security</MudMenuItem>
@@ -272,7 +273,7 @@
 
         <nav class="ft-drawer-nav">
             <div class="ft-drawer-item" @onclick="@(() => NavTo("/settings"))">
-                <MudIcon Icon="@Icons.Material.Outlined.Tune" Class="ft-drawer-icon" />
+                <MudIcon Icon="@Icons.Material.Outlined.Settings" Class="ft-drawer-icon" />
                 <span>Settings</span>
             </div>
             <div class="ft-drawer-item" @onclick="ToggleTheme">

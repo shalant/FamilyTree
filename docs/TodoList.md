@@ -2,6 +2,13 @@
 
 ---
 
+## Settings is a gear, and in the avatar menu (2026-12-22, branch `fix/settings-gear`)
+
+- [x] The sliders icon read as something else and matched the phone button that opens the tree
+      controls. The app bar and phone menu now use a gear, and the avatar menu lists Settings.
+
+---
+
 ## Leaf motifs (2026-12-21, branch `feat/leaf-motifs`, not yet merged)
 
 Inspired by the cut-paper board book in the design-inspiration note (principles only, none of its art; photos stay out of the repo). Four of the eight ideas in the "ArborKin: small upgrade ideas" artifact:
