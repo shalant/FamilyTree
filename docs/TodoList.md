@@ -10,6 +10,17 @@
 
 ---
 
+## Night on the tree, and seasons later (2026-12-22, branch `fix/dark-mode-night-moon`)
+
+- [x] Dark mode's tree is a navy night with pale warm leaves and a small moon (idea 5 of the
+      small-upgrade list). The People search box is no longer pale in dark mode.
+- [ ] Seasons on the canvas (idea 4), Doug's wish: **off until chosen in Settings**. Maybe later,
+      follow local weather and daylight. Decide first: sunrise and sunset can be worked out in the
+      browser from a rough location, but weather means sending a location to an outside service,
+      which needs the viewer's consent and a line on the privacy page.
+
+---
+
 ## Settings is a gear, and in the avatar menu (2026-12-22, branch `fix/settings-gear`)
 
 - [x] The sliders icon read as something else and matched the phone button that opens the tree
