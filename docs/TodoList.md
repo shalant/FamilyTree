@@ -2,6 +2,14 @@
 
 ---
 
+## UX/UI tidy-up from the 2026-12-22 re-score (branch `fix/uxui-86-to-88`)
+
+- [x] N4: About and FAQ say .NET 11 and C# 15; About's chips share one quiet style.
+- [x] N5 (app bar half): dark mode gets a dark glass bar. The pale People search box is unchanged.
+- [ ] Look at both live in light and dark, then re-score.
+
+---
+
 ## Settings is a gear, and in the avatar menu (2026-12-22, branch `fix/settings-gear`)
 
 - [x] The sliders icon read as something else and matched the phone button that opens the tree
