@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Web.Modules.Components;
 using FamilyTree.Web.Services;
@@ -55,5 +55,28 @@ public class RelationshipLineStyleTests : ComponentTestBase
         svg.Should().Contain("class=\"ft-broken-heart\"", "the ended marriage gets a broken heart");
         svg.Should().Contain("stroke-dasharray=\"0.1 4\"", "the sibling link is drawn, dotted");
         svg.Should().Contain("stroke-dasharray=\"6 4\"", "the ended marriage keeps its own dashes");
+    }
+
+    // 2026-12-21 (UX/UI review L3): the export drew photoless people as circles while the tree draws leaves.
+    [Fact]
+    public void Export_DrawsPeopleWithNoPhotoAsLeaves_AndPeopleWithOneAsCircles()
+    {
+        var plain = new PersonDto { Id = Guid.NewGuid(), FirstName = "Ann", LastName = "Fox", BirthDate = new DateOnly(1950, 1, 1) };
+        var photo = new PersonDto { Id = Guid.NewGuid(), FirstName = "Bob", LastName = "Fox", BirthDate = new DateOnly(1950, 1, 1), ProfilePhotoUrl = "/media/x.jpg" };
+        var svg = new SvgExportService(new FamilyTreeLayoutEngine()).GenerateSvg([plain, photo], plain, "Test");
+
+        svg.Should().Contain("<path d=\"M", "the person with no photo is a leaf");
+        svg.Should().Contain("<circle", "the person with a photo is still a circle");
+    }
+
+    [Fact]
+    public void ExportLeafColours_MatchTheAppsTokens()
+    {
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "FamilyTree.Web", "wwwroot", "css", "app.css"));
+        for (var i = 0; i < 5; i++)
+        {
+            css.Should().Contain($"--ft-leaf-tint-{i}: {SvgExportService.LeafTints[i]};");
+            css.Should().Contain($"--ft-leaf-ink-{i}: {SvgExportService.LeafInks[i]};");
+        }
     }
 }
