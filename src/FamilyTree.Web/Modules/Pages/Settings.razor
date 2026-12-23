@@ -1,4 +1,4 @@
-@page "/settings"
+﻿@page "/settings"
 @rendermode InteractiveServer
 
 @using FamilyTree.Web.Services
@@ -29,6 +29,18 @@
                    aria-label="Leaves" />
     </div>
 
+    <div class="ft-settings-row">
+        <div>
+            <div style="font-weight:600;">Gentle motion</div>
+            <div class="ft-settings-help">
+                The light breeze through the leaves, the daily grow-in and the animated loading screen.
+                Off keeps the tree still. (A phone set to reduce motion is already respected.)
+            </div>
+        </div>
+        <MudSwitch T="bool" Value="Prefs.Motion" ValueChanged="OnMotionChanged" Color="Color.Primary"
+                   aria-label="Gentle motion" />
+    </div>
+
     <div class="ft-settings-row" style="align-items:flex-start;">
         <div>
             <div style="font-weight:600;">Years down the side</div>
@@ -51,6 +63,8 @@
     }
 
     private Task OnLeavesChanged(bool leaves) => Prefs.SetLeavesAsync(leaves);
+
+    private Task OnMotionChanged(bool motion) => Prefs.SetMotionAsync(motion);
 
     private Task OnYearsChanged(YearLabels years) => Prefs.SetYearsAsync(years);
 }

@@ -3110,6 +3110,14 @@ html[data-leaves="off"] .person-node--leaf:not(.person-node--focus) > span {
 html[data-leaves="off"] .person-node--leaf { border-radius: 50%; }
 html[data-leaves="off"] .person-bird { display: none; }
 
+/* Still tree (Settings > Gentle motion off): no breeze (ftUtils.js), no grow-in (leaf-intro.js), no
+   loading animation, no bird hop. The loading sketch and bird stay, they just don't move. */
+html[data-motion="off"] .ft-loading-lines path,
+html[data-motion="off"] .ft-loading-nodes path,
+html[data-motion="off"] .ft-loading-text,
+html[data-motion="off"] .ft-reconnect-leaf,
+html[data-motion="off"] .person-bird { animation: none !important; stroke-dasharray: none; }
+
 .ft-settings-row {
     display: flex;
     align-items: center;

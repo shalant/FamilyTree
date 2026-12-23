@@ -1,4 +1,4 @@
-using Microsoft.JSInterop;
+﻿using Microsoft.JSInterop;
 
 namespace FamilyTree.Web.Services;
 
@@ -17,13 +17,14 @@ public enum YearLabels
 /// The viewer's own choices about how the tree looks (2026-12-21): leaves or plain circles (with the
 /// breeze, daily grow-in and birthday bird that go with the leaves) and how loud the decade labels are.
 /// Kept in this browser's localStorage, like dark mode, and applied as <c>data-leaves</c> and
-/// <c>data-years</c> on &lt;html&gt;, which app.css and ftUtils.js read. <c>leaf-intro.js</c> sets the same
+/// <c>data-years</c> and <c>data-motion</c> on &lt;html&gt;, which app.css and ftUtils.js read. <c>leaf-intro.js</c> sets the same
 /// attributes in &lt;head&gt; before first paint, so a saved choice never flashes the other look.
 /// </summary>
 public sealed class ViewPreferences
 {
     public const string LeavesKey = "ft-leaves";
     public const string YearsKey = "ft-years";
+    public const string MotionKey = "ft-motion";
 
     private readonly IJSRuntime _js;
 
@@ -33,6 +34,10 @@ public sealed class ViewPreferences
     public bool Leaves { get; private set; } = true;
 
     public YearLabels Years { get; private set; } = YearLabels.Faint;
+
+    /// <summary>True (the default): the breeze, the daily grow-in and the loading animation play. Off keeps the
+    /// tree still (a "Calm" choice that, unlike the OS reduced-motion setting, the person can make in the app).</summary>
+    public bool Motion { get; private set; } = true;
 
     public event Action? OnChange;
 
@@ -57,6 +62,7 @@ public sealed class ViewPreferences
         {
             Leaves = await _js.InvokeAsync<string?>("localStorage.getItem", LeavesKey) != "off";
             Years = ParseYears(await _js.InvokeAsync<string?>("localStorage.getItem", YearsKey));
+            Motion = await _js.InvokeAsync<string?>("localStorage.getItem", MotionKey) != "off";
         }
         catch
         {
@@ -68,6 +74,12 @@ public sealed class ViewPreferences
     public async Task SetLeavesAsync(bool leaves)
     {
         Leaves = leaves;
+        await SaveAsync();
+    }
+
+    public async Task SetMotionAsync(bool motion)
+    {
+        Motion = motion;
         await SaveAsync();
     }
 
@@ -83,7 +95,8 @@ public sealed class ViewPreferences
         {
             await _js.InvokeVoidAsync("localStorage.setItem", LeavesKey, Leaves ? "on" : "off");
             await _js.InvokeVoidAsync("localStorage.setItem", YearsKey, YearsValue(Years));
-            await _js.InvokeVoidAsync("ftSetViewPrefs", Leaves ? "on" : "off", YearsValue(Years));
+            await _js.InvokeVoidAsync("localStorage.setItem", MotionKey, Motion ? "on" : "off");
+            await _js.InvokeVoidAsync("ftSetViewPrefs", Leaves ? "on" : "off", YearsValue(Years), Motion ? "on" : "off");
         }
         catch
         {
