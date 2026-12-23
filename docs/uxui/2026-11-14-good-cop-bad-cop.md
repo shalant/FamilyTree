@@ -267,6 +267,34 @@ Seen by me on the live site (desktop, signed in as the super-user): page titles 
 | Craft and consistency | 9 | **10** | Page titles are uniform and correctly spelled, live. |
 | **Total** | 84 | **85** | 17 + 18 + 12 + 12 + 8 + 8 + 10 |
 
+### Good cop re-score, 2026-12-22 (live, after #178): **86 / 100, provisional**
+
+Same fixed weights. **Correction:** the 2026-12-21 addendum says the last full pass was 2026-11-15 (78), giving a running 79. That missed the re-scores up to 2026-11-24 (83). The comparison here is with 83.
+
+| Area | Was | Now | Why |
+|---|---|---|---|
+| Invite to first-tree flow | 17 | 17 | Not walked. |
+| Tree canvas readability | 18 | 18 | Clear in both themes: rounded connectors, readable names and years. The facts banner still sits over the top connectors. |
+| Identity and first impression | 12 | **13** | Leaves and their palette seen on the live family tree. |
+| Mobile | 12 | 12 | Not viewed. Doug's 2026-12-21 phone look (the breeze reads well) is not a full mobile pass. |
+| Empty, error and loading states | 8 | **9** | The leaf loading sketch seen live, caption centred. The empty-tree welcome is still unseen. |
+| Forms (Add/Edit person) | 8 | 8 | Add person only, nothing saved. No way to enter a year alone. |
+| Craft and consistency | 8 | **9** | T1 to T4 and T6 seen fixed; dark-mode primary buttons readable; Settings is a gear and in the avatar menu. |
+| **Total** | 83 | **86** | 17 + 18 + 13 + 12 + 9 + 8 + 9 |
+
+**Viewed:** live site, desktop, super-user, nothing saved. Light: tree, People, Stories, Dashboard, Add person, Admin Dashboard and Data check, FAQ, About, Settings. Dark: tree, People, Add person, About. **Not viewed:** a phone, the signed-out card, the invite flow, the empty tree, Edit person, photo pages, the person drawer, other Admin tabs. **Reviewer:** Claude, which built much of this, so allow about 3 points either way.
+
+**Bad cop, open now: 1 High, 1 Medium, 14 Low.**
+
+- **B1, raised from Medium to High:** anyone with no death date shows as living. On the live People list, undated ancestors who are plainly long dead carry the living dot and are counted as living on the Dashboard. It misleads, and with this family's history it can hurt.
+- **N3 (Medium):** several people's dates read as 1 January, which looks like a year entered as a full date. The app shows them as exact days. Year-only dates (`docs/TodoList.md`) is the fix.
+- **N4 (Low):** About says .NET 10 and C# 13 (the project is on .NET 11 and C# 15), in a wall of many-coloured chips, the one stock-looking block seen.
+- **N5 (Low):** in dark mode the app bar is a grey band lighter than the page, and the People search box is a pale filled field.
+- **N6 (Low):** the sticky Save bar on a long form sits over whatever is under it.
+- **N7 (Low):** the facts banner and the app bar cover the top of the tree, with names blurred and cut behind the bar.
+- Fixed since 2026-11-24 and seen live: B2, T1 to T4, T6. T5 was not checked. L1 to L3 (2026-12-21) are deployed; L4 is open.
+- **Keep:** the tree itself, the leaves, the Data check's plain-language findings, the Stories column.
+
 ### Score log
 
 | Date | Lens | Build scored | Score | What changed or cost points |
@@ -289,6 +317,8 @@ Seen by me on the live site (desktop, signed in as the super-user): page titles 
 | 2026-11-19 | bad cop | same | 0 High, 1 Medium, 8 Low open (+3 fixed, awaiting a live look) | #13 to #15 fixed and live; #11, #12 and L1 merged and deployed but unseen. |
 | 2026-11-24 | good cop | live arborkin.com after the #124 to #126 deploys, seen by me on desktop, dark and light | 83 (provisional) | -2 craft: 10/10 was too generous (off-centre loading caption, faint light-mode text, "Arborkin", unlike page backgrounds). #9 confirmed live. |
 | 2026-11-24 | bad cop | same | 0 High, 2 Medium, 14 Low open | Adds B1 (undated people count as living), B2 (banner quotes notes) and T1 to T6. |
+| 2026-12-22 | good cop | live arborkin.com after #178, seen by Claude on desktop, light and dark | 86 (provisional) | +1 identity (leaves seen live), +1 loading, +1 craft. Phone and invite flow not viewed. |
+| 2026-12-22 | bad cop | same | 1 High, 1 Medium, 14 Low open | B1 raised to High; adds N3 (dates shown as 1 January) and N4 to N7. |
 
 ## Scope and method
 
