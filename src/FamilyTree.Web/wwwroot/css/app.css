@@ -3128,3 +3128,31 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
 }
 .ft-settings-row:last-child { border-bottom: 0; }
 .ft-settings-help { font-size: 13px; color: var(--ft-gray-400); margin-top: 2px; }
+
+/* ── App bar glass, and the About page's tech chips (2026-12-22) ────────────── */
+/* Was an inline style on MudAppBar, so dark mode got the light tint and read as a grey band. */
+#ft-appbar {
+    background: rgba(245, 245, 245, 0.3) !important;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+[data-theme="dark"] #ft-appbar {
+    background: rgba(18, 22, 20, 0.6) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+/* One quiet style for every chip: ten brand colours read as a template's chip wall. */
+.ft-tech-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px 5px 10px;
+    border: 1px solid var(--ft-line-border);
+    border-radius: 20px;
+    background: var(--ft-surface-card);
+    color: var(--ft-text-primary);
+    font-size: 12px;
+    font-weight: 500;
+}

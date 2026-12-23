@@ -49,9 +49,7 @@
         <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:4px;">
             @foreach (var chip in TechChips)
             {
-                <div style="display:flex; align-items:center; gap:6px; background:@chip.Color; color:#fff;
-                    font-size:12px; font-weight:500; padding:5px 12px 5px 10px; border-radius:20px;
-                    letter-spacing:0.02em;">
+                <div class="ft-tech-chip">
                     @if (chip.IsGitHub)
                     {
                         <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style="flex-shrink:0;" aria-hidden="true">
@@ -155,17 +153,17 @@
     // IsGitHub picks the hand-drawn octocat mark below instead of a MudIcon —
     // a generic Material icon there would read as "not really GitHub", and
     // the octocat silhouette is simple/iconic enough to inline accurately.
-    private static readonly (string Label, string Color, string Icon, bool IsGitHub)[] TechChips =
+    private static readonly (string Label, string Icon, bool IsGitHub)[] TechChips =
     [
-        (".NET 10",                "#512bd4", Icons.Material.Filled.Code,        false),
-        ("C# 13",                  "#239120", Icons.Material.Filled.DataObject,  false),
-        ("Blazor Server",          "#7014e8", Icons.Material.Filled.Bolt,        false),
-        ("MudBlazor",              "#594ae2", Icons.Material.Filled.Restaurant,  false),
-        ("Entity Framework Core",  "#0078d4", Icons.Material.Filled.Storage,     false),
-        ("Azure SQL",              "#0078d4", Icons.Material.Filled.TableChart,  false),
-        ("Azure Blob Storage",     "#0078d4", Icons.Material.Filled.Inventory2,  false),
-        ("Azure App Service",      "#0078d4", Icons.Material.Filled.Cloud,       false),
-        ("GitHub Actions CI/CD",   "#24292f", "",                                true),
-        ("Claude",                 "#da7756", Icons.Material.Filled.AutoAwesome, false),
+        (".NET 11",                  Icons.Material.Filled.Code,        false),
+        ("C# 15",                    Icons.Material.Filled.DataObject,  false),
+        ("Blazor Server",            Icons.Material.Filled.Bolt,        false),
+        ("MudBlazor",                Icons.Material.Filled.Restaurant,  false),
+        ("Entity Framework Core",    Icons.Material.Filled.Storage,     false),
+        ("Azure SQL",                Icons.Material.Filled.TableChart,  false),
+        ("Azure Blob Storage",       Icons.Material.Filled.Inventory2,  false),
+        ("Azure App Service",        Icons.Material.Filled.Cloud,       false),
+        ("GitHub Actions CI/CD",     "",                                true),
+        ("Claude",                   Icons.Material.Filled.AutoAwesome, false),
     ];
 }
