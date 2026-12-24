@@ -3406,3 +3406,10 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
 .ft-welcome__answers { display: flex; flex-direction: column; gap: 10px; }
 /* The page title takes focus after navigation for screen readers; it isn't a control, so no box. */
 h1[tabindex="-1"]:focus { outline: none; }
+
+/* Today's birthdays: the name is pressable, and unlike the trivia it shows on a phone too. */
+.facts-banner-person { background: none; border: 0; padding: 0; font: inherit; color: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 768px) {
+    .facts-banner.facts-banner--today { display: flex !important; top: 68px; height: auto; min-height: 44px; padding: 6px 16px; }
+    .facts-banner--today .facts-banner-text { white-space: normal; }
+}

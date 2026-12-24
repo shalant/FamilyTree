@@ -184,7 +184,7 @@ public sealed class TestDataSeeder(string connectionString)
         return await db.People.Where(p => childIds.Contains(p.Id)).ToListAsync();
     }
 
-    public async Task<Guid> CreatePersonAsync(string firstName, string lastName, Guid? familyId = null)
+    public async Task<Guid> CreatePersonAsync(string firstName, string lastName, Guid? familyId = null, DateOnly? birthDate = null)
     {
         await using var db = NewContext();
         var person = new Person
@@ -193,6 +193,7 @@ public sealed class TestDataSeeder(string connectionString)
             FirstName = firstName,
             LastName = lastName,
             FamilyId = familyId,
+            BirthDate = birthDate,
             CreatedAt = DateTime.UtcNow,
         };
         db.People.Add(person);
