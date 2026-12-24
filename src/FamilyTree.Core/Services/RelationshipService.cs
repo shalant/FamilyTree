@@ -2,6 +2,7 @@
 using FamilyTree.Core.Mappers;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs;
 using FamilyTree.Shared.DTOs.Relationship;
 using FamilyTree.Shared.Enums;
@@ -142,6 +143,7 @@ public class RelationshipService(
                 PersonBId = b,
                 Type = request.Type,
                 StartDate = request.StartDate,
+                StartDatePrecision = request.StartDate is null ? default : request.StartDatePrecision,
                 EndDate = request.EndDate,
                 EndDatePrecision = request.EndDate is null ? default : request.EndDatePrecision,
                 IsEnded = request.IsEnded || request.EndDate.HasValue,
@@ -224,6 +226,7 @@ public class RelationshipService(
             rel.PersonBId = b;
             rel.Type = request.Type;
             rel.StartDate = request.StartDate;
+            rel.StartDatePrecision = request.StartDate is null ? default : request.StartDatePrecision;
             rel.EndDate = request.EndDate;
             rel.EndDatePrecision = request.EndDate is null ? default : request.EndDatePrecision;
             rel.IsEnded = request.IsEnded || request.EndDate.HasValue;
@@ -417,6 +420,59 @@ public class RelationshipService(
     // or deleted — without this, any authenticated user who knew two GUIDs from
     // different families could link them together, or read/modify a relationship
     // that belongs entirely to someone else's family.
+    // Changes one date and nothing else. Saving a person replaces everything it is sent
+    // (PersonService.UpdateAsync), so a wedding date carried there would be wiped by any page
+    // that forgot it.
+    public async Task<ServiceResponse> SetMarriageDateAsync(
+        Guid personId, Guid spouseId, KnownDate? married, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+
+            const string notFound = "That marriage was not found in your family.";
+            if (await ValidateBothPeopleInScopeAsync(ctx, personId, spouseId, ct) != null)
+                return ServiceResponse.Fail(notFound);
+
+            var (a, b) = RelationshipMapper.CanonicalPair(personId, spouseId);
+            var rel = await ctx.Relationships.FirstOrDefaultAsync(
+                r => r.Type == RelationshipType.Spouse && r.PersonAId == a && r.PersonBId == b, ct);
+            if (rel is null) return ServiceResponse.Fail(notFound);
+
+            // Whoever may edit family links; and a Member who has just added the couple, since
+            // Members may add people and links.
+            var userId = currentUser.UserId;
+            if (!currentUser.CanEditTree && (userId is null || rel.CreatedBy != userId))
+                return ServiceResponse.Fail("Only an admin can change a wedding date.");
+
+            var people = await ctx.People.AsNoTracking().Where(p => p.Id == a || p.Id == b).ToListAsync(ct);
+            var impossible = PlausibilityRules.CheckWedding(
+                    people.Select(PersonService.ToLifeDates), married, DateOnly.FromDateTime(DateTime.Today))
+                .FirstOrDefault(f => f.Severity == PlausibilitySeverity.Error);
+            if (impossible != null) return ServiceResponse.Fail(impossible.Message);
+
+            rel.StartDate = married?.Date;
+            rel.StartDatePrecision = married?.Precision ?? default;
+            rel.UpdatedAt = DateTime.UtcNow;
+            rel.UpdatedBy = userId;
+
+            var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
+            await ctx.SaveChangesAsync(ct);
+            _ = auditLog.LogAsync("Update", "Relationship", rel.Id, oldValue, newValue, userId: userId);
+            return ServiceResponse.Ok();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            logger.LogWarning(ex, "Concurrency conflict setting a marriage date");
+            return ServiceResponse.Fail("This record was modified by someone else. Please reload and try again.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error setting the date of the marriage of {PersonId} and {SpouseId}", personId, spouseId);
+            return ServiceResponse.Fail("An error occurred saving the wedding date.");
+        }
+    }
+
     private async Task<string?> ValidateBothPeopleInScopeAsync(
         AppDbContext ctx, Guid personAId, Guid personBId, CancellationToken ct)
     {

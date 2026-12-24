@@ -1,6 +1,7 @@
 using Bunit;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Medium;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
@@ -111,6 +112,9 @@ class RejectingPersonService(PersonDto person, string failureMessage) : IPersonS
 // never gets that far.
 class UnusedRelationshipService : IRelationshipService
 {
+    public Task<ServiceResponse> SetMarriageDateAsync(Guid personId, Guid spouseId, KnownDate? married, CancellationToken ct = default)
+        => throw new NotImplementedException();
+
     public Task<ServiceResponse<List<RelationshipDto>>> GetAllAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<List<RelationshipDto>>> GetForPersonAsync(Guid personId, CancellationToken ct = default)

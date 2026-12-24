@@ -7,6 +7,7 @@ using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
 using FamilyTree.Shared.DTOs.Story;
 using FamilyTree.Shared.DTOs.StoryInvite;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
@@ -452,6 +453,30 @@ public class CrossTenantMatrixTests
         r.Success.Should().BeFalse();
         var rel = await Read(w, ctx => ctx.Relationships.SingleAsync(x => x.Id == w.RelB));
         rel.PersonAId.Should().Be(w.B1);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Relationship_SetMarriageDateAsync_FamilyBMarriage_FailsLikeAMissingOne(Caller c)
+    {
+        var w = await SeedAsync();
+        var (lo, hi) = w.B2 < w.BDeleted ? (w.B2, w.BDeleted) : (w.BDeleted, w.B2);
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            (await ctx.People.IgnoreQueryFilters().SingleAsync(p => p.Id == w.BDeleted)).DeletedAt = null;
+            ctx.Relationships.Add(new Relationship { Id = Guid.NewGuid(), PersonAId = lo, PersonBId = hi, Type = RelationshipType.Spouse, CreatedAt = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+        var date = new KnownDate(new DateOnly(1985, 5, 5), DatePrecision.Day);
+
+        var foreign = await RelSvc(w, w.As(c)).SetMarriageDateAsync(lo, hi, date);
+        var missing = await RelSvc(w, w.As(c)).SetMarriageDateAsync(w.A1, w.A2, date);
+
+        foreign.Success.Should().BeFalse();
+        foreign.Message.Should().Be(missing.Message);
+        (await Read(w, ctx => ctx.Relationships.SingleAsync(r => r.Type == RelationshipType.Spouse))).StartDate.Should().BeNull();
+        (await RelSvc(w, w.MemberB).SetMarriageDateAsync(lo, hi, date)).Success.Should().BeFalse("a Member didn't make this link");
+        (await RelSvc(w, w.AdminBUser).SetMarriageDateAsync(hi, lo, date)).Success.Should().BeTrue();
+        (await RelSvc(w, w.SuperUser).SetMarriageDateAsync(lo, hi, null)).Success.Should().BeTrue();
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]

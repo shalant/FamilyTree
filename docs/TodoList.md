@@ -14,7 +14,9 @@
 - [x] Fixed on the way: a refused save no longer clears what had been typed into the person form, and a baby
       who was born and died in the same year can be saved with the years alone.
 - [ ] A baby who died on the day they were born is still refused when both dates are exact.
-- [ ] Marriages, then life events: next branches.
+- [x] Marriages (branch `feat/marriage-dates`): each spouse and former partner on the person form has a
+      "When did they marry?" box. The person panel says when, and the GEDCOM export carries it.
+- [ ] Life events: next branch.
 
 ---
 
@@ -33,7 +35,8 @@
 - [x] Today's birthdays, and who died on this date, take over the line above the tree, on phones too;
       pressing one opens the person.
 - [ ] Other life events (a move, a graduation, service): needs a new table and a form. Suggest Opus.
-- [ ] Wedding anniversaries: needs a marriage date field first, which no form asks for.
+- [x] Wedding anniversaries (2026-12-24, `feat/marriage-dates`): shown for couples still married and both
+      living, when the date is known to the day.
 - [ ] Maybe: "coming up this week", so the line has something most weeks.
 ---
 

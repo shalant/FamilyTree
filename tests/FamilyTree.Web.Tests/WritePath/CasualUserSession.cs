@@ -164,8 +164,6 @@ internal sealed class CasualUserSession
                 problems.Add($"a live {r.Type} link between {Label(r.A)} and {Label(r.B)} involves a deleted person");
             if (r.Type is RelationshipType.Spouse or RelationshipType.Sibling && r.A.CompareTo(r.B) >= 0)
                 problems.Add($"{r.Type} link {Label(r.A)}-{Label(r.B)} isn't stored lower ID first");
-            if (r.Start != null)
-                problems.Add($"{r.Type} link {Label(r.A)}-{Label(r.B)} has a start date nobody typed");
             if (r.End is { } end)
             {
                 var deaths = world.People.Where(p => p.Id == r.A || p.Id == r.B).Select(p => p.Death).OfType<KnownDate>().OrderBy(d => d.Date).ToList();
@@ -327,7 +325,8 @@ internal sealed class CasualUserSession
             < 74 => PlanEdit(tree, p, "changes gender", (dto, _) => { dto.Gender = TypedGender(s.Arg(1)); return $"to {dto.Gender?.ToString() ?? "blank"}"; }),
             < 81 => PlanDelete(tree, p),
             < 88 => deleted.Count == 0 ? null : PlanRestore(world, tree, deleted[s.Arg(1) % deleted.Count]),
-            < 96 => PlanLinkSibling(tree, live, p, s.Arg(1)),
+            < 93 => PlanLinkSibling(tree, live, p, s.Arg(1)),
+            < 96 => PlanWedding(s, tree, p),
             < 97 => PlanAddBetween(s, tree, live),
             < 98 => PlanWrongChild(tree, live, p),
             _ => PlanEdit(tree, p, "saves without changing anything", (_, _) => ""),
@@ -519,6 +518,23 @@ internal sealed class CasualUserSession
             already ? "[duplicate] already siblings" : null);
     }
 
+    // The person form's wedding date, set, changed or cleared on its own.
+    private Attempt? PlanWedding(Step s, Tree tree, Guid p)
+    {
+        var pairs = tree.Marriages.Keys.Where(k => Has(k, p)).OrderBy(k => k).ToList();
+        if (pairs.Count == 0) pairs = [.. tree.Marriages.Keys.OrderBy(k => k)];
+        if (pairs.Count == 0) return null;
+        var pair = pairs[s.Arg(1) % pairs.Count];
+        var (a, b) = (tree.People[pair.Item1], tree.People[pair.Item2]);
+        KnownDate? on = s.Arg(2) % 6 == 0 ? null
+            : new KnownDate(Safe((a.Birth ?? b.Birth)?.Year + s.Arg(3) % 90 - 5 ?? 1900 + s.Arg(3) % 140, 1 + s.Arg(2) % 12, 1 + s.Arg(3) % 28), TypedPrecision(s.Arg(4)));
+        var impossible = PlausibilityRules.CheckWedding([a.Dates, b.Dates], on, _today).FirstOrDefault(f => f.Severity == PlausibilitySeverity.Error);
+        return new Attempt("wedding", $"says {Label(pair.Item1)} and {Label(pair.Item2)} married {on?.InSentence ?? "(cleared)"}",
+            _ => { var t = tree.Clone(); if (on is { } d) t.Weddings[pair] = d; else t.Weddings.Remove(pair); return t; },
+            async () => { var r = await _relationships.SetMarriageDateAsync(p == pair.Item2 ? pair.Item2 : pair.Item1, p == pair.Item2 ? pair.Item1 : pair.Item2, on); return new Outcome(r.Success, r.Message); },
+            impossible is null ? null : "[impossible-wedding] " + impossible.Message);
+    }
+
     // The family after saving dto as person id: their own fields, and their links replaced
     // by the form's lists (what PersonEdit's save means).
     private static Tree Apply(Tree before, Guid id, PersonUpsertDto dto, bool isNew)
@@ -531,6 +547,7 @@ internal sealed class CasualUserSession
         foreach (var q in dto.SiblingIds) t.Siblings.Add(Tree.Canon(id, q));
         foreach (var q in dto.FormerSpouseIds) t.Marriages[Tree.Canon(id, q)] = false;
         foreach (var q in dto.SpouseIds) t.Marriages[Tree.Canon(id, q)] = true;
+        t.DropLooseWeddings();
         return t;
     }
 

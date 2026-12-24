@@ -6,6 +6,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using MudBlazor
 
+@inject IRelationshipService RelationshipService
 @inject IMediumService MediumService
 @inject IJSRuntime JS
 @inject IDialogService DialogService
@@ -396,6 +397,15 @@
                         }
                     }
                 </MudChipSet>
+
+                @foreach (var id in _spouseIds.Where(id => Find(id) is not null))
+                {
+                    <div class="ft-wedding-date" @key="id">
+                        <div class="ft-field-label">When did they marry @(Find(id)!.FirstName)?</div>
+                        <KnownDateField @ref="_weddingFields[id]" Label="@($"Wedding date with {Find(id)!.FullName}")"
+                                        Value="@_weddings.GetValueOrDefault(id)" ValueChanged="@(d => _weddings[id] = d)" />
+                    </div>
+                }
             </div>
 
             <!-- Former partners -->
@@ -432,6 +442,15 @@
                         }
                     }
                 </MudChipSet>
+
+                @foreach (var id in _formerSpouseIds.Where(id => Find(id) is not null))
+                {
+                    <div class="ft-wedding-date" @key="id">
+                        <div class="ft-field-label">When did they marry @(Find(id)!.FirstName)?</div>
+                        <KnownDateField @ref="_weddingFields[id]" Label="@($"Wedding date with {Find(id)!.FullName}")"
+                                        Value="@_weddings.GetValueOrDefault(id)" ValueChanged="@(d => _weddings[id] = d)" />
+                    </div>
+                }
             </div>
 
             <!-- Siblings -->
@@ -583,6 +602,8 @@
     /// <summary>A Member editing themselves: family links are an admin's to change.</summary>
     [Parameter] public bool LockRelationships { get; set; }
     [Parameter] public List<PersonDto> AllPeople { get; set; } = [];
+    /// <summary>The person's marriages as loaded, for their wedding dates.</summary>
+    [Parameter] public IReadOnlyList<MarriageDto> Marriages { get; set; } = [];
     [Parameter] public string SubmitLabel { get; set; } = "Save";
     [Parameter] public EventCallback<PersonUpsertDto> OnSubmit { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
@@ -607,6 +628,9 @@
     private KnownDateField? _birthField;
     private KnownDateField? _deathField;
     private PersonUpsertDto? _loadedFrom;
+    // Wedding dates by spouse. Saved after the person, on their own: see SaveWeddingDatesAsync.
+    private readonly Dictionary<Guid, KnownDate?> _weddings = [];
+    private readonly Dictionary<Guid, KnownDateField?> _weddingFields = [];
     private Gender? _gender;
     private HashSet<Guid> _parentIds = [];
     private HashSet<Guid> _spouseIds = [];
@@ -650,6 +674,8 @@
         // that put every field back to its saved value, losing what had been typed.
         if (Initial is null || ReferenceEquals(Initial, _loadedFrom)) return;
         _loadedFrom = Initial;
+        _weddings.Clear();
+        foreach (var m in Marriages) _weddings[m.SpouseId] = m.Married;
 
         _firstName = Initial.FirstName ?? "";
         _lastName = Initial.LastName ?? "";
@@ -987,7 +1013,8 @@
         }
 
         // The box already says what it couldn't read.
-        if (_birthField is { HasError: true } || _deathField is { HasError: true }) return;
+        if (_birthField is { HasError: true } || _deathField is { HasError: true } ||
+            CurrentPartners.Any(id => _weddingFields.GetValueOrDefault(id) is { HasError: true })) return;
 
         var dto = BuildDto();
         if (!PassesPlausibilityCheck(dto))
@@ -1036,6 +1063,12 @@
             findings.AddRange(PlausibilityRules.CheckParentChild(subject, ToLifeDates(child))
                 .Select(f => (f, datesChanged || !oldChildren.Contains(child.Id))));
 
+        var savedWeddings = Marriages.ToDictionary(m => m.SpouseId, m => m.Married);
+        foreach (var id in CurrentPartners)
+            if (Find(id) is { } spouse && _weddings.GetValueOrDefault(id) is { } on)
+                findings.AddRange(PlausibilityRules.CheckWedding([subject, ToLifeDates(spouse)], on, DateOnly.FromDateTime(DateTime.Today))
+                    .Select(f => (f, datesChanged || savedWeddings.GetValueOrDefault(id) != on)));
+
         _plausibilityErrors = findings
             .Where(x => x.Finding.Severity == PlausibilitySeverity.Error && x.Judged)
             .Select(x => x.Finding.Message).ToList();
@@ -1049,6 +1082,24 @@
         if (key == _acknowledgedWarnings) return true;
         _acknowledgedWarnings = key;
         return false;
+    }
+
+    private IEnumerable<Guid> CurrentPartners => _spouseIds.Concat(_formerSpouseIds);
+
+    /// <summary>Saves the wedding dates that changed, once the person and their marriages exist.
+    /// Returns what went wrong, if anything did.</summary>
+    public async Task<List<string>> SaveWeddingDatesAsync(Guid personId)
+    {
+        var before = Marriages.ToDictionary(m => m.SpouseId, m => m.Married);
+        var failures = new List<string>();
+        foreach (var id in CurrentPartners.ToList())
+        {
+            var now = _weddings.GetValueOrDefault(id);
+            if (now == before.GetValueOrDefault(id)) continue;
+            var saved = await RelationshipService.SetMarriageDateAsync(personId, id, now);
+            if (!saved.Success) failures.Add(saved.Message);
+        }
+        return failures;
     }
 
     private bool WarningsAwaitConfirmation =>

@@ -95,6 +95,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
 
             e.Property(r => r.Notes).HasMaxLength(1000);
             e.Property(r => r.StartDate);
+            e.Property(r => r.StartDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
             e.Property(r => r.EndDate);
             e.Property(r => r.EndDatePrecision).HasConversion<string>().HasMaxLength(20)
                 .HasDefaultValue(DatePrecision.Unspecified);
