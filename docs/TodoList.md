@@ -129,6 +129,22 @@ Entering people by hand finds edge cases, but only the shapes our own family has
 
 ---
 
+## Look and feel: a better default, room to play, then posters (2026-12-23)
+
+The bar: a sceptical older relative starts using it because it is beautiful and easy.
+
+- [ ] **A slightly better default look.** Easy first: nobody should need Settings to get it.
+- [ ] **One place in Settings to play with the look** (off until chosen): motion and activity, weather and
+      seasons, extra flair, backgrounds, and layout choices. Builds on the leaves, Gentle motion and
+      decade-label switches, and respects reduced motion. Local weather would send a location to an
+      outside service, so it needs consent and a privacy-page line.
+- [ ] **Poster export**, using the same choices: what someone designs on screen is what prints.
+- [x] Returning to the tree from another page no longer flashes the loading sketch: the page
+      cross-fades, only the green shows unless the wait passes 0.6s, and the tree fades in
+      (2026-12-23, branch `feat/smooth-return-to-tree`).
+
+---
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
