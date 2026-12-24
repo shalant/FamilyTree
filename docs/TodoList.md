@@ -2,6 +2,13 @@
 
 ---
 
+## Hills rise on the loading screen (2026-12-24, branch `feat/loading-hills`)
+
+- [x] The three ridges rise into place behind the growing leaves and end where the tree's hills are.
+      Still for a return to the tree, with gentle motion off, and under reduced motion.
+
+---
+
 ## Tests run once per pull request (2026-12-24, branch `chore/ci-once`)
 
 - [x] CI runs for pull requests and for pushes to master, no longer for every branch push as well. A
