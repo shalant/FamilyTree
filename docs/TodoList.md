@@ -2,6 +2,15 @@
 
 ---
 
+## The tree's edges (2026-12-23, branch `fix/pan-limits`)
+
+- [x] The tree can no longer be dragged to a blank screen: someone always stays in view.
+- [x] The facts banner is a pill; its full-width blur cut a strip through people behind it.
+- [x] Soft glow round the night moon.
+- [ ] Maybe: a labelled "Back to me" button when your own leaf is off screen.
+
+---
+
 ## Immersion ideas, first two (2026-12-23)
 
 From the "ArborKin immersion ideas" mock-up: the aim is that a relative who is bad with computers

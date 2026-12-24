@@ -294,6 +294,30 @@ function _clampPan() {
     // positive panX values.
     _panX = Math.min(vw / 2, Math.max(vw / 2 - cw, _panX));
     _panY = Math.min(vh / 2, Math.max(vh / 2 - ch, _panY));
+    _keepSomeoneInView(content, vw, vh);
+}
+
+// A tree has big empty corners (old generations on one side, young on the other), so staying on
+// the canvas still let a viewer drag to a blank screen with no idea how to get back. At least one
+// person is always kept inside the window, clear of its edges and the bars across the top.
+function _keepSomeoneInView(content, vw, vh) {
+    const side = Math.min(90, vw / 4);
+    const top = Math.min(150, vh / 3);
+    const bottom = vh - Math.min(110, vh / 4);
+    let dx = 0, dy = 0, nearest = Infinity;
+    for (const node of content.querySelectorAll('.person-node')) {
+        const half = parseFloat(node.style.width) / 2;
+        const x = (parseFloat(node.style.left) + half) * _zoom + _panX;
+        const y = (parseFloat(node.style.top) + half) * _zoom + _panY;
+        const ox = Math.min(Math.max(x, side), vw - side) - x;
+        const oy = Math.min(Math.max(y, top), bottom) - y;
+        const distance = Math.hypot(ox, oy);
+        if (distance === 0) return;
+        if (distance < nearest) { nearest = distance; dx = ox; dy = oy; }
+    }
+    if (nearest === Infinity) return;
+    _panX += dx;
+    _panY += dy;
 }
 
 function _applyTransform() {
