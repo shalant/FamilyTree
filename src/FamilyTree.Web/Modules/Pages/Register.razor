@@ -234,12 +234,12 @@
                     </div>
 
                     <p style="font-size:14px; color:var(--ft-text-muted); margin-bottom:24px; line-height:1.6;">
-                        Welcome, @_firstName — your ArborKin account is ready. @(_invitedPersonLinked ? "Your family tree is ready." : "Let's link you to your family tree.")
+                        Welcome, @_firstName — your ArborKin account is ready. @(_invitedPersonLinked ? "Your family tree is ready." : "One question, so your tree opens in the right place.")
                     </p>
 
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
                                OnClick="ShowLinkModal">
-                        @(_invitedPersonLinked ? "Open your tree →" : "Link to your tree →")
+                        @(_invitedPersonLinked ? "Open your tree →" : "Find yourself on the tree →")
                     </MudButton>
                 </div>
             }
@@ -261,7 +261,7 @@
 
                 <div class="auth-terms">
                     By registering you agree to our
-                    <a href="/about#privacy">privacy policy</a>.
+                    <a href="/privacy">privacy policy</a>.
                     Your data is never sold or shared.
                 </div>
 
@@ -309,6 +309,7 @@
     private bool _loading;
     private bool _registered;
     private Guid? _registeredUserId;
+    private bool _askNow;
 
     private string? _error;
     private string _firstNameError = "";
@@ -370,6 +371,12 @@
     {
         if (firstRender && _inviteId.HasValue)
             await JS.InvokeVoidAsync("history.replaceState", null, "", "/register");
+
+        if (_askNow)
+        {
+            _askNow = false;
+            await ShowLinkModal();
+        }
     }
 
     private void SignUpWithGoogle() =>
@@ -425,6 +432,9 @@
                 var linked = await AuthService.GetLinkedPersonIdsAsync([invited]);
                 _invitedPersonLinked = linked is { Success: true, Data: not null } && linked.Data.Contains(invited);
             }
+
+            // The questions open by themselves; the button under them was an extra stop.
+            _askNow = !_invitedPersonLinked;
         }
     }
 
@@ -452,7 +462,7 @@
         };
 
         var dialog = await DialogService.ShowAsync<LinkToTreeModal>(
-            "Link to your family tree", parameters);
+            "Find your place", parameters, new DialogOptions { BackdropClick = false });
         var result = await dialog.Result;
 
         // Explicitly persist FocusPersonId rather than relying on /auth/do-login's

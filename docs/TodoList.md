@@ -2,6 +2,22 @@
 
 ---
 
+## Easier "who are you?" after sign-up (2026-12-24, branch `fix/welcome-questions`)
+
+- [x] The questions open by themselves. People with the newcomer's name are offered as buttons, there
+      is an "I'm not sure", and the dialog has the welcome screen's hills and type.
+- [x] Nobody can claim someone who has died (hidden from the list and refused on save).
+- [x] Removed the pointer to a Settings control that doesn't exist and the promise of automatic story
+      linking. Fixed the sign-up page's privacy link and the box around page titles.
+
+---
+
+## Diagrams on the invite paths page (2026-12-24, branch `feat/invite-diagrams`)
+
+- [x] A map of every way in, and a flowchart of the "who are you?" questions, drawn in HTML and CSS.
+
+---
+
 ## Hills rise on the loading screen (2026-12-24, branch `feat/loading-hills`)
 
 - [x] The three ridges rise into place behind the growing leaves and end where the tree's hills are.

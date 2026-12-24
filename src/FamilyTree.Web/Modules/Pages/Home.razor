@@ -411,7 +411,7 @@ else
         };
 
         var dialog = await DialogService.ShowAsync<LinkToTreeModal>(
-            isRecovery ? "Complete your profile" : "Link to your family tree",
+            "Find your place",
             parameters);
         await dialog.Result;
     }

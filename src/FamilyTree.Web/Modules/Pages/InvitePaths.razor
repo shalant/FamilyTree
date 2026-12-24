@@ -19,6 +19,45 @@
         Sign-up is set to <strong>@AuthService.GetRegistrationMode()</strong>.
     </p>
 
+    <section aria-labelledby="ft-map">
+        <h2 id="ft-map">The map</h2>
+        <ul class="ft-flow__key">
+            <li><span class="ft-flow__box ft-flow__box--done">On the tree</span></li>
+            <li><span class="ft-flow__box ft-flow__box--ask">Asked "who are you?"</span></li>
+            <li><span class="ft-flow__box ft-flow__box--stop">Goes no further</span></li>
+        </ul>
+        <div class="ft-flow ft-flow--lanes">
+            <div class="ft-flow__lane">
+                <div class="ft-flow__box ft-flow__box--start">Account invite<small>from the super-user</small></div>
+                <div class="ft-flow__box">Welcome, then sign up</div>
+                <div class="ft-flow__split">
+                    <div><span class="ft-flow__label">Named</span><div class="ft-flow__box ft-flow__box--done">On the tree</div></div>
+                    <div><span class="ft-flow__label">Not named</span><div class="ft-flow__box ft-flow__box--ask">Questions</div></div>
+                </div>
+            </div>
+            <div class="ft-flow__lane">
+                <div class="ft-flow__box ft-flow__box--start">Story invite<small>from any member</small></div>
+                <div class="ft-flow__box">Writes a memory</div>
+                <div class="ft-flow__split">
+                    <div><span class="ft-flow__label">Has an account</span><div class="ft-flow__box ft-flow__box--done">Signs in</div></div>
+                    <div>
+                        <span class="ft-flow__label">No account</span>
+                        <div class="ft-flow__box ft-flow__box--ask">Sign up, questions</div>
+                        <div class="ft-flow__box ft-flow__box--stop">or "No thanks"</div>
+                    </div>
+                </div>
+            </div>
+            <div class="ft-flow__lane">
+                <div class="ft-flow__box ft-flow__box--start">Google sign-in<small>from the front page</small></div>
+                <div class="ft-flow__box">Open invite for that address?</div>
+                <div class="ft-flow__split">
+                    <div><span class="ft-flow__label">Yes</span><div class="ft-flow__box">As an account invite</div></div>
+                    <div><span class="ft-flow__label">No</span><div class="ft-flow__box ft-flow__box--stop">Refused</div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section>
         <h2>1. Account invite</h2>
         <p class="ft-paths__who">Sent by the super-user from Admin › Users. Lasts @AccountDays days, works once.</p>
@@ -65,25 +104,33 @@
     <section>
         <h2>4. The "who are you?" questions</h2>
         <p class="ft-paths__who">Asked when the new account isn't joined to anyone yet.</p>
-        <ul class="ft-paths__tree">
-            <li>
-                Are you already on this family tree?
-                <ul>
-                    <li><strong>Yes</strong> → Who are you? → joined to that person. Done.</li>
-                    <li>
-                        <strong>No</strong> → Do you know anyone on this tree?
-                        <ul>
-                            <li>
-                                <strong>Yes</strong> → Who? → They're my parent, I'm their parent, spouse, or sibling →
-                                if the name matches someone, "Is this you?" → a new person is added to the tree.
-                            </li>
-                            <li><strong>No or not sure</strong> → nothing is added. They stay unjoined.</li>
-                        </ul>
-                    </li>
-                </ul>
-            </li>
-            <li><strong>Skip for now</strong> → they are asked again on a later visit.</li>
-        </ul>
+        <div class="ft-flow">
+            <div class="ft-flow__box ft-flow__box--start">Are you already on this family tree?</div>
+            <div class="ft-flow__split">
+                <div>
+                    <span class="ft-flow__label">Yes</span>
+                    <div class="ft-flow__box">Who are you?<small>names like theirs are offered first; "not sure" shows the list</small></div>
+                    <div class="ft-flow__box ft-flow__box--done">Joined to that person</div>
+                </div>
+                <div class="ft-flow__wide">
+                    <span class="ft-flow__label">No</span>
+                    <div class="ft-flow__box">Do you know anyone on this tree?</div>
+                    <div class="ft-flow__split">
+                        <div>
+                            <span class="ft-flow__label">Yes</span>
+                            <div class="ft-flow__box">Who, and how are you related?<small>parent, child, spouse or sibling</small></div>
+                            <div class="ft-flow__box">"Is this you?"<small>only if the name matches someone</small></div>
+                            <div class="ft-flow__box ft-flow__box--done">A new person is added</div>
+                        </div>
+                        <div>
+                            <span class="ft-flow__label">No or not sure</span>
+                            <div class="ft-flow__box ft-flow__box--stop">Nothing is added</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p class="ft-flow__after"><strong>Skip for now</strong> at any question means they are asked again on a later visit.</p>
         <p class="ft-paths__tip">
             An older kind of story invite, about someone not yet on the tree, asks about that person first.
             New invites can't be sent that way.
@@ -97,11 +144,6 @@
                 <strong>Only four relationships.</strong> A grandchild, cousin or in-law has no honest answer and
                 may pick a wrong one, which changes the tree with no review.
             </li>
-            <li>
-                <strong>"Who are you?" lists anyone without an account,</strong> including people who have died.
-                Picking one lets the newcomer edit that record. Only the super-user can undo the choice.
-            </li>
-            <li><strong>"No" leads nowhere.</strong> The message says to link from Settings, but Settings has no such control.</li>
             <li>
                 <strong>Check after someone joins:</strong> Admin › Data check, and for the super-user the Audit log.
             </li>

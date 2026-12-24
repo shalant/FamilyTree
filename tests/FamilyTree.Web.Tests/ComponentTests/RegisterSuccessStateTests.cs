@@ -16,7 +16,7 @@ public class RegisterSuccessStateTests : ComponentTestBase
     }
 
     // Found live 2026-10-11 during the production smoke test: after "Create account" the
-    // success block ("You're all set!" + "Link to your tree") was rendered underneath the
+    // success block ("You're all set!" + the next-step button) was rendered underneath the
     // entire still-visible form, so on a shorter window the only next step sat below the
     // fold and read as cut off. The form is now replaced by the success block.
     [Fact]
@@ -34,7 +34,7 @@ public class RegisterSuccessStateTests : ComponentTestBase
         await ClickAsync(cut.Find("button.mud-button-filled"));
 
         cut.Markup.Should().Contain("You're all set!");
-        cut.Markup.Should().Contain("Link to your tree");
+        cut.Markup.Should().Contain("Find yourself on the tree");
         cut.FindAll("input[type=text],input[type=email],input[type=password]")
             .Where(i => i.GetAttribute("type") != "hidden")
             .Should().BeEmpty("the sign-up fields must not stay on screen above the next-step button");

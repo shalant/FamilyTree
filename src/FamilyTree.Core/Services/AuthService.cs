@@ -818,6 +818,11 @@ public class AuthService(
                 if (existingPerson is null)
                     return ServiceResponse<Guid?>.Fail("Selected person not found.");
 
+                // The link lets the account edit that record, so nobody claims someone who has died.
+                if (new FamilyTree.Shared.DTOs.Person.PersonDto { BirthDate = existingPerson.BirthDate, DeathDate = existingPerson.DeathDate }.IsDeceased)
+                    return ServiceResponse<Guid?>.Fail(
+                        $"{existingPerson.FirstName} {existingPerson.LastName} is recorded as having died.");
+
                 // IX_AspNetUsers_PersonId is a unique index — one Person can only ever be
                 // claimed by one account. Check before writing so a taken person surfaces a
                 // clear message instead of a raw DbUpdateException bubbling out of

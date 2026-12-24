@@ -46,7 +46,6 @@ public static class AuthFlowHelper
         await page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
 
         await Expect(page.GetByText("You're all set!")).ToBeVisibleAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Link to your tree →" }).ClickAsync();
 
         await Expect(page.GetByText("Are you already on this family tree?")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "No, I'm not" }).ClickAsync();
@@ -96,7 +95,6 @@ public static class AuthFlowHelper
         await page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
 
         await Expect(page.GetByText("You're all set!")).ToBeVisibleAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Link to your tree →" }).ClickAsync();
 
         await Expect(page.GetByText("Are you already on this family tree?")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "No, I'm not" }).ClickAsync();

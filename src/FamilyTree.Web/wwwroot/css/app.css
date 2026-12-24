@@ -3346,3 +3346,43 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
 .ft-paths__tip { font-size: 13px; margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--ft-green-600); }
 .ft-paths__tree ul { border-left: 2px solid var(--ft-line-border); }
 .ft-paths__risks { border: 1px solid var(--ft-green-600); }
+
+/* Flowcharts: boxes joined downward, branches side by side, stacked on a narrow screen. */
+.ft-flow { display: flex; flex-direction: column; align-items: center; margin-top: 12px; text-align: center; font-size: 14px; }
+.ft-flow div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ft-flow__box { display: block; border: 1px solid var(--ft-line-border); border-radius: 10px; padding: 8px 12px; background: var(--ft-surface-card); line-height: 1.35; }
+.ft-flow div.ft-flow__box { display: block; }
+.ft-flow__box small { display: block; font-size: 12px; color: var(--ft-gray-600); }
+.ft-flow__box--start { border: 2px solid var(--ft-green-600); font-weight: 600; }
+.ft-flow__box--done { background: color-mix(in srgb, var(--ft-green-600) 18%, var(--ft-surface-card)); border-color: var(--ft-green-600); }
+.ft-flow__box--ask { background: color-mix(in srgb, #e0a93b 22%, var(--ft-surface-card)); border-color: #e0a93b; }
+.ft-flow__box--stop { border-style: dashed; color: var(--ft-gray-600); }
+/* The line down into each box. */
+.ft-flow div.ft-flow__box + .ft-flow__box, .ft-flow div.ft-flow__box + .ft-flow__split,
+.ft-flow__label + .ft-flow__box { margin-top: 18px; position: relative; }
+.ft-flow div.ft-flow__box + .ft-flow__box::before, .ft-flow div.ft-flow__box + .ft-flow__split::before,
+.ft-flow__label + .ft-flow__box::before { content: ""; position: absolute; left: 50%; bottom: 100%; height: 18px; border-left: 2px solid var(--ft-green-600); }
+.ft-flow div.ft-flow__split { flex-direction: row; align-items: flex-start; align-self: stretch; gap: 12px; border-top: 2px solid var(--ft-green-600); padding-top: 8px; }
+.ft-flow__split > div { flex: 1; }
+.ft-flow__split > div.ft-flow__wide { flex: 2.2; }
+.ft-flow__split > div > .ft-flow__split { margin-top: 18px; }
+.ft-flow__label { font-size: 12px; font-weight: 700; color: var(--ft-green-800); }
+.ft-flow.ft-flow--lanes { flex-direction: row; align-items: flex-start; gap: 20px; }
+.ft-flow__lane { flex: 1; align-self: stretch; }
+.ft-paths ul.ft-flow__key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.ft-flow__key .ft-flow__box { padding: 3px 10px; }
+@media (max-width: 700px) {
+    .ft-flow.ft-flow--lanes { flex-direction: column; align-items: stretch; gap: 28px; }
+    .ft-flow div.ft-flow__split { gap: 8px; }
+    /* Three columns don't fit a phone: the second question's branches go under one another. */
+    .ft-flow__wide > .ft-flow__split { flex-direction: column !important; align-items: stretch !important; }
+    .ft-flow__split > div.ft-flow__wide { flex: 1.8; }
+}
+.ft-flow__after { margin: 16px 0 0; }
+
+/* The "who are you?" questions wear the welcome screen's hills and type. */
+.ft-welcome__view { display: block; width: 100%; height: 72px; margin-bottom: 12px; }
+.ft-welcome__question { font-family: Georgia, serif; font-style: italic; font-size: 1.35rem; line-height: 1.3; color: var(--ft-green-800); text-align: center; margin: 0 0 16px; }
+.ft-welcome__answers { display: flex; flex-direction: column; gap: 10px; }
+/* The page title takes focus after navigation for screen readers; it isn't a control, so no box. */
+h1[tabindex="-1"]:focus { outline: none; }
