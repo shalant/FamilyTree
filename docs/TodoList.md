@@ -28,7 +28,7 @@
 
 ---
 
-## Leaf motifs (2026-12-21, branch `feat/leaf-motifs`, not yet merged)
+## Leaf motifs (2026-12-21, #169, deployed)
 
 Inspired by the cut-paper board book in the design-inspiration note (principles only, none of its art; photos stay out of the repo). Four of the eight ideas in the "ArborKin: small upgrade ideas" artifact:
 
@@ -37,8 +37,8 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
 - **First-load zoom capped at 1.5x** (was 2.5x, `canvas-interaction.js`): a family of three or four filled the whole window. This affects the live site for small trees too.
 - **3. A welcome for the empty tree.** Bare trunk and one dashed leaf on the "Your family tree" empty state.
 - **7. A bird on birthdays.** `Birthday.IsToday` plus `.person-bird`, living people only, on the viewer's own date.
-- Checked in a real browser on the local dev tree (leaf shape, bird perch, empty-tree sketch). The loading leaves were checked in tests only, not seen animating. Not done: `SvgExportService` still draws photoless people as circles.
-- **Light breeze (own branch `feat/leaf-breeze`, 2026-12-21, not yet merged).** Every 20 seconds one generation's photoless leaves sway (`ftBreezeStart` in `ftUtils.js` adds `.ft-breeze-go` to one row, the next row the next time, round and round, so only one row ever moves). A gust crosses the row left to right over 6 seconds (`Breeze.Delays` sets `--b`); each leaf swings a few degrees on its stem (pivot at its bottom pointed corner), past rest and back, settling over 5s with a faint blur at the peaks (slowed and softened at the user's request, 2026-12-21; the ribbons are blurred 3.5px), with a soft brightening (the leaf's own green, `--ft-breeze-lift` toward white) that fades with it; each leaf's swing is 0.7 to 1.3 times the base angle by id (`--amp`). The leaf also leans slightly toward and away from the viewer (3D, `perspective(500px)`), and two faint twin ribbons (chosen by the user from five swoosh mock-ups) cross the row with the gust (`ftBreezeRibbons`, a short-lived overlay appended to the node container). A first try turned each leaf a quarter turn (z-axis flip); it read as a flip, not a breeze, so it was replaced. Never the focus person, off while the grow-in plays, when the tab is hidden and under reduced motion. Brightness only, no hue change, so it can't be read as meaning something. A first version ran every row on a staggered 20s CSS loop and, on a 12-row tree, had up to 14 leaves turning at once across several rows; the JS timer fixes that. Open questions: does it distract from reading the tree, and does an always-on animation cost battery or smoothness on a phone with a big tree? Decide after living with it; to remove, delete the `ft-breeze` block in `app.css` (the `--b` and `--tint` styles are harmless).
+- Checked in a real browser on the local dev tree (leaf shape, bird perch, empty-tree sketch). The loading leaves were checked in tests only, not seen animating. The SVG export got leaves later (#177).
+- **Light breeze (2026-12-21, #170, deployed).** Every 20 seconds one generation's photoless leaves sway (`ftBreezeStart` in `ftUtils.js` adds `.ft-breeze-go` to one row, the next row the next time, round and round, so only one row ever moves). A gust crosses the row left to right over 6 seconds (`Breeze.Delays` sets `--b`); each leaf swings a few degrees on its stem (pivot at its bottom pointed corner), past rest and back, settling over 5s with a faint blur at the peaks (slowed and softened at the user's request, 2026-12-21; the ribbons are blurred 3.5px), with a soft brightening (the leaf's own green, `--ft-breeze-lift` toward white) that fades with it; each leaf's swing is 0.7 to 1.3 times the base angle by id (`--amp`). The leaf also leans slightly toward and away from the viewer (3D, `perspective(500px)`), and two faint twin ribbons (chosen by the user from five swoosh mock-ups) cross the row with the gust (`ftBreezeRibbons`, a short-lived overlay appended to the node container). A first try turned each leaf a quarter turn (z-axis flip); it read as a flip, not a breeze, so it was replaced. Never the focus person, off while the grow-in plays, when the tab is hidden and under reduced motion. Brightness only, no hue change, so it can't be read as meaning something. A first version ran every row on a staggered 20s CSS loop and, on a 12-row tree, had up to 14 leaves turning at once across several rows; the JS timer fixes that. Open questions: does it distract from reading the tree, and does an always-on animation cost battery or smoothness on a phone with a big tree? Decide after living with it; to remove, delete the `ft-breeze` block in `app.css` (the `--b` and `--tint` styles are harmless).
 - Left for later from the same list: 4 seasons on the canvas, 5 night mode with a moon, 6 a tree that fills in, 8 hills behind the canvas.
 
 ## SVG export draws leaves (2026-12-21, branch `feat/svg-export-leaves`)
@@ -89,6 +89,43 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
       from 54 to 104 people. Branches stayed together (crossings 1, v2 had 4), but the sibling
       bar ran through their half-brother, existing people changed sides as generations were
       added, and a layout took about 1 s on the dev machine (v2 0.1 s). Fix the bar first.
+
+  **Looked at 2026-12-22, not fixed: needs a decision.** The router ranks "lies along another
+  line" above "passes through a person". Across the fixtures and 400 generated families,
+  sibling lines pass through people 65 times. Ranking people first cuts that to 1, but lines
+  on top of each other rise sharply (generated merged lines 475 to 631, realistic-ego-centred
+  0 to 2). Three middle rankings leave 19 to 54 and worsen crossings and merged lines. Adding
+  higher bar heights alone changed nothing. Nothing was changed, since each option fails the
+  ratchet. Worth trying next: choose all sets' heights together, not one set at a time. The
+  growth-test family wasn't saved, so this was measured on other families. Any fix lands in
+  `Timeline`; the family sees the frozen `TimelineBest` until a new version is cut.
+
+---
+
+## From a family call (2026-12-23)
+
+Questions a relative raised in a first hour-long call. They are worth answering for anyone invited.
+
+- [ ] **How does it compare with Ancestry?** Write a short, honest answer (FAQ or About): a private,
+      invite-only family tree with stories, not a records search or DNA service.
+- [ ] **Will it still be here in years?** The GEDCOM export (Dashboard) carries people, relationships
+      and biography notes, but **not stories or photos**, so a family can't yet take everything with
+      them. Add a full export (GEDCOM plus stories and photo files), and say in the FAQ what happens to
+      the data if the app is ever shut down. Database backups are still 7 days only (see the backups item).
+- [ ] **Mass GEDCOM import (the eventual goal).** Still off on purpose
+      (`docs/FutureFeatures/bulk-import-deactivated.md`, written before `TimelineLayoutEngine`; re-check
+      its reasons against that engine). The read-only "GEDCOM comparison tool" below is a safe first step.
+
+---
+
+## Test the layout on other families' data (2026-12-23)
+
+Entering people by hand finds edge cases, but only the shapes our own family has.
+
+- [ ] A converter from a GEDCOM file to a layout test fixture (`LayoutFixture` JSON), so a relative's
+      file can be drawn locally and checked **without importing it into the live tree**. Real files list
+      living people: output goes only in the gitignored `LayoutQuality/Fixtures/private/`, never into a
+      commit, chat or artifact. The next step toward mass import.
 
 ---
 
@@ -154,8 +191,7 @@ the family and add, end or remove relationships; may not delete people, moderate
       of all their stories? a link from Edit to it?) before building.
 - [x] **A photo can show more than one person** (2026-12-15, branch `feat/photo-multiple-people`). `MediaPeople`
       join table (migration `AddMediumPeople` backfills one row per photo), "Who's in it" on each photo tile, and
-      the design note `docs/FutureFeatures/photo-multiple-people.md`. Not merged or deployed yet: check the
-      migration on a copy of prod data first, confirm the rules in the note, then deploy.
+      the design note `docs/FutureFeatures/photo-multiple-people.md`. Since merged: `MediaPeople` is on `master`.
 - [ ] Offer the "who's in it" picker on the upload screen itself, not only after upload.
 
 ---
@@ -193,7 +229,7 @@ In order. Details are in the sections below.
 - [ ] Dismiss the six ImageSharp alerts as accepted risk.
 - [ ] README: reset-email cap, `/health`, HSTS.
 - [ ] Decide on `feat/photo-thumbnails` (pushed, no PR).
-- [ ] Rehearse the .NET 11 upgrade on a branch (see ".NET 11 upgrade rehearsal").
+- [x] Upgrade to .NET 11 (the projects target `net11.0` and are deployed; checked 2026-12-22).
 
 ---
 
@@ -375,6 +411,8 @@ submitted story without help. Then send Sarah's. Note where she stops, if she do
 ---
 
 ## .NET 11 upgrade rehearsal (planned 2026-12-12)
+
+**Done:** .NET 11 is live (noted 2026-12-22). The unticked steps below are the plan as written.
 
 Practice for the same upgrade at work. Little gain for ArborKin itself: .NET 11 is STS, .NET 10
 is LTS, and both are supported until 2028-11-14. Do it after the privacy page and Google
