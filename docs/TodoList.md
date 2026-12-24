@@ -148,6 +148,10 @@ The bar: a sceptical older relative starts using it because it is beautiful and 
 - [x] Night theme, after seeing it on the live tree (2026-12-23): the moon moved to the top left, and the
       teal leaf, which read as blue on navy, is olive in dark mode (branch `fix/night-moon-leaves`).
 
+- [x] Faint layered hills are the default background, day and night (2026-12-23, branch
+      `feat/hills-background`). Deliberately no sun, clouds, birds or cartoon trees: the mock-ups with them
+      read as a children's book. Keep scenery quiet; photos and lettering carry the character.
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
