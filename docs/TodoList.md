@@ -30,7 +30,10 @@
 - [x] "On this day" marks graduations and bar and bat mitzvahs of living people, when known to the day. The
       other kinds never come up unasked.
 - [x] The Data check reports an event dated before someone in it was born, or after they died.
-- [ ] Life events are not in the GEDCOM export yet.
+- [x] Life events are in the GEDCOM export (2026-12-24, branch `feat/gedcom-life-events`), on each person in
+      them, with the others named in the note. Graduations and bar and bat mitzvahs have their own tags; the
+      rest are general events, since GEDCOM's nearest tags would claim more than was recorded.
+- [x] Fixed on the way: a long note no longer gets a line break every 200 characters in the export.
 - [ ] Maybe: attach a story to an event. `Story.EventId` exists but nothing uses it or checks it.
 
 ---
