@@ -22,6 +22,7 @@ public abstract class ComponentTestBase : TestContext
     {
         // App services
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<IPersonService>(new FamilyTree.Web.Tests.ComponentTests.FakePersonService());   // a test that needs its own registers it after this
         Services.AddSingleton<IRelationshipService, UnusedRelationshipService>();
         Services.AddSingleton<ILifeEventService>(LifeEvents);
         Services.AddSingleton<IPlacementService>(Placement);

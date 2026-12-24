@@ -1,0 +1,137 @@
+@using FamilyTree.Shared.DTOs.Person
+
+@inject IDialogService DialogService
+
+@* The one way to choose a person from the tree in a form. It hands over whoever is picked and empties
+   itself; the form shows them as a chip. So the box never shows a name that isn't the one chosen, and
+   text that matched nobody stays put with a word about it. Until 2026-12-24 pressing Tab after typing
+   a name cleared it without saying anything, and clicking selected the text under the first letters
+   typed, which lost them. A click or typing opens the list; focus alone doesn't, because closing a
+   dialog puts focus back here and the list sprang open over the rest of the form. *@
+<div class="ft-person-picker">
+    <MudAutocomplete @ref="_box"
+                     T="PersonDto"
+                     MaxItems="Cap + 1"
+                     MoreItemsTemplate="@MoreNamesHint"
+                     SearchFunc="Search"
+                     ValueChanged="Picked"
+                     ToStringFunc="@(p => p is null || p.Id == Guid.Empty ? "" : p.FullName)"
+                     SelectOnActivation="false"
+                     OpenOnFocus="false"
+                     SelectValueOnTab="_tabPicks"
+                     CoerceText="false"
+                     OnBlur="Left"
+                     Placeholder="@Placeholder"
+                     Variant="Variant.Outlined"
+                     Margin="Margin.Dense"
+                     Dense="true"
+                     aria-label="@Label">
+        <ItemTemplate Context="p">
+            @if (p.Id == Guid.Empty)
+            {
+                <span class="ft-add-new">
+                    <MudIcon Icon="@Icons.Material.Outlined.PersonAddAlt" Size="Size.Small" />
+                    @(_typed.Length > 0 ? $"Add “{_typed}” as someone new" : "Add someone new")
+                </span>
+            }
+            else
+            {
+                @($"{p.FullName} ")
+                @if (p.Born is { } born)
+                {
+                    <span class="ft-pick-year">@born.Date.Year</span>
+                }
+            }
+        </ItemTemplate>
+    </MudAutocomplete>
+    @if (_unpicked)
+    {
+        <div class="ft-pick-hint" role="status">“@_typed” isn't chosen yet. Pick a name from the list@(Drafts is null ? "." : ", or add them as someone new.")</div>
+    }
+</div>
+
+@code {
+    /// <summary>Who can be picked.</summary>
+    [Parameter, EditorRequired] public IEnumerable<PersonDto> People { get; set; } = [];
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public EventCallback<PersonDto> OnPicked { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Search by name…";
+
+    /// <summary>Where someone new is kept until the form is saved. Null offers nobody new.</summary>
+    [Parameter] public PersonDrafts? Drafts { get; set; }
+    /// <summary>Everyone on the tree, to ask "is this them?" before adding someone new.</summary>
+    [Parameter] public IReadOnlyList<PersonDto> Everyone { get; set; } = [];
+    /// <summary>A likely last name for someone new, such as the parent's for a child.</summary>
+    [Parameter] public string? LastName { get; set; }
+    /// <summary>Ask how someone new is related. Not needed where the box itself says it, like Children.</summary>
+    [Parameter] public bool AskRelation { get; set; }
+
+    private const int Cap = 25;
+    private static readonly PersonDto NewPerson = new() { Id = Guid.Empty };
+
+    private MudAutocomplete<PersonDto>? _box;
+    private string _typed = "";
+    private bool _tabPicks;
+    private bool _unpicked;
+
+    private RenderFragment MoreNamesHint => @<div class="ft-more-names" style="padding:8px 16px; font-size:13px; color:var(--ft-text-muted);">Type to find more</div>;
+
+    // Name-start matches before mid-name ones, then alphabetically. All of them are returned: the
+    // list clips itself at MaxItems, which is how it knows to say there are more (found live 2026-11-27).
+    private Task<IEnumerable<PersonDto>> Search(string? value, CancellationToken _)
+    {
+        _typed = (value ?? "").Trim();
+        _unpicked = false;
+        var found = People
+            .Where(p => _typed.Length == 0 || p.FullName.Contains(_typed, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(p => _typed.Length > 0 && p.FullName.StartsWith(_typed, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(p => p.FullName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // Tab takes the name only when there is no doubt which one was meant.
+        _tabPicks = _typed.Length > 0 && found.Count > 0 &&
+            (found.Count == 1 || (found[0].FullName.Equals(_typed, StringComparison.OrdinalIgnoreCase) &&
+                                  !found[1].FullName.Equals(_typed, StringComparison.OrdinalIgnoreCase)));
+
+        // First in the full list, where it can be seen; after the matches once something is typed,
+        // so Enter takes a match.
+        if (Drafts is not null)
+            found.Insert(_typed.Length == 0 ? 0 : Math.Min(found.Count, Cap), NewPerson);
+        StateHasChanged();
+        return Task.FromResult<IEnumerable<PersonDto>>(found);
+    }
+
+    private void Left() => _unpicked = _typed.Length > 0;
+
+    private async Task Picked(PersonDto? person)
+    {
+        if (person is null) return;
+        var typed = _typed;
+        _typed = "";
+        _unpicked = _tabPicks = false;
+        if (_box is not null) await _box.ResetAsync();
+
+        if (person.Id == Guid.Empty)
+        {
+            person = await AddNewAsync(typed);
+            if (person is null) return;
+        }
+        await OnPicked.InvokeAsync(person);
+    }
+
+    private async Task<PersonDto?> AddNewAsync(string typed)
+    {
+        var words = typed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var dialog = await DialogService.ShowAsync<QuickAddPersonDialog>("Add someone new", new DialogParameters<QuickAddPersonDialog>
+        {
+            { d => d.FirstName, words.FirstOrDefault() ?? "" },
+            { d => d.LastName, words.Length > 1 ? words[1] : LastName ?? "" },
+            { d => d.Everyone, Everyone },
+            { d => d.AskRelation, AskRelation },
+        }, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+
+        return await dialog.Result is not { Canceled: false } result ? null
+            : result.Data is PersonUpsertDto added ? Drafts!.Add(added)
+            : result.Data as PersonDto;
+    }
+}

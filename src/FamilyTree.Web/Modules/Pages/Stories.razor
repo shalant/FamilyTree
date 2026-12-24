@@ -81,35 +81,17 @@
         <MudStack Spacing="3">
             @foreach (var story in _stories)
             {
-                <MudPaper Elevation="0" Class="pa-4"
-                          Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);
-                    border:0.5px solid var(--ft-line-border);">
-                    <div style="font-size:15px; font-weight:600; color:var(--ft-text-primary);">
-                        @story.Title
-                    </div>
-                    <div style="font-size:12px; color:var(--ft-gray-400); margin:4px 0 10px;">
-                        About
-                        @if (story.PersonId is { } pid && _peopleById.TryGetValue(pid, out var p))
-                        {
-                            <a style="color:var(--ft-green-600); cursor:pointer; text-decoration:none;"
-                               @onclick="@(() => Nav.NavigateTo($"/?view={pid}"))">@p.FullName</a>
-                        }
-                        else
-                        {
-                            <span>@(story.UnlinkedPersonName ?? "someone not yet in the tree")</span>
-                        }
-                        @foreach (var other in story.AlsoAboutIds.Where(_peopleById.ContainsKey))
-                        {
-                            <text>, </text><a style="color:var(--ft-green-600); cursor:pointer; text-decoration:none;"
-                               @onclick="@(() => Nav.NavigateTo($"/?view={other}"))">@_peopleById[other].FullName</a>
-                        }
-                        · by @(story.AuthorDisplayName ?? story.AuthorName ?? "Unknown")
+                @* The whole card is the link; the people in it are links on the story's own page. *@
+                <a class="ft-story-card" href="/stories/@story.Id" @key="story.Id">
+                    <h2 class="ft-story-card__title">@story.Title</h2>
+                    <div class="ft-story-meta">
+                        About @StoryWords.About(story, _peopleById)
+                        · by @StoryWords.By(story)
                         · @story.CreatedAt.ToLocalTime().ToString("d MMM yyyy")
                     </div>
-                    <p style="font-size:14px; color:var(--ft-gray-600); line-height:1.6; margin:0; white-space:pre-wrap;">
-                        @story.Body
-                    </p>
-                </MudPaper>
+                    <p class="ft-story-card__start">@story.Body</p>
+                    <span class="ft-story-card__more">Read the story</span>
+                </a>
             }
         </MudStack>
     }
@@ -153,11 +135,10 @@
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         var result = await dialog.Result;
 
-        if (result is { Canceled: false })
+        if (result is { Canceled: false, Data: StoryDto added })
         {
             Toast.Success("Story added");
-            var refreshed = await StoryService.GetAllApprovedAsync();
-            if (refreshed.Success) _stories = refreshed.Data!;
+            Nav.NavigateTo($"/stories/{added.Id}");
         }
     }
 }

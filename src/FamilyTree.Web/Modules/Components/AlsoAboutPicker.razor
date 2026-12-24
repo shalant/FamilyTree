@@ -1,15 +1,17 @@
 @using FamilyTree.Shared.DTOs.Person
-@using MudBlazor
 
-<MudSelect T="Guid" Label="@Label" MultiSelection="true"
-           SelectedValues="Selected" SelectedValuesChanged="Changed"
-           MultiSelectionTextFunc="@(_ => string.Join(", ", Selected.Select(Name)))"
-           Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
-    @foreach (var p in People.Where(p => p.Id != MainPersonId).OrderBy(p => p.FullName, StringComparer.OrdinalIgnoreCase))
+@* Several people from the tree, chosen one at a time. It was a MudSelect listing the whole family,
+   which couldn't be searched and was seen drawn with its outline over the box below (2026-12-24). *@
+<div class="mb-3">
+    <div class="ft-field-label">@Label</div>
+    <PersonPicker Label="@Label" Drafts="Drafts" Everyone="Everyone" AskRelation="true" OnPicked="Add"
+                  People="@Everyone.Where(p => p.Id != MainPersonId && !Value.Contains(p.Id))" />
+    @foreach (var person in Value.Select(id => Everyone.FirstOrDefault(p => p.Id == id)).OfType<PersonDto>())
     {
-        <MudSelectItem T="Guid" Value="p.Id">@p.FullName</MudSelectItem>
+        <PersonChip @key="person.Id" Person="person" New="@(Drafts?.IsUnsaved(person.Id) == true)"
+                    OnRemove="@(() => ValueChanged.InvokeAsync([.. Value.Where(id => id != person.Id)]))" />
     }
-</MudSelect>
+</div>
 
 @code {
     [Parameter, EditorRequired] public List<PersonDto> People { get; set; } = [];
@@ -17,10 +19,11 @@
     [Parameter] public Guid? MainPersonId { get; set; }
     [Parameter] public List<Guid> Value { get; set; } = [];
     [Parameter] public EventCallback<List<Guid>> ValueChanged { get; set; }
+    /// <summary>Shared with the rest of the form, which saves them.</summary>
+    [Parameter] public PersonDrafts? Drafts { get; set; }
 
-    private IReadOnlyCollection<Guid> Selected => Value;
+    private List<PersonDto> Everyone => [.. People, .. Drafts?.People ?? []];
 
-    private Task Changed(IReadOnlyCollection<Guid>? ids) => ValueChanged.InvokeAsync([.. ids ?? []]);
-
-    private string Name(Guid id) => People.FirstOrDefault(p => p.Id == id)?.FullName ?? "";
+    private Task Add(PersonDto person) =>
+        person.Id == MainPersonId || Value.Contains(person.Id) ? Task.CompletedTask : ValueChanged.InvokeAsync([.. Value, person.Id]);
 }

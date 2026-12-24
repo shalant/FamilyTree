@@ -47,12 +47,52 @@ public class StoriesPageTests : ComponentTestBase
         cut.FindAll("button").Should().ContainSingle(b => b.TextContent.Contains("Add story"));
     }
 
+    [Fact]
+    public void EachStory_LinksToItsOwnPage()
+    {
+        var story = new StoryDto { Id = Guid.NewGuid(), Title = "The red bicycle", Body = "It had no brakes", UnlinkedPersonName = "Victor" };
+        _stories.Approved.Add(story);
+
+        var card = RenderComponent<Stories>().Find("a.ft-story-card");
+
+        card.GetAttribute("href").Should().Be($"/stories/{story.Id}");
+        card.TextContent.Should().Contain("The red bicycle").And.Contain("About Victor");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StoryPage_OffersEditing_OnlyToWhoeverWroteIt(bool wroteIt)
+    {
+        CurrentUser.UserId = Guid.NewGuid();
+        var story = new StoryDto { Id = Guid.NewGuid(), Title = "The red bicycle", Body = "It had no brakes", AuthorId = wroteIt ? CurrentUser.UserId : Guid.NewGuid() };
+        _stories.Approved.Add(story);
+
+        var cut = RenderComponent<StoryDetail>(p => p.Add(d => d.Id, story.Id));
+
+        cut.Find("h1").TextContent.Should().Be("The red bicycle");
+        cut.FindAll("button").Any(b => b.TextContent.Contains("Edit story")).Should().Be(wroteIt);
+    }
+
+    [Fact]
+    public void StoryPage_ForAStoryThatIsGone_SaysSo()
+    {
+        var cut = RenderComponent<StoryDetail>(p => p.Add(d => d.Id, Guid.NewGuid()));
+
+        cut.Markup.Should().Contain("isn't here any more");
+        cut.Find("a[href='/stories']").Should().NotBeNull();
+    }
+
     private sealed class FakeStoryService : IStoryService
     {
         public List<StoryDto> Approved { get; } = [];
 
         public Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
             => Task.FromResult(ServiceResponse<List<Guid>>.Ok([]));
+        public Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult(Approved.FirstOrDefault(s => s.Id == id) is { } story
+                ? ServiceResponse<StoryDto>.Ok(story)
+                : ServiceResponse<StoryDto>.Fail("That story isn't here any more."));
         public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default)
             => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(Approved));
 

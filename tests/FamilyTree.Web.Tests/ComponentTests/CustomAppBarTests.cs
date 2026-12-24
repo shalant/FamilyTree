@@ -90,14 +90,21 @@ public class CustomAppBarTests : ComponentTestBase
 
 class FakePersonService : IPersonService
 {
+    public List<PersonDto> OnTheTree { get; set; } = [];
     public Task<ServiceResponse<List<PersonDto>>> GetAllAsync(CancellationToken ct = default)
-        => Task.FromResult(ServiceResponse<List<PersonDto>>.Ok([]));
+        => Task.FromResult(ServiceResponse<List<PersonDto>>.Ok(OnTheTree));
     public Task<ServiceResponse<List<PersonDto>>> GetAllForUserAsync(Guid userId, CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<PersonDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
         => throw new NotImplementedException();
+    public List<PersonUpsertDto> Created { get; } = [];
+    public string? RefuseCreate { get; set; }
     public Task<ServiceResponse<PersonDto>> CreateAsync(PersonUpsertDto dto, CancellationToken ct = default)
-        => throw new NotImplementedException();
+    {
+        if (RefuseCreate is not null) return Task.FromResult(ServiceResponse<PersonDto>.Fail(RefuseCreate));
+        Created.Add(dto);
+        return Task.FromResult(ServiceResponse<PersonDto>.Ok(new() { Id = Guid.NewGuid(), FirstName = dto.FirstName, LastName = dto.LastName }));
+    }
     public Task<ServiceResponse<PersonDto>> UpdateAsync(Guid id, PersonUpsertDto dto, CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<FamilyTree.Shared.Enums.PersonEditAccess>> GetEditAccessAsync(Guid id, CancellationToken ct = default)

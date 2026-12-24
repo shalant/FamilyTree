@@ -2,13 +2,12 @@
 @using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Shared.DTOs.StoryInvite
 @using FamilyTree.Web.Services
-@using Microsoft.JSInterop
 @using MudBlazor
 
 @inject IStoryInviteService StoryInviteService
 @inject NavigationManager Nav
 @inject ToastService Toast
-@inject IJSRuntime JS
+@inject IPersonService PersonService
 
 <MudDialog>
     <DialogContent>
@@ -33,45 +32,17 @@
         {
             <div class="ft-field-label">Who is the story about?</div>
 
-            <MudAutocomplete @ref="_personAc"
-                              T="PersonDto"
-                              MaxItems="25"
-                              SearchFunc="SearchPeople"
-                              ValueChanged="SelectPerson"
-                              ToStringFunc="@(p => p?.FullName ?? "")"
-                              Placeholder="Search by name…"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Dense="true"
-                              Class="mb-1">
-                <ItemTemplate Context="p">
-                    @if (p.Id == Guid.Empty)
-                    {
-                        <div style="display:flex; align-items:center; gap:6px; color:var(--ft-green-600);">
-                            <MudIcon Icon="@Icons.Material.Outlined.PersonAddAlt" Style="font-size:16px;" />
-                            <span>Add someone new…</span>
-                        </div>
-                    }
-                    else
-                    {
-                        @p.FullName
-                    }
-                </ItemTemplate>
-            </MudAutocomplete>
-
-            @if (_selectedPerson is null)
-            {
-                <div style="font-size:12px; color:var(--ft-gray-400); line-height:1.5; margin-bottom:12px;">
-                    They need to be on the tree first — search above, or pick
-                    "Add someone new…" to add them, then come back and search for them here.
-                </div>
-            }
-            else
-            {
-                <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-                    @_selectedPerson.FullName
-                </MudAlert>
-            }
+            <div class="mb-3">
+                @if (_selectedPerson is null)
+                {
+                    <PersonPicker Label="Who is the story about?" People="Everyone" Everyone="Everyone" Drafts="_drafts"
+                                  AskRelation="true" OnPicked="@(p => { _selectedPerson = p; _error = null; })" />
+                }
+                else
+                {
+                    <PersonChip Person="_selectedPerson" New="_drafts.IsUnsaved(_selectedPerson.Id)" OnRemove="@(() => _selectedPerson = null)" />
+                }
+            </div>
 
             @if (PersonId.HasValue)
             {
@@ -122,47 +93,18 @@
     [Parameter] public string? PersonName { get; set; }
     [Parameter] public List<PersonDto> AllPeople { get; set; } = [];
 
-    private static readonly PersonDto _addNewPersonOption = new() { Id = Guid.Empty };
-
-    private MudAutocomplete<PersonDto>? _personAc;
+    private readonly PersonDrafts _drafts = new();
+    private List<PersonDto> Everyone => [.. AllPeople, .. _drafts.People];
     private PersonDto? _selectedPerson;
-    private string _lastSearchText = "";
     private string _email = "";
     private string _note = "";
     private string? _error;
     private bool _sending;
     private bool _choosingOther;
 
-    private Task<IEnumerable<PersonDto>> SearchPeople(string value, CancellationToken _)
-    {
-        _lastSearchText = value;
-        // Ordered by relevance and capped generously rather than at 8 — a family with
-        // more than a handful of same-surname members used to silently hide anyone
-        // past the 8th match with no indication more existed.
-        IEnumerable<PersonDto> matches = string.IsNullOrWhiteSpace(value)
-            ? AllPeople.OrderBy(p => p.FullName, StringComparer.OrdinalIgnoreCase)
-            : AllPeople.Where(p => p.FullName.Contains(value, StringComparison.OrdinalIgnoreCase))
-                       .OrderByDescending(p => p.FullName.StartsWith(value, StringComparison.OrdinalIgnoreCase))
-                       .ThenBy(p => p.FullName, StringComparer.OrdinalIgnoreCase);
-        return Task.FromResult<IEnumerable<PersonDto>>([_addNewPersonOption, .. matches.Take(25)]);
-    }
-
-    private async Task SelectPerson(PersonDto? person)
-    {
-        if (person is null) return;
-
-        if (person.Id == Guid.Empty)
-        {
-            var url = $"/people/add?name={Uri.EscapeDataString(_lastSearchText)}";
-            await JS.InvokeVoidAsync("open", url, "_blank");
-            return;
-        }
-
-        _selectedPerson = person;
-    }
-
     private async Task Send()
     {
+        if (_sending) return;
         _error = null;
 
         if (string.IsNullOrWhiteSpace(_email))
@@ -184,10 +126,18 @@
 
         if (personId is null)
         {
-            _error = "Please select who this story is about — if they're not listed, add them to the tree first via \"Add someone new…\".";
-            Toast.Error("Add this person to the tree first, then search for them here.");
+            _error = "Choose who the story is about, or add them as someone new.";
             StateHasChanged();
             return;
+        }
+
+        _sending = true;
+        if (!usingPresetPerson)
+        {
+            _error = await _drafts.SaveAsync(PersonService, [personId.Value],
+                (_, saved) => _selectedPerson = _drafts.People.First(p => p.Id == saved));
+            if (_error is not null) { _sending = false; return; }
+            personId = _selectedPerson!.Id;
         }
 
         var dto = new StoryInviteCreateDto
@@ -197,7 +147,6 @@
             PersonalNote = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim(),
         };
 
-        _sending = true;
         StateHasChanged();
         var result = await StoryInviteService.CreateInviteAsync(dto, Nav.BaseUri);
         _sending = false;

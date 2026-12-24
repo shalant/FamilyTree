@@ -4,22 +4,26 @@
 @using MudBlazor
 
 @inject IStoryService StoryService
+@inject IPersonService PersonService
 @inject IDialogService DialogService
 
 <MudDialog>
     <DialogContent>
         @if (PersonId is not null)
         {
-            <AlsoAboutPicker People="People" MainPersonId="PersonId" @bind-Value="_alsoAbout" />
+            <AlsoAboutPicker People="People" MainPersonId="PersonId" @bind-Value="_alsoAbout" Drafts="_drafts" />
         }
         <MudTextField @bind-Value="_dto.Title"
                        Label="Title"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
                        MaxLength="300"
                        Immediate="true"
                        Class="mb-3" />
         <MudTextField @bind-Value="_dto.Body"
                        Label="Story"
                        Lines="8"
+                       Variant="Variant.Outlined"
                        MaxLength="10000"
                        Immediate="true" />
         @if (!string.IsNullOrWhiteSpace(_error))
@@ -54,6 +58,7 @@
     [Parameter] public List<Guid> InitialAlsoAbout { get; set; } = [];
 
     private List<Guid> _alsoAbout = [];
+    private readonly PersonDrafts _drafts = new();
 
     private readonly StoryUpsertDto _dto = new();
     private string? _error;
@@ -76,9 +81,10 @@
             return;
         }
 
-        _dto.AlsoAboutIds = PersonId is null ? null : _alsoAbout;
-
         _saving = true;
+        _error = await _drafts.SaveAsync(PersonService, _alsoAbout, (draft, saved) => _alsoAbout[_alsoAbout.IndexOf(draft)] = saved);
+        if (_error is not null) { _saving = false; return; }
+        _dto.AlsoAboutIds = PersonId is null ? null : _alsoAbout;
         var result = await StoryService.UpdateAsync(StoryId, _dto);
         _saving = false;
 

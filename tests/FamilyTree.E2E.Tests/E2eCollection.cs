@@ -31,3 +31,7 @@ public class E2eInviteOnlyCollection : ICollectionFixture<InviteOnlyAppFixture>;
 // Its own app process, because its five sign-ins are all that /auth/do-login allows.
 [CollectionDefinition("E2E-Placement")]
 public class E2ePlacementCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Writing and reading stories: one sign-in per test, kept off the full collections above.
+[CollectionDefinition("E2E-Stories")]
+public class E2eStoriesCollection : ICollectionFixture<InviteOnlyAppFixture>;

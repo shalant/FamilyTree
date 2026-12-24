@@ -199,6 +199,7 @@ class FakeStoryServiceForRegister : IStoryService
         => throw new NotImplementedException();
     public Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
         => Task.FromResult(ServiceResponse<List<Guid>>.Ok([]));
+    public Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default)

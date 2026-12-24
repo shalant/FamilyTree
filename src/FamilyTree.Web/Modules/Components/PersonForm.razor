@@ -6,6 +6,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using MudBlazor
 
+@inject IPersonService PersonService
 @inject IRelationshipService RelationshipService
 @inject IMediumService MediumService
 @inject IJSRuntime JS
@@ -330,73 +331,23 @@
             <!-- Parents -->
             <div>
                 <div class="ft-field-label">Parents</div>
-
-                <MudAutocomplete @ref="_parentAc"
-                                 T="PersonDto"
-                                 MaxItems="RelationshipSearchCap"
-                                 MoreItemsTemplate="@MoreNamesHint"
-                                 SearchFunc="SearchParents"
-                                 ValueChanged="AddParent"
-                                 ToStringFunc="@(p => p?.FullName ?? "")"
-                                 Placeholder="Search by name…"
-                                 Variant="Variant.Outlined"
-                                 Dense="true" />
-
-                <MudChipSet T="string">
-                    @foreach (var id in _parentIds)
-                    {
-                        var person = AllPeople.FirstOrDefault(p => p.Id == id);
-                        if (person is not null)
-                        {
-                            <MudChip T="string" OnClose="@(() => RemoveParent(id))"
-                                     Style="background:var(--ft-green-50); color:var(--ft-green-800);">
-                                @person.FullName
-                                @if (person.BirthDate.HasValue)
-                                {
-                                    <span style="opacity:0.6; margin-left:4px;">
-                                        @person.BirthDate.Value.Year
-                                    </span>
-                                }
-                            </MudChip>
-                        }
-                    }
-                </MudChipSet>
+                <PersonPicker Label="Parents" People="@Choices(_parentIds)" Everyone="@Everyone" Drafts="_drafts"
+                              OnPicked="@(p => _parentIds.Add(p.Id))" />
+                @foreach (var person in _parentIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _parentIds.Remove(person.Id))" />
+                }
             </div>
 
             <!-- Spouses -->
             <div>
                 <div class="ft-field-label">Spouses / partners</div>
-
-                <MudAutocomplete @ref="_spouseAc"
-                                 T="PersonDto"
-                                 MaxItems="RelationshipSearchCap"
-                                 MoreItemsTemplate="@MoreNamesHint"
-                                 SearchFunc="SearchSpouses"
-                                 ValueChanged="AddSpouse"
-                                 ToStringFunc="@(p => p?.FullName ?? "")"
-                                 Placeholder="Search by name…"
-                                 Variant="Variant.Outlined"
-                                 Dense="true" />
-
-                <MudChipSet T="string">
-                    @foreach (var id in _spouseIds)
-                    {
-                        var person = AllPeople.FirstOrDefault(p => p.Id == id);
-                        if (person is not null)
-                        {
-                            <MudChip T="string" OnClose="@(() => RemoveSpouse(id))"
-                                     Style="background:var(--ft-green-50); color:var(--ft-green-800);">
-                                @person.FullName
-                                @if (person.BirthDate.HasValue)
-                                {
-                                    <span style="opacity:0.6; margin-left:4px;">
-                                        @person.BirthDate.Value.Year
-                                    </span>
-                                }
-                            </MudChip>
-                        }
-                    }
-                </MudChipSet>
+                <PersonPicker Label="Spouses / partners" People="@Choices(_spouseIds)" Everyone="@Everyone" Drafts="_drafts"
+                              OnPicked="@(p => _spouseIds.Add(p.Id))" />
+                @foreach (var person in _spouseIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _spouseIds.Remove(person.Id))" />
+                }
 
                 @foreach (var id in _spouseIds.Where(id => Find(id) is not null))
                 {
@@ -411,37 +362,12 @@
             <!-- Former partners -->
             <div>
                 <div class="ft-field-label">Former partners</div>
-
-                <MudAutocomplete @ref="_formerSpouseAc"
-                                 T="PersonDto"
-                                 MaxItems="RelationshipSearchCap"
-                                 MoreItemsTemplate="@MoreNamesHint"
-                                 SearchFunc="SearchFormerSpouses"
-                                 ValueChanged="AddFormerSpouse"
-                                 ToStringFunc="@(p => p?.FullName ?? "")"
-                                 Placeholder="Search by name…"
-                                 Variant="Variant.Outlined"
-                                 Dense="true" />
-
-                <MudChipSet T="string">
-                    @foreach (var id in _formerSpouseIds)
-                    {
-                        var person = AllPeople.FirstOrDefault(p => p.Id == id);
-                        if (person is not null)
-                        {
-                            <MudChip T="string" OnClose="@(() => RemoveFormerSpouse(id))"
-                                     Style="background:var(--ft-gray-100); color:var(--ft-gray-600);">
-                                @person.FullName
-                                @if (person.BirthDate.HasValue)
-                                {
-                                    <span style="opacity:0.6; margin-left:4px;">
-                                        @person.BirthDate.Value.Year
-                                    </span>
-                                }
-                            </MudChip>
-                        }
-                    }
-                </MudChipSet>
+                <PersonPicker Label="Former partners" People="@Choices(_formerSpouseIds, _spouseIds)" Everyone="@Everyone" Drafts="_drafts"
+                              OnPicked="@(p => _formerSpouseIds.Add(p.Id))" />
+                @foreach (var person in _formerSpouseIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" Muted="true" OnRemove="@(() => _formerSpouseIds.Remove(person.Id))" />
+                }
 
                 @foreach (var id in _formerSpouseIds.Where(id => Find(id) is not null))
                 {
@@ -456,75 +382,29 @@
             <!-- Siblings -->
             <div>
                 <div class="ft-field-label">Siblings</div>
-
-                <MudAutocomplete @ref="_siblingAc"
-                                 T="PersonDto"
-                                 MaxItems="RelationshipSearchCap"
-                                 MoreItemsTemplate="@MoreNamesHint"
-                                 SearchFunc="SearchSiblings"
-                                 ValueChanged="AddSibling"
-                                 ToStringFunc="@(p => p?.FullName ?? "")"
-                                 Placeholder="Search by name…"
-                                 Variant="Variant.Outlined"
-                                 Dense="true" />
-
-                <MudChipSet T="string">
-                    @foreach (var id in _siblingIds)
-                    {
-                        var person = AllPeople.FirstOrDefault(p => p.Id == id);
-                        if (person is not null)
-                        {
-                            <MudChip T="string" OnClose="@(() => RemoveSibling(id))"
-                                     Style="background:var(--ft-green-50); color:var(--ft-green-800);">
-                                @person.FullName
-                                @if (person.BirthDate.HasValue)
-                                {
-                                    <span style="opacity:0.6; margin-left:4px;">
-                                        @person.BirthDate.Value.Year
-                                    </span>
-                                }
-                            </MudChip>
-                        }
-                    }
-                </MudChipSet>
+                <PersonPicker Label="Siblings" People="@Choices(_siblingIds)" Everyone="@Everyone" Drafts="_drafts"
+                              LastName="@_lastName" OnPicked="@(p => _siblingIds.Add(p.Id))" />
+                @foreach (var person in _siblingIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _siblingIds.Remove(person.Id))" />
+                }
             </div>
 
-            <!-- Children — full width -->
+            <!-- Children: full width -->
             <div style="grid-column:1/-1;">
                 <div class="ft-field-label">Children</div>
-
-                <MudAutocomplete @ref="_childAc"
-                                 T="PersonDto"
-                                 MaxItems="RelationshipSearchCap"
-                                 MoreItemsTemplate="@MoreNamesHint"
-                                 SearchFunc="SearchChildren"
-                                 ValueChanged="AddChild"
-                                 ToStringFunc="@(p => p?.FullName ?? "")"
-                                 Placeholder="Search by name…"
-                                 Variant="Variant.Outlined"
-                                 Dense="true" />
-
-                <MudChipSet T="string">
-                    @foreach (var id in _childIds)
-                    {
-                        var person = AllPeople.FirstOrDefault(p => p.Id == id);
-                        if (person is not null)
-                        {
-                            <MudChip T="string" OnClose="@(() => RemoveChild(id))"
-                                     Style="background:var(--ft-green-50); color:var(--ft-green-800);">
-                                @person.FullName
-                                @if (person.BirthDate.HasValue)
-                                {
-                                    <span style="opacity:0.6; margin-left:4px;">
-                                        @person.BirthDate.Value.Year
-                                    </span>
-                                }
-                            </MudChip>
-                        }
-                    }
-                </MudChipSet>
+                <PersonPicker Label="Children" People="@Choices(_childIds)" Everyone="@Everyone" Drafts="_drafts"
+                              LastName="@_lastName" OnPicked="@(p => _childIds.Add(p.Id))" />
+                @foreach (var person in _childIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _childIds.Remove(person.Id))" />
+                }
             </div>
 
+            @if (UsedDrafts.Any())
+            {
+                <div class="ft-relationships-hint" style="grid-column:1/-1;">People marked "new" join the tree when you save.</div>
+            }
         </div>
         }
     </MudPaper>
@@ -638,12 +518,20 @@
     private HashSet<Guid> _siblingIds = [];
     private HashSet<Guid> _childIds = [];
 
-    // autocomplete refs — needed to reset after each selection
-    private MudAutocomplete<PersonDto>? _parentAc;
-    private MudAutocomplete<PersonDto>? _spouseAc;
-    private MudAutocomplete<PersonDto>? _formerSpouseAc;
-    private MudAutocomplete<PersonDto>? _siblingAc;
-    private MudAutocomplete<PersonDto>? _childAc;
+    // People added from a dropdown's "Add someone new", until Save puts them on the tree.
+    private readonly PersonDrafts _drafts = new();
+    private List<PersonDto> Everyone => [.. AllPeople.Where(p => p.Id != EditingId), .. _drafts.People];
+    private IEnumerable<HashSet<Guid>> Links => [_parentIds, _spouseIds, _formerSpouseIds, _siblingIds, _childIds];
+    private IEnumerable<Guid> UsedDrafts => Links.SelectMany(ids => ids).Where(_drafts.IsUnsaved);
+    private IEnumerable<PersonDto> Choices(params HashSet<Guid>[] taken) => Everyone.Where(p => !taken.Any(ids => ids.Contains(p.Id)));
+
+    private void ReplaceDraft(Guid draft, Guid saved)
+    {
+        foreach (var ids in Links)
+            if (ids.Remove(draft)) ids.Add(saved);
+        if (_weddings.Remove(draft, out var married)) _weddings[saved] = married;
+        _weddingFields.Remove(draft);
+    }
 
     // ── photo state ────────────────────────────────────────────────
     private record PendingPhoto(string FileName, string MimeType, byte[] Data, string DataUrl);
@@ -900,91 +788,6 @@
         return new PendingUploadResult(primaryId, failures);
     }
 
-    // ── relationship search ────────────────────────────────────────
-    // Ordered by relevance (name-start matches before mid-name matches, then
-    // alphabetically). Every match is returned: each <MudAutocomplete> clips the list to
-    // MaxItems itself, which is how it knows to say there are more. Truncating here made a
-    // later name look as if it didn't exist (found live 2026-11-27).
-    private static IEnumerable<PersonDto> FilterPeople(IEnumerable<PersonDto> people, string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return people.OrderBy(p => p.FullName, StringComparer.OrdinalIgnoreCase);
-
-        return people
-            .Where(p => p.FullName.Contains(value, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(p => p.FullName.StartsWith(value, StringComparison.OrdinalIgnoreCase))
-            .ThenBy(p => p.FullName, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private const int RelationshipSearchCap = 25;
-
-    private RenderFragment MoreNamesHint => @<div class="ft-more-names" style="padding:8px 16px; font-size:13px; color:var(--ft-text-muted);">Type to find more</div>;
-
-    private Task<IEnumerable<PersonDto>> SearchParents(string value, CancellationToken _) =>
-        Task.FromResult(FilterPeople(
-            AllPeople.Where(p => p.Id != EditingId && !_parentIds.Contains(p.Id)), value));
-
-    private async Task AddParent(PersonDto? person)
-    {
-        if (person is null) return;
-        _parentIds.Add(person.Id);
-        if (_parentAc is not null) await _parentAc.ResetAsync();
-    }
-
-    private void RemoveParent(Guid id) => _parentIds.Remove(id);
-
-    private Task<IEnumerable<PersonDto>> SearchSpouses(string value, CancellationToken _) =>
-        Task.FromResult(FilterPeople(
-            AllPeople.Where(p => p.Id != EditingId && !_spouseIds.Contains(p.Id)), value));
-
-    private async Task AddSpouse(PersonDto? person)
-    {
-        if (person is null) return;
-        _spouseIds.Add(person.Id);
-        if (_spouseAc is not null) await _spouseAc.ResetAsync();
-    }
-
-    private void RemoveSpouse(Guid id) => _spouseIds.Remove(id);
-
-    private Task<IEnumerable<PersonDto>> SearchFormerSpouses(string value, CancellationToken _) =>
-        Task.FromResult(FilterPeople(
-            AllPeople.Where(p => p.Id != EditingId && !_formerSpouseIds.Contains(p.Id) && !_spouseIds.Contains(p.Id)), value));
-
-    private async Task AddFormerSpouse(PersonDto? person)
-    {
-        if (person is null) return;
-        _formerSpouseIds.Add(person.Id);
-        if (_formerSpouseAc is not null) await _formerSpouseAc.ResetAsync();
-    }
-
-    private void RemoveFormerSpouse(Guid id) => _formerSpouseIds.Remove(id);
-
-    private Task<IEnumerable<PersonDto>> SearchSiblings(string value, CancellationToken _) =>
-        Task.FromResult(FilterPeople(
-            AllPeople.Where(p => p.Id != EditingId && !_siblingIds.Contains(p.Id)), value));
-
-    private async Task AddSibling(PersonDto? person)
-    {
-        if (person is null) return;
-        _siblingIds.Add(person.Id);
-        if (_siblingAc is not null) await _siblingAc.ResetAsync();
-    }
-
-    private void RemoveSibling(Guid id) => _siblingIds.Remove(id);
-
-    private Task<IEnumerable<PersonDto>> SearchChildren(string value, CancellationToken _) =>
-        Task.FromResult(FilterPeople(
-            AllPeople.Where(p => p.Id != EditingId && !_childIds.Contains(p.Id)), value));
-
-    private async Task AddChild(PersonDto? person)
-    {
-        if (person is null) return;
-        _childIds.Add(person.Id);
-        if (_childAc is not null) await _childAc.ResetAsync();
-    }
-
-    private void RemoveChild(Guid id) => _childIds.Remove(id);
-
     // ── initials ───────────────────────────────────────────────────
     // _firstName/_lastName are live, still-being-typed form fields (unlike the
     // other Initials computations in this codebase, which read already-saved,
@@ -1016,8 +819,8 @@
         if (_birthField is { HasError: true } || _deathField is { HasError: true } ||
             CurrentPartners.Any(id => _weddingFields.GetValueOrDefault(id) is { HasError: true })) return;
 
-        var dto = BuildDto();
-        if (!PassesPlausibilityCheck(dto))
+        if (_saving) return;
+        if (!PassesPlausibilityCheck(BuildDto()))
         {
             StateHasChanged();
             return;
@@ -1026,7 +829,12 @@
         _saving = true;
         try
         {
-            await OnSubmit.InvokeAsync(dto);
+            if (await _drafts.SaveAsync(PersonService, UsedDrafts, ReplaceDraft) is { } failure)
+            {
+                Toast.Error(failure);
+                return;
+            }
+            await OnSubmit.InvokeAsync(BuildDto());
         }
         finally
         {
@@ -1105,7 +913,7 @@
     private bool WarningsAwaitConfirmation =>
         _plausibilityWarnings.Count > 0 && _acknowledgedWarnings == string.Join("\n", _plausibilityWarnings);
 
-    private PersonDto? Find(Guid id) => AllPeople.FirstOrDefault(p => p.Id == id);
+    private PersonDto? Find(Guid id) => AllPeople.Concat(_drafts.People).FirstOrDefault(p => p.Id == id);
 
     private static LifeDates ToLifeDates(PersonDto p) => new(p.FullName, p.Born, p.Died, p.Gender);
 

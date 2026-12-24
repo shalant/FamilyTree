@@ -1,0 +1,108 @@
+@page "/stories/{Id:guid}"
+@rendermode InteractiveServer
+
+@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Shared.DTOs.Story
+@using FamilyTree.Web.Modules.Components
+
+@inject IStoryService StoryService
+@inject IPersonService PersonService
+@inject ICurrentUserService CurrentUser
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+@inject ToastService Toast
+
+<PageTitle>@(_story?.Title ?? "Story") — ArborKin</PageTitle>
+
+<div class="pa-4 ft-stories-page">
+    <a class="ft-story-back" href="/stories">&larr; All stories</a>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_story is null)
+    {
+        <MudAlert Severity="Severity.Info">@_message</MudAlert>
+    }
+    else
+    {
+        <article>
+            <h1 class="ft-story-title">@_story.Title</h1>
+            <div class="ft-story-meta">
+                About
+                @{ var people = StoryWords.People(_story, _people).ToList(); }
+                @if (people.Count == 0)
+                {
+                    <span>@StoryWords.NotOnTheTree(_story)</span>
+                }
+                @for (var i = 0; i < people.Count; i++)
+                {
+                    <a href="/?view=@people[i].Id">@people[i].FullName</a>@(i < people.Count - 1 ? ", " : "")
+                }
+                <br />
+                By @StoryWords.By(_story) · @_story.CreatedAt.ToLocalTime().ToString("d MMM yyyy")
+            </div>
+            <div class="ft-story-body">@_story.Body</div>
+        </article>
+        @if (CanEdit)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="Edit">
+                Edit story
+            </MudButton>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private StoryDto? _story;
+    private Dictionary<Guid, PersonDto> _people = [];
+    private string _message = "";
+    private bool _loading = true;
+
+    // The same people StoryService lets change it.
+    private bool CanEdit => CurrentUser.IsSuperUser || CurrentUser.IsAdmin
+        || (_story!.AuthorId is { } author && author == CurrentUser.UserId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_story?.Id != Id) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var story = StoryService.GetApprovedAsync(Id);
+        var people = PersonService.GetAllAsync();
+        await Task.WhenAll(story, people);
+        _story = story.Result.Success ? story.Result.Data : null;
+        _message = story.Result.Message;
+        if (people.Result.Success) _people = people.Result.Data!.ToDictionary(p => p.Id);
+        _loading = false;
+    }
+
+    private async Task Edit()
+    {
+        var dialog = await DialogService.ShowAsync<AdminStoryEditDialog>("Edit story", new DialogParameters<AdminStoryEditDialog>
+        {
+            { d => d.StoryId, _story!.Id },
+            { d => d.InitialTitle, _story.Title },
+            { d => d.InitialBody, _story.Body },
+            { d => d.PersonId, _story.PersonId },
+            { d => d.People, _people.Values.ToList() },
+            { d => d.InitialAlsoAbout, _story.AlsoAboutIds },
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+
+        if (await dialog.Result is not { Canceled: false } result) return;
+        if (result.Data is Guid)
+        {
+            Toast.Success("Story deleted");
+            Nav.NavigateTo("/stories");
+            return;
+        }
+        Toast.Success("Story updated");
+        await LoadAsync();
+    }
+}
