@@ -32,6 +32,8 @@ finds their own family within one tap.
 - [x] Story text in the drawer is 16px, was 12px (branch `feat/back-to-me`).
 - [x] "How am I related?", words (branch `feat/how-related`): the person panel says it under the
       name ("Your mother's cousin"). Rules and cases in `Kinship` and `KinshipTests`.
+- [x] A drag that starts on a person now moves the tree; a tap still opens them (branch
+      `fix/drag-from-people`).
 - [x] "How am I related?", picture (branch `feat/show-path`): "Show me on the tree" in the person
       panel fades the others and draws a gold line from you to them, until Done.
 

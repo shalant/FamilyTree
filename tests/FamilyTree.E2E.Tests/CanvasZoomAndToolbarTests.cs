@@ -83,6 +83,19 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await Expect(backToMe).ToBeHiddenAsync();
         await Expect(page.Locator(".person-node--me")).ToBeInViewportAsync();
 
+        // A drag that starts on a face moves the tree and opens nobody.
+        Task<string> ViewAsync() => page.EvaluateAsync<string>("() => document.getElementById('ft-transform').style.transform");
+        var face = (await page.Locator(".person-node--me").BoundingBoxAsync())!;
+        var before = await ViewAsync();
+        await page.Mouse.MoveAsync(face.X + face.Width / 2, face.Y + face.Height / 2);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(face.X + 150, face.Y + 90, new() { Steps = 5 });
+        await page.Mouse.UpAsync();
+        await page.WaitForTimeoutAsync(500);
+        Assert.NotEqual(before, await ViewAsync());
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Show me on the tree" })).ToBeHiddenAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Focus tree here" })).ToBeHiddenAsync();
+
         // "Show me on the tree" closes the panel and lights the line to the parent until Done.
         await page.Locator($".person-node[aria-label^='Pat Zoomer']").ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Show me on the tree" }).ClickAsync();

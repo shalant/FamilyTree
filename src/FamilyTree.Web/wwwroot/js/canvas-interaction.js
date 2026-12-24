@@ -17,6 +17,11 @@ let _lastX = 0;
 let _lastY = 0;
 let _activePointers = new Map(); // pointerId -> {x, y}
 let _pinchStartDist = null;      // distance between the two active pointers, updated each move
+let _press = null;               // a press on a person that may turn into a drag
+let _panned = false;             // that drag happened, so its click must not open anyone
+
+// How far a press on a person must move to count as a drag rather than a tap.
+const DRAG_SLOP = 8;
 
 export function init(viewportId, transformId, focusX, focusY, genTopY, genBotY, genLeftX, genRightX) {
     dispose();
@@ -38,6 +43,8 @@ export function init(viewportId, transformId, focusX, focusY, genTopY, genBotY, 
     _viewport.addEventListener('pointerup', _onPointerUp);
     _viewport.addEventListener('pointercancel', _onPointerCancel);
     _viewport.addEventListener('pointerleave', _onPointerUp);
+    _viewport.addEventListener('click', _onClick, true);
+    _viewport.addEventListener('dragstart', _onDragStart);
     _viewport.style.cursor = 'grab';
 }
 
@@ -121,10 +128,14 @@ export function dispose() {
         _viewport.removeEventListener('pointerup', _onPointerUp);
         _viewport.removeEventListener('pointercancel', _onPointerCancel);
         _viewport.removeEventListener('pointerleave', _onPointerUp);
+        _viewport.removeEventListener('click', _onClick, true);
+        _viewport.removeEventListener('dragstart', _onDragStart);
         _viewport.style.cursor = '';
     }
     _activePointers.clear();
     _pinchStartDist = null;
+    _press = null;
+    _panned = false;
     _dragging = false;
     _viewport = null;
     _transform = null;
@@ -205,9 +216,20 @@ function _midpoint(p1, p2) {
 
 function _onPointerDown(e) {
     if (e.button !== 0) return;
-    // Anything clickable on a person must be listed: capturing the pointer for a pan would
-    // send its click to the viewport instead.
-    if (e.target.closest('.person-node, .person-story-mark, .person-add-photo')) return;
+    _panned = false;
+    // A press on a person is left alone until it moves: capturing the pointer now would send
+    // its click to the viewport. Anything clickable on a person must be listed. (Until
+    // 2026-12-23 such a press never panned, so the tree seemed stuck when faces filled a phone.)
+    if (_activePointers.size === 0 && e.target.closest('.person-node, .person-story-mark, .person-add-photo')) {
+        _press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        return;
+    }
+    if (_press) { // a second finger while one rests on a person: that is a pinch
+        _activePointers.set(_press.id, { x: _press.x, y: _press.y });
+        _viewport.setPointerCapture(_press.id);
+        _press = null;
+        _panned = true;
+    }
 
     _viewport.setPointerCapture(e.pointerId);
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -226,6 +248,17 @@ function _onPointerDown(e) {
 }
 
 function _onPointerMove(e) {
+    if (_press && _press.id === e.pointerId) {
+        if (Math.hypot(e.clientX - _press.x, e.clientY - _press.y) < DRAG_SLOP) return;
+        _viewport.setPointerCapture(e.pointerId);
+        _activePointers.set(e.pointerId, { x: _press.x, y: _press.y });
+        _lastX = _press.x;
+        _lastY = _press.y;
+        _press = null;
+        _dragging = true;
+        _panned = true;
+        if (e.pointerType === 'mouse') _viewport.style.cursor = 'grabbing';
+    }
     if (!_activePointers.has(e.pointerId)) return;
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -251,7 +284,20 @@ function _onPointerMove(e) {
     _applyTransform();
 }
 
+// A drag that began on a person must not also open them. The click, if the browser sends one,
+// arrives before this timer.
+function _onClick(e) {
+    if (_panned) e.stopPropagation();
+}
+
+// Photos and links can otherwise be dragged off as files, which cancels the pan.
+function _onDragStart(e) {
+    e.preventDefault();
+}
+
 function _onPointerUp(e) {
+    if (_press && _press.id === e.pointerId) _press = null;
+    if (_panned) setTimeout(() => { _panned = false; }, 0);
     _activePointers.delete(e.pointerId);
     if (_viewport && _viewport.hasPointerCapture && _viewport.hasPointerCapture(e.pointerId)) {
         _viewport.releasePointerCapture(e.pointerId);
