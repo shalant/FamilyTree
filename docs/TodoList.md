@@ -2,6 +2,14 @@
 
 ---
 
+## IP address and town on the Users tab (2026-12-24, branch `feat/device-location`)
+
+- [x] Admin › Users (super-user only) shows each device's latest internet address and town, kept 90
+      days. Town from ipwho.is, asked only when an address changes. The privacy page says so. This
+      reverses the earlier "never the network address" rule, on the owner's decision.
+
+---
+
 ## The front door (2026-12-24, branch `feat/front-door`)
 
 - [x] An account invite sent from Admin › Users now opens on a welcome ("Hello, …. … saved you a

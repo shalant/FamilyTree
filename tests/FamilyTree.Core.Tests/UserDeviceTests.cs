@@ -14,7 +14,59 @@ public class UserDeviceTests
     private const string WindowsEdge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
     private readonly TestDbContextFactory _db = new();
 
-    private UserDeviceService Service() => new(_db, NullLogger<UserDeviceService>.Instance);
+    private readonly FakeLocator _locator = new();
+
+    private sealed class FakeLocator : IIpLocator
+    {
+        public List<string> Asked { get; } = [];
+        public Task<string?> LocateAsync(string ipAddress, CancellationToken ct = default)
+        {
+            Asked.Add(ipAddress);
+            return Task.FromResult<string?>("Springfield, Illinois, United States");
+        }
+    }
+
+    private UserDeviceService Service() => new(_db, _locator, NullLogger<UserDeviceService>.Instance);
+
+    [Fact]
+    public async Task RecordAsync_AsksForATownOnlyWhenTheAddressIsNew()
+    {
+        var user = await AddUserAsync();
+
+        var first = await Service().RecordAsync(user, IPhone, "203.0.113.7");
+        first.Should().NotBeNull();
+        await Service().LocateAsync(first!.Value);
+        (await Service().RecordAsync(user, IPhone, "203.0.113.7")).Should().BeNull();
+
+        await using (var ctx = _db.CreateDbContext())
+            (await ctx.UserDevices.SingleAsync()).Location.Should().Be("Springfield, Illinois, United States");
+
+        (await Service().RecordAsync(user, IPhone, "198.51.100.2")).Should().Be(first);
+        await using var after = _db.CreateDbContext();
+        var row = await after.UserDevices.SingleAsync();
+        row.IpAddress.Should().Be("198.51.100.2");
+        row.Location.Should().BeNull("the old town belonged to the old address");
+        _locator.Asked.Should().Equal("203.0.113.7");
+    }
+
+    [Fact]
+    public async Task RecordAsync_ForgetsAddressesOlderThan90Days()
+    {
+        var user = await AddUserAsync();
+        await Service().RecordAsync(user, IPhone, "203.0.113.7");
+        await using (var ctx = _db.CreateDbContext())
+        {
+            (await ctx.UserDevices.SingleAsync()).IpSeenAt = DateTime.UtcNow.AddDays(-91);
+            await ctx.SaveChangesAsync();
+        }
+
+        await Service().RecordAsync(user, WindowsEdge, "198.51.100.2");
+
+        await using var after = _db.CreateDbContext();
+        var phone = await after.UserDevices.SingleAsync(d => d.Device.StartsWith("iPhone"));
+        phone.IpAddress.Should().BeNull();
+        phone.Location.Should().BeNull();
+    }
 
     private async Task<Guid> AddUserAsync()
     {

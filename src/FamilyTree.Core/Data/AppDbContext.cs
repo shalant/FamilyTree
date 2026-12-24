@@ -170,6 +170,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<UserDevice>(e =>
         {
             e.Property(d => d.Device).HasMaxLength(60).IsRequired();
+            e.Property(d => d.IpAddress).HasMaxLength(45);
+            e.Property(d => d.Location).HasMaxLength(200);
             e.HasIndex(d => new { d.UserId, d.Device }).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         });
