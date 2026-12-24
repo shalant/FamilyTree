@@ -195,6 +195,9 @@ public class CrossTenantMatrixTests
     private static LifeEventService LifeSvc(World w, ICurrentUserService u) =>
         new(w.Db, NullLogger<LifeEventService>.Instance, new FakeAuditLogService(), u);
 
+    private static PlacementService PlacementSvc(World w, ICurrentUserService u, IEmailSender? email = null) =>
+        new(w.Db, email ?? new FakeEmailSender(), new ConfigurationBuilder().Build(), NullLogger<PlacementService>.Instance, u);
+
     private static LifeEventUpsertDto Event(params Guid[] people) => new() { Type = LifeEventType.Move, PersonIds = [.. people] };
 
     private static MediumService MediumSvc(World w, ICurrentUserService u, FakeBlobStorageService? blob = null) =>
@@ -725,6 +728,37 @@ public class CrossTenantMatrixTests
         var admin = new FakeCurrentUserService { UserId = w.AdminB, FamilyId = w.FamilyB, IsAdmin = true };
         (await MediumSvc(w, admin).SetPeopleAsync(w.MediumB, [w.B1, w.B2])).Success.Should().BeTrue();
         (await MediumSvc(w, w.SuperUser).SetPeopleAsync(w.MediumB, [w.B2])).Success.Should().BeTrue();
+    }
+
+    // ── PlacementService ────────────────────────────────────────────────────────
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Placement_FamilyACannotAskNamingFamilyB_OrForSomeoneElse_OrReadOrCloseRequests(Caller c)
+    {
+        var w = await SeedAsync();
+        var id = Guid.NewGuid();
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            ctx.PlacementRequests.Add(new PlacementRequest { Id = id, UserId = w.UserB, FamilyId = w.FamilyB, AnchorPersonId = w.B1, Words = "B family words", CreatedAt = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+        var svc = PlacementSvc(w, w.As(c));
+        var foreign = await svc.RequestAsync(w.UserA, w.B1, "her cousin", "Bill");
+        var missing = await svc.RequestAsync(w.UserA, Guid.NewGuid(), "her cousin", "Bill");
+        foreign.Success.Should().BeFalse();
+        foreign.Message.Should().Be(missing.Message);
+        (await svc.RequestAsync(w.UserB, w.B1, "changed", "Bill")).Success.Should().BeFalse();
+        (await svc.AmIWaitingAsync()).Data.Should().BeFalse();
+        (await svc.GetWaitingAsync()).Success.Should().BeFalse();
+        (await svc.ResolveAsync(id)).Success.Should().BeFalse();
+        var row = await Read(w, ctx => ctx.PlacementRequests.SingleAsync());
+        (row.Words, row.ResolvedAt).Should().Be(("B family words", null));
+
+        // Positive controls, so a broken seed can't pass.
+        (await PlacementSvc(w, w.MemberB).AmIWaitingAsync()).Data.Should().BeTrue();
+        (await svc.RequestAsync(w.UserA, w.A1, "her cousin", "Bill")).Success.Should().BeTrue();
+        (await PlacementSvc(w, w.SuperUser).GetWaitingAsync()).Data.Should().HaveCount(2);
+        (await PlacementSvc(w, w.SuperUser).ResolveAsync(id)).Success.Should().BeTrue();
     }
 
     // ── LifeEventService ────────────────────────────────────────────────────────

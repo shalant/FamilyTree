@@ -27,3 +27,7 @@ public class E2eIsolatedCollection : ICollectionFixture<E2eAppFixture>;
 // The production registration mode (InviteOnly); see InviteOnlyAppFixture.
 [CollectionDefinition("E2E-InviteOnly")]
 public class E2eInviteOnlyCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Its own app process, because its five sign-ins are all that /auth/do-login allows.
+[CollectionDefinition("E2E-Placement")]
+public class E2ePlacementCollection : ICollectionFixture<InviteOnlyAppFixture>;

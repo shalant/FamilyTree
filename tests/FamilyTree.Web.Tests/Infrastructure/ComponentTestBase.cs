@@ -11,6 +11,7 @@ using MudBlazor.Services;
 public abstract class ComponentTestBase : TestContext
 {
     protected FakeLifeEventService LifeEvents { get; } = new();
+    protected FakePlacementService Placement { get; } = new();
     // A signed-in family member by default; set IsSuperUser before rendering to test
     // super-user-only UI (e.g. the layout engine picker).
     protected FakeCurrentUserService CurrentUser { get; } = new();
@@ -23,6 +24,7 @@ public abstract class ComponentTestBase : TestContext
         Services.AddSingleton<ToastService>();
         Services.AddSingleton<IRelationshipService, UnusedRelationshipService>();
         Services.AddSingleton<ILifeEventService>(LifeEvents);
+        Services.AddSingleton<IPlacementService>(Placement);
         Services.AddSingleton<IUploadFailureReporter>(UploadFailures);
         Services.AddSingleton<IFamilyTreeLayoutEngine, FamilyTreeLayoutEngine>();
         Services.AddSingleton<ICurrentUserService>(CurrentUser);

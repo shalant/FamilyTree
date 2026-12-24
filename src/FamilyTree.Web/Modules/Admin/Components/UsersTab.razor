@@ -2,16 +2,62 @@
 
 @using FamilyTree.Core.Models
 @using FamilyTree.Core.Services
+@using FamilyTree.Shared.DTOs.Admin
 @using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Shared.Enums
 @using Microsoft.AspNetCore.Identity
 @using FamilyTree.Web.Components
 @inject IAdminUserService AdminUserService
 @inject IAuthService AuthService
+@inject IPlacementService Placement
 @inject UserManager<AppUser> UserManager
 @inject IPersonService PersonService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
+
+@if (_waiting.Count > 0)
+{
+    <MudPaper Elevation="0" Class="pa-4 mb-4 ft-waiting"
+              Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase;
+            letter-spacing:.1em; color:var(--ft-green-600); margin-bottom:6px;">
+            Waiting to be placed
+        </div>
+        <p style="font-size:13px; color:var(--ft-text-muted); margin:0 0 10px;">
+            Nothing is on the tree yet. Add them and anyone missing in between, then choose them here to join their account.
+        </p>
+        @foreach (var w in _waiting)
+        {
+            <div @key="w.Id" style="padding:12px 0; border-top:.5px solid var(--ft-line-border); max-width:640px; overflow-wrap:anywhere;">
+                <div style="font-size:15px; font-weight:600; color:var(--ft-gray-700);">
+                    @(w.SubjectName ?? w.UserName)
+                </div>
+                <div style="font-size:13px; color:var(--ft-text-muted);">
+                    @if (w.SubjectName is not null) { <text>In a story by @w.UserName · </text> }
+                    @w.UserEmail · @w.CreatedAt.ToLocalTime().ToString("MMM d") · knows <a href="/?view=@w.AnchorPersonId">@w.AnchorName</a>
+                </div>
+                <p style="font-size:15px; color:var(--ft-gray-700); white-space:pre-line; margin:6px 0 10px;">"@w.Words"</p>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                               Href="@($"/people/add?name={Uri.EscapeDataString(w.SubjectName ?? w.UserName)}")">Add a person</MudButton>
+                    @if (w.SubjectName is null)
+                    {
+                        <div style="min-width:220px;">
+                            <MudSelect T="Guid?" Value="@((Guid?)null)" ValueChanged="@(v => PlaceAsync(w, v))" Placeholder="Join to someone…"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                                @foreach (var p in InvitablePeople.Where(p => !p.IsDeceased))
+                                {
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
+                    }
+                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => ResolveAsync(w)">Take off this list</MudButton>
+                </div>
+            </div>
+        }
+    </MudPaper>
+}
 
 <MudPaper Elevation="0" Class="pa-4 mb-4"
           Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);">
@@ -141,7 +187,7 @@
     <MudPaper Elevation="0" Class="pa-4 mb-4"
               Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);">
         <div style="font-size:11px; font-weight:700; text-transform:uppercase;
-            letter-spacing:.1em; color:var(--mud-palette-warning-text); margin-bottom:14px;">
+            letter-spacing:.1em; color:var(--ft-green-600); margin-bottom:14px;">
             Pending password resets
         </div>
         @foreach (var req in _pendingResets)
@@ -315,7 +361,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        await Task.WhenAll(LoadUsersAsync(), LoadPeopleAsync(), LoadPendingInvitesAsync(), LoadPendingResetsAsync());
+        await Task.WhenAll(LoadUsersAsync(), LoadPeopleAsync(), LoadPendingInvitesAsync(), LoadPendingResetsAsync(), LoadWaitingAsync());
     }
 
     private async Task LoadUsersAsync()
@@ -347,6 +393,28 @@ else
         _pendingResets = await TryAsync(
             () => AdminUserService.GetPendingPasswordResetsAsync(),
             "Loading password resets") ?? [];
+    }
+
+    private List<PlacementRequestDto> _waiting = [];
+
+    private async Task LoadWaitingAsync()
+    {
+        _waiting = await TryAsync(() => Placement.GetWaitingAsync(), "Loading who is waiting") ?? [];
+    }
+
+    // Joining the account takes it off the list on the server as well.
+    private async Task PlaceAsync(PlacementRequestDto request, Guid? personId)
+    {
+        if (personId is null) return;
+        await SetPersonLink(request.UserId, personId);
+        await LoadWaitingAsync();
+    }
+
+    private async Task ResolveAsync(PlacementRequestDto request)
+    {
+        var result = await Placement.ResolveAsync(request.Id);
+        ToastService.ShowResult(result, "Taken off the list.");
+        await LoadWaitingAsync();
     }
 
     private async Task SetRoleAsync(AdminUserDto user, UserRole newRole)
@@ -387,6 +455,7 @@ else
 
     private async Task SetPersonLink(Guid userId, Guid? personId)
     {
+        var before = _personLinks.GetValueOrDefault(userId);
         _personLinks[userId] = personId;
         var result = await AuthService.LinkPersonAsync(userId, personId);
         if (result.Success)
@@ -398,6 +467,7 @@ else
         }
         else
         {
+            _personLinks[userId] = before;
             ToastService.Error(result.Message ?? "Failed to link person.");
         }
     }

@@ -1,4 +1,5 @@
 ﻿using FamilyTree.Core.Models;
+using FamilyTree.Core.Services;
 using FamilyTree.Shared.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -24,6 +25,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UserMessage> UserMessages => Set<UserMessage>();
     public DbSet<Story> Stories => Set<Story>();
     public DbSet<StoryPerson> StoryPeople => Set<StoryPerson>();
+    public DbSet<PlacementRequest> PlacementRequests => Set<PlacementRequest>();
     public DbSet<LifeEvent> LifeEvents => Set<LifeEvent>();
     public DbSet<LifeEventPerson> LifeEventPeople => Set<LifeEventPerson>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
@@ -362,6 +364,20 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(t => t.Person).WithMany()
                 .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(t => t.PersonId);
+        });
+
+        // ── PLACEMENT REQUEST ────────────────────────────────────────────────
+        modelBuilder.Entity<PlacementRequest>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).HasDefaultValueSql("newsequentialid()");
+            // Goes quiet with the person it names, and returns with them; the owner's list ignores this.
+            e.HasQueryFilter(r => r.AnchorPerson.DeletedAt == null);
+            e.Property(r => r.SubjectName).HasMaxLength(200);
+            e.Property(r => r.Words).HasMaxLength(PlacementService.MaxWords).IsRequired();
+            e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.AnchorPerson).WithMany().HasForeignKey(r => r.AnchorPersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Family>().WithMany().HasForeignKey(r => r.FamilyId).OnDelete(DeleteBehavior.NoAction);
         });
 
         // ── LIFE EVENT ───────────────────────────────────────────────────────

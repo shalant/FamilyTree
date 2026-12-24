@@ -62,6 +62,19 @@ public sealed class TestDataSeeder(string connectionString)
         return user.Id;
     }
 
+    public async Task MakeSuperUserAsync(Guid userId)
+    {
+        await using var db = NewContext();
+        (await db.Users.SingleAsync(u => u.Id == userId)).IsSuperUser = true;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<List<Person>> GetPeopleAsync(Guid familyId)
+    {
+        await using var db = NewContext();
+        return await db.People.AsNoTracking().Where(p => p.FamilyId == familyId).ToListAsync();
+    }
+
     // Mirrors AuthService.CreateInviteAsync's shape directly against the DB, so the
     // golden-path test doesn't need an authenticated admin browser session just to get
     // a valid invite link — the interesting, historically-fragile part of that flow is
