@@ -120,6 +120,9 @@ class FakeAuthService : IAuthService
     public InvitedPersonName? InvitedName { get; set; }
     public Task<ServiceResponse<InvitedPersonName?>> GetInvitedPersonNameAsync(Guid inviteId)
         => Task.FromResult(ServiceResponse<InvitedPersonName?>.Ok(InvitedName));
+    public InviteWelcome? Welcome { get; set; }
+    public Task<ServiceResponse<InviteWelcome?>> GetInviteWelcomeAsync(Guid inviteId)
+        => Task.FromResult(ServiceResponse<InviteWelcome?>.Ok(Welcome));
 
     public Task<ServiceResponse<Guid>> RegisterAsync(string firstName, string lastName, string email, string password, Guid? inviteId = null)
         => RegisteredUserId is { } id

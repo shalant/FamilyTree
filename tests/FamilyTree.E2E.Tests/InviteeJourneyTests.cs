@@ -183,11 +183,19 @@ public class InviteeJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(fix
         var familyId = await Fixture.Seeder.CreateFamilyAsync();
         var roseId = await Fixture.Seeder.CreatePersonAsync("Rose", "Garden", familyId);
         var email = $"rose-{device}-{Guid.NewGuid():N}@example.com";
-        var invite = await Fixture.Seeder.CreateUserInviteAsync(email, familyId, personId: roseId);
+        var danaId = await Fixture.Seeder.CreatePersonAsync("Dana", "Garden", familyId);
+        var inviter = await Fixture.Seeder.CreateLinkedUserAsync(
+            $"dana-{device}-{Guid.NewGuid():N}@example.com", Password, danaId, familyId);
+        var invite = await Fixture.Seeder.CreateUserInviteAsync(email, familyId, personId: roseId, createdBy: inviter);
         var page = await NewDevicePageAsync(device);
 
         await page.GotoAsync($"{Fixture.BaseUrl}/register?invite={invite}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        // The front door: greeted by name, one button, and nobody else's name shown.
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Hello, Rose." })).ToContainTextAsync("Your family saved you a place");
+        await ShotAsync(page, device, "p0-front-door");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Come and see them" }).ClickAsync();
         await Expect(page.GetByPlaceholder("e.g. Jane")).ToHaveValueAsync("Rose");
         await Expect(page.GetByPlaceholder("e.g. Smith")).ToHaveValueAsync("Garden");
         await Expect(page.GetByPlaceholder("you@example.com")).ToHaveValueAsync(email);

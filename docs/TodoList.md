@@ -2,6 +2,17 @@
 
 ---
 
+## The front door (2026-12-24, branch `feat/front-door`)
+
+- [x] An account invite sent from Admin › Users now opens on a welcome ("Hello, …. … saved you a
+      place.", how many people are on the tree, one button) before the sign-up form. No relative's
+      name or photo appears until they are in. Invites sent before this have no sender recorded and
+      open on the form as before, as do story contributors.
+- [ ] Local weather on the canvas, off until chosen: use the US National Weather Service (chosen
+      2026-12-24; free, no key, US only). See "seasons" below.
+
+---
+
 ## Phone check after the immersion deploy (2026-12-24, branch `fix/phone-zoomed-out`)
 
 - [x] "Back to me" also appears when the tree is zoomed too small to read.

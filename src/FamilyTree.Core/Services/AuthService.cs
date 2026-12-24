@@ -273,7 +273,7 @@ public class AuthService(
     public async Task<ServiceResponse<Guid>> CreateInviteAsync(string email, Guid? personId = null)
     {
         if (!currentUser.IsSuperUser) return ServiceResponse<Guid>.Fail(SuperUserOnly);
-        return await CreateInviteCoreAsync(email, familyId: null, personId: personId);
+        return await CreateInviteCoreAsync(email, familyId: null, personId: personId, inviterId: currentUser.UserId);
     }
 
     public async Task<ServiceResponse> SendInviteEmailAsync(Guid inviteId, string baseUrl)
@@ -328,7 +328,7 @@ public class AuthService(
         CreateInviteCoreAsync(email, familyId, reuseOpenInvite: true);
 
     private async Task<ServiceResponse<Guid>> CreateInviteCoreAsync(
-        string email, Guid? familyId, bool reuseOpenInvite = false, Guid? personId = null)
+        string email, Guid? familyId, bool reuseOpenInvite = false, Guid? personId = null, Guid? inviterId = null)
     {
         try
         {
@@ -379,6 +379,8 @@ public class AuthService(
                 FamilyId    = inviteFamilyId,
                 RoleToGrant = "Member",
                 PersonId    = personId,
+                // Only an account that exists: the dev sign-in bypass has none, and the column is a key.
+                CreatedBy   = await ctx.Users.AnyAsync(u => u.Id == inviterId) ? inviterId : null,
                 Token       = token,
                 ExpiresAt   = DateTime.UtcNow.AddDays(ttlDays),
                 CreatedAt   = DateTime.UtcNow,
@@ -479,6 +481,37 @@ public class AuthService(
         {
             logger.LogError(ex, "GetInvitedPersonNameAsync failed for inviteId {InviteId}", inviteId);
             return ServiceResponse<InvitedPersonName?>.Fail("Failed to read the invite.");
+        }
+    }
+
+    public async Task<ServiceResponse<InviteWelcome?>> GetInviteWelcomeAsync(Guid inviteId)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync();
+            var invite = await ctx.UserInvites.FirstOrDefaultAsync(i =>
+                i.Id == inviteId
+                && i.AcceptedAt == null
+                && i.CancelledAt == null
+                && i.ExpiresAt > DateTime.UtcNow);
+            if (invite?.CreatedBy is not { } inviterId)
+                return ServiceResponse<InviteWelcome?>.Ok(null);
+
+            var inviter = await ctx.Users.Where(u => u.Id == inviterId).Select(u => u.DisplayName).FirstOrDefaultAsync();
+            var inviterFirst = inviter?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (inviterFirst is null)
+                return ServiceResponse<InviteWelcome?>.Ok(null);
+            // Some accounts have an address for a name; never greet anyone with one.
+            if (inviterFirst.Contains('@')) inviterFirst = "Your family";
+
+            var invited = await GetInvitedPersonNameAsync(inviteId);
+            var people = await ctx.People.CountAsync(p => p.FamilyId == invite.FamilyId && p.DeletedAt == null);
+            return ServiceResponse<InviteWelcome?>.Ok(new InviteWelcome(invited.Data?.FirstName, inviterFirst, people));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "GetInviteWelcomeAsync failed for inviteId {InviteId}", inviteId);
+            return ServiceResponse<InviteWelcome?>.Fail("Failed to read the invite.");
         }
     }
 

@@ -3288,3 +3288,14 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
 
 /* The People search box was a pale filled field on the dark page. */
 [data-theme="dark"] .search-field { background: rgba(255, 255, 255, 0.04); }
+
+/* ── Front door: the invitee's welcome on /register ────────────────────── */
+.ft-door { text-align: center; }
+.ft-door__view { display: block; width: 100%; height: 120px; margin: 4px 0 14px; }
+.ft-door__hill { fill: var(--ft-green-200); }
+.ft-door__hill--far { opacity: .55; }
+.ft-door h1 { font-family: var(--ft-font-display); font-style: italic; font-size: 26px; line-height: 1.25;
+    color: var(--ft-green-800); margin: 0 0 10px; text-wrap: balance; overflow-wrap: anywhere; }
+.ft-door p { font-size: 17px; color: var(--ft-text-primary); margin: 0 0 18px; }
+.ft-door .mud-button-root { font-size: 18px; min-height: 52px; }
+.ft-door__fine { font-size: 13px; color: var(--ft-gray-600); margin-top: 12px; }
