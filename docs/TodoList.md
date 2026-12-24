@@ -2,6 +2,16 @@
 
 ---
 
+## Stories with several people (2026-12-24, branch `feat/story-people`)
+
+- [x] A story can name others besides the person it is about. It shows on each one's panel, marks each on
+      the tree and lists them on the Stories page. Set when writing it, or by an admin editing it.
+- The new `StoryPeople` table holds only the others, so no existing story changed and who may see a story
+  is decided as before. A deleted main person still hides the story.
+- [ ] Story invites and responses still name one person.
+
+---
+
 ## On this day (2026-12-24, branch `feat/on-this-day`)
 
 - [x] Today's birthdays, and who died on this date, take over the line above the tree, on phones too;

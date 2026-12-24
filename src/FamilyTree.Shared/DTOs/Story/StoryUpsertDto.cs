@@ -17,5 +17,8 @@ public class StoryUpsertDto
     [StringLength(10000, ErrorMessage = "Body cannot exceed 10000 characters.")]
     public string Body { get; set; } = "";
 
+    /// <summary>Everyone else in the story. Null leaves them as they are.</summary>
+    public List<Guid>? AlsoAboutIds { get; set; }
+
     public Guid? EventId { get; set; }
 }

@@ -336,6 +336,9 @@ else
             { d => d.StoryId,      story.Id },
             { d => d.InitialTitle, story.Title },
             { d => d.InitialBody,  story.Body },
+            { d => d.PersonId,     story.PersonId },
+            { d => d.People,       _people },
+            { d => d.InitialAlsoAbout, story.AlsoAboutIds },
         };
 
         var dialog = await DialogService.ShowAsync<AdminStoryEditDialog>(
@@ -347,6 +350,7 @@ else
         {
             story.Title = updated.Title;
             story.Body = updated.Body;
+            story.AlsoAboutIds = updated.AlsoAboutIds;
             Toast.Success("Story updated");
         }
         else if (result is { Canceled: false, Data: Guid deletedId })

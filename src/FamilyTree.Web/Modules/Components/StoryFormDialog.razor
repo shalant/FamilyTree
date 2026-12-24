@@ -47,6 +47,11 @@
             }
         }
 
+        @if (MainPersonId is not null)
+        {
+            <AlsoAboutPicker People="AllPeople" MainPersonId="MainPersonId" @bind-Value="_alsoAbout" />
+        }
+
         <MudTextField @bind-Value="_dto.Title"
                        Label="Title"
                        Placeholder="Her years in Cleveland"
@@ -89,6 +94,9 @@
     private readonly StoryUpsertDto _dto = new();
     private string? _error;
     private bool _saving;
+    private List<Guid> _alsoAbout = [];
+
+    private Guid? MainPersonId => PersonId ?? (_isUnlinkedPerson ? null : _selectedPerson?.Id);
 
     // Ordered by relevance and capped generously rather than at 8 — a family with more
     // than a handful of same-surname members used to silently hide anyone past the 8th
@@ -123,6 +131,8 @@
             _error = "Choose an existing person or type a name.";
             return;
         }
+
+        _dto.AlsoAboutIds = _dto.PersonId is null ? null : _alsoAbout;
 
         _saving = true;
         var result = await StoryService.CreateAsync(_dto);

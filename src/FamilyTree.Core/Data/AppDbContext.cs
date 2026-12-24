@@ -23,6 +23,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<UserMessage> UserMessages => Set<UserMessage>();
     public DbSet<Story> Stories => Set<Story>();
+    public DbSet<StoryPerson> StoryPeople => Set<StoryPerson>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
     public DbSet<Problem> Problems => Set<Problem>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
@@ -335,6 +336,20 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(s => s.InviteId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── STORY PERSON (who else is in a story) ─────────────────────────────
+        // Like MediaPeople: a deleted person's rows drop out of queries and come back on restore,
+        // and the Person side is NoAction because Story.PersonId already cascades from Person.
+        modelBuilder.Entity<StoryPerson>(e =>
+        {
+            e.HasKey(t => new { t.StoryId, t.PersonId });
+            e.HasQueryFilter(t => t.Person.DeletedAt == null);
+            e.HasOne(t => t.Story).WithMany(s => s.AlsoAbout)
+                .HasForeignKey(t => t.StoryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany()
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
         });
 
         // ── STORY INVITE ─────────────────────────────────────────────────────

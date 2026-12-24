@@ -98,6 +98,11 @@
                         {
                             <span>@(story.UnlinkedPersonName ?? "someone not yet in the tree")</span>
                         }
+                        @foreach (var other in story.AlsoAboutIds.Where(_peopleById.ContainsKey))
+                        {
+                            <text>, </text><a style="color:var(--ft-green-600); cursor:pointer; text-decoration:none;"
+                               @onclick="@(() => Nav.NavigateTo($"/?view={other}"))">@_peopleById[other].FullName</a>
+                        }
                         · by @(story.AuthorDisplayName ?? story.AuthorName ?? "Unknown")
                         · @story.CreatedAt.ToLocalTime().ToString("d MMM yyyy")
                     </div>
