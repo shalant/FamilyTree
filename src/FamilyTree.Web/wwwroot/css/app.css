@@ -742,6 +742,7 @@ html body #blazor-error-ui .dismiss {
 .ft-loading-surface,
 #ft-splash.ft-splash--tree {
     background:
+        url("/images/hills-day.svg") left bottom / 100% 36% no-repeat,
         radial-gradient(ellipse at 15% 28%, rgba(93, 202, 165, 0.18) 0%, transparent 48%),
         radial-gradient(ellipse at 85% 72%, rgba(29, 158, 117, 0.10) 0%, transparent 42%),
         radial-gradient(ellipse at 55% 5%,  rgba(159, 225, 203, 0.16) 0%, transparent 38%),
@@ -3194,6 +3195,7 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
 [data-theme="dark"] .ft-loading-surface,
 [data-theme="dark"] #ft-splash.ft-splash--tree {
     background:
+        url("/images/hills-night.svg") left bottom / 100% 36% no-repeat,
         radial-gradient(ellipse at 15% 28%, rgba(86, 112, 190, 0.16) 0%, transparent 48%),
         radial-gradient(ellipse at 85% 72%, rgba(60, 90, 160, 0.12) 0%, transparent 42%),
         linear-gradient(to bottom, #0a1024 0%, #182544 100%);
