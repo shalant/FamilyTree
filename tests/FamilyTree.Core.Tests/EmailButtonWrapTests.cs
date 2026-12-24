@@ -25,9 +25,9 @@ public class EmailButtonWrapTests
     {
         var html = UserInviteEmailBuilder.Build("Doug", "https://example.test/register?invite=abc", 7);
 
-        html.Should().Contain("Create your account&nbsp;→");
-        html.Should().NotContain("Create your account →");
-        CtaStyle(html, "Create your account").Should().Contain("white-space:nowrap");
+        html.Should().Contain("Come and see them&nbsp;→");
+        html.Should().NotContain("Come and see them →");
+        CtaStyle(html, "Come and see them").Should().Contain("white-space:nowrap");
     }
 
     // The style attribute of the <a> whose text starts with the button label.

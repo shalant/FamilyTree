@@ -18,6 +18,7 @@ public class TreeLoadingSurfaceTests : ComponentTestBase
         cut.Find(".ft-loading-surface").GetAttribute("role").Should().Be("status");
         cut.Find(".ft-loading-text").TextContent.Should().Be("Opening your tree");
         cut.FindAll(".ft-loading-nodes path").Should().HaveCount(7);
+        cut.Find(".ft-loading-bar").GetAttribute("aria-hidden").Should().Be("true");
         cut.Find("svg").GetAttribute("aria-hidden").Should().Be("true");
     }
 

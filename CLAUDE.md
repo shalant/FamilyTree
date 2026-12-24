@@ -12,6 +12,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Documentation updates (TodoList.md, CLAUDE.md, doc comments) must be included in the PR**, not committed separately to master after merge. This keeps docs in sync with code changes and creates a complete record of what was modified together.
 
+**Opus is fine from time to time** (2026-12-24). When a feature or bug would benefit from it, say so in the chat, with the reason, before starting it.
+
 ## Build & Run Commands
 
 ```bash
