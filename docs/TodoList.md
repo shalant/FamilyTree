@@ -9,6 +9,13 @@
 
 ---
 
+## Tests run once per pull request (2026-12-24, branch `chore/ci-once`)
+
+- [x] CI runs for pull requests and for pushes to master, no longer for every branch push as well. A
+      branch without a pull request is not tested until one is opened.
+
+---
+
 ## IP address and town on the Users tab (2026-12-24, branch `feat/device-location`)
 
 - [x] Admin › Users (super-user only) shows each device's latest internet address and town, kept 90
