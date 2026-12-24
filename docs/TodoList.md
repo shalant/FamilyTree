@@ -16,7 +16,22 @@
 - [ ] A baby who died on the day they were born is still refused when both dates are exact.
 - [x] Marriages (branch `feat/marriage-dates`): each spouse and former partner on the person form has a
       "When did they marry?" box. The person panel says when, and the GEDCOM export carries it.
-- [ ] Life events: next branch.
+- [x] Life events (branch `feat/life-events`): see below.
+
+---
+
+## Life events (2026-12-24, branch `feat/life-events`)
+
+- [x] The person panel has a "Life" list in date order: birth, marriages and death from where they are
+      already stored, plus moves, military service, graduations, bar and bat mitzvahs, work and "something
+      else". One event can name several people, so a family's move is entered once.
+- Decided 2026-12-24: permissions follow photos. Any member may add one and change or delete their own; an
+  Editor or Admin may change any. Births, deaths and marriages are never stored as events.
+- [x] "On this day" marks graduations and bar and bat mitzvahs of living people, when known to the day. The
+      other kinds never come up unasked.
+- [x] The Data check reports an event dated before someone in it was born, or after they died.
+- [ ] Life events are not in the GEDCOM export yet.
+- [ ] Maybe: attach a story to an event. `Story.EventId` exists but nothing uses it or checks it.
 
 ---
 
@@ -34,7 +49,7 @@
 
 - [x] Today's birthdays, and who died on this date, take over the line above the tree, on phones too;
       pressing one opens the person.
-- [ ] Other life events (a move, a graduation, service): needs a new table and a form. Suggest Opus.
+- [x] Graduations and bar and bat mitzvahs (2026-12-24, `feat/life-events`).
 - [x] Wedding anniversaries (2026-12-24, `feat/marriage-dates`): shown for couples still married and both
       living, when the date is known to the day.
 - [ ] Maybe: "coming up this week", so the line has something most weeks.

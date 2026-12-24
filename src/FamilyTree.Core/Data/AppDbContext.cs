@@ -24,6 +24,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UserMessage> UserMessages => Set<UserMessage>();
     public DbSet<Story> Stories => Set<Story>();
     public DbSet<StoryPerson> StoryPeople => Set<StoryPerson>();
+    public DbSet<LifeEvent> LifeEvents => Set<LifeEvent>();
+    public DbSet<LifeEventPerson> LifeEventPeople => Set<LifeEventPerson>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
     public DbSet<Problem> Problems => Set<Problem>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
@@ -357,6 +359,35 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasQueryFilter(t => t.Person.DeletedAt == null);
             e.HasOne(t => t.Story).WithMany(s => s.AlsoAbout)
                 .HasForeignKey(t => t.StoryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany()
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
+        });
+
+        // ── LIFE EVENT ───────────────────────────────────────────────────────
+        modelBuilder.Entity<LifeEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasDefaultValueSql("newsequentialid()");
+            e.HasQueryFilter(x => x.DeletedAt == null);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Place).HasMaxLength(200);
+            e.Property(x => x.Notes).HasMaxLength(2000);
+            e.Property(x => x.DatePrecision).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.EndDatePrecision).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne(x => x.Family).WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // Who it happened to. As with photo tags, a deleted person's drop out and come back with them.
+        modelBuilder.Entity<LifeEventPerson>(e =>
+        {
+            e.HasKey(t => new { t.LifeEventId, t.PersonId });
+            e.HasQueryFilter(t => t.LifeEvent.DeletedAt == null && t.Person.DeletedAt == null);
+            e.HasOne(t => t.LifeEvent).WithMany(x => x.People)
+                .HasForeignKey(t => t.LifeEventId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(t => t.Person).WithMany()
                 .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(t => t.PersonId);

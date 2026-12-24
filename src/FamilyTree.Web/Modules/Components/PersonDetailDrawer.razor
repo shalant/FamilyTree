@@ -3,6 +3,7 @@
 @using FamilyTree.Core.Services
 @using MudBlazor
 
+@using FamilyTree.Shared.DTOs.LifeEvent
 @using FamilyTree.Shared.DTOs.Story
 @using FamilyTree.Web.Modules.Dialogs
 @using FamilyTree.Web.Services
@@ -11,6 +12,7 @@
 @inject IJSRuntime JS
 @inject IMediumService MediumService
 @inject IStoryService StoryService
+@inject ILifeEventService LifeEvents
 @inject IDialogService DialogService
 @inject ICurrentUserService CurrentUser
 @inject FamilyTree.Web.Services.ToastService Toast
@@ -191,10 +193,6 @@
                                          @onclick="() => OnFocusPerson.InvokeAsync(rel.Person)">
                                         <span style="font-size:13px; color:var(--ft-gray-700);">
                                             @rel.Person.FirstName @rel.Person.LastName
-                                            @if (rel.Kind == "Spouse" && MarriedTo(rel.Person.Id) is { } married)
-                                            {
-                                                <span style="display:block; font-size:12px; color:var(--ft-text-muted);">Married @married.InSentence</span>
-                                            }
                                         </span>
                                         @if (rel.Person.BirthDate.HasValue)
                                         {
@@ -225,6 +223,44 @@
                         </p>
                     </div>
                 }
+
+                @* ── Life ─────────────────────────────────────────────────── *@
+                <div class="ft-life">
+                    <div class="ft-life-head">
+                        <span>Life</span>
+                        <button type="button" class="ft-life-add" @onclick="() => OpenEvent(null)">
+                            <MudIcon Icon="@Icons.Material.Outlined.AddCircleOutline" Style="font-size:15px;" />
+                            Add event
+                        </button>
+                    </div>
+                    @{ var life = LifeStory.For(Person, _events, AllPeople); }
+                    @if (life.Count == 0)
+                    {
+                        <p class="ft-life-empty">Nothing dated yet.</p>
+                    }
+                    else
+                    {
+                        <ol class="ft-life-list">
+                            @foreach (var entry in life)
+                            {
+                                <li>
+                                    <div class="ft-life-body">
+                                        @if (entry.Dates.Length > 0) { <div class="ft-life-date">@entry.Dates</div> }
+                                        <div class="ft-life-title">@entry.Title</div>
+                                        @if (!string.IsNullOrWhiteSpace(entry.Place)) { <div class="ft-life-more">@entry.Place</div> }
+                                        @if (entry.With is not null) { <div class="ft-life-more">With @entry.With</div> }
+                                        @if (entry.Notes is not null) { <div class="ft-life-more ft-life-notes">@entry.Notes</div> }
+                                    </div>
+                                    @if (entry.Event is { CanChange: true } changeable)
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                                       aria-label="@($"Edit {entry.Title}")" OnClick="() => OpenEvent(changeable)" />
+                                    }
+                                </li>
+                            }
+                        </ol>
+                    }
+                </div>
 
                 @* ── Stories ──────────────────────────────────────────────── *@
                 <div id="ft-drawer-stories" style="margin-top:20px; padding-top:16px;
@@ -408,11 +444,10 @@
     private List<RelatedPerson> _related = [];
     private List<string> _previewPhotos = [];  // populated by media API when ready
     private List<StoryDto> _stories = [];
+    private List<LifeEventDto> _events = [];
     // Photo URLs that failed to load. Keyed by URL, so another person's photo (or a
     // fixed URL after an edit) is tried afresh.
     private readonly HashSet<string> _brokenPhotos = [];
-
-    private KnownDate? MarriedTo(Guid spouse) => Person?.Marriages.FirstOrDefault(m => m.SpouseId == spouse)?.Married;
 
     private bool IsBroken(string? url) => !string.IsNullOrWhiteSpace(url) && _brokenPhotos.Contains(url);
     private void MarkBroken(string? url)
@@ -424,6 +459,7 @@
     {
         _related = [];
         _kinship = null;
+        if (_eventsOf != Person?.Id) _events = [];  // never one person's events under another's name
         if (Person is null) return;
         if (MeId is { } me) _kinship = Kinship.Find(AllPeople, me, Person.Id);
 
@@ -455,6 +491,7 @@
         }
 
         await LoadStories();
+        await LoadEvents();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -474,6 +511,34 @@
         };
         await DialogService.ShowAsync<PhotoViewerDialog>("", parameters,
             new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
+    }
+
+    private Guid? _eventsOf;
+
+    private async Task LoadEvents()
+    {
+        if (Person?.Id is not { } id) return;
+        var result = await LifeEvents.GetForPersonAsync(id);
+        if (Person?.Id != id) return;
+        (_eventsOf, _events) = (id, result.Success ? result.Data! : []);
+        if (!result.Success) Toast.Error(result.Message);
+    }
+
+    private async Task OpenEvent(LifeEventDto? existing)
+    {
+        if (Person is null) return;
+        var parameters = new DialogParameters<LifeEventDialog>
+        {
+            { d => d.Person, Person },
+            { d => d.People, AllPeople },
+            { d => d.Existing, existing },
+        };
+        var dialog = await DialogService.ShowAsync<LifeEventDialog>(
+            existing is null ? $"Add to {Person.FirstName}'s life" : "Edit event", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is not { Canceled: false } done) return;
+        Toast.Success((string)done.Data!);
+        await LoadEvents();
     }
 
     private async Task LoadStories()

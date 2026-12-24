@@ -1,7 +1,7 @@
 @using FamilyTree.Shared.DTOs.Person
 @using MudBlazor
 
-<MudSelect T="Guid" Label="Anyone else in this story? (optional)" MultiSelection="true"
+<MudSelect T="Guid" Label="@Label" MultiSelection="true"
            SelectedValues="Selected" SelectedValuesChanged="Changed"
            MultiSelectionTextFunc="@(_ => string.Join(", ", Selected.Select(Name)))"
            Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
@@ -13,6 +13,7 @@
 
 @code {
     [Parameter, EditorRequired] public List<PersonDto> People { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "Anyone else in this story? (optional)";
     [Parameter] public Guid? MainPersonId { get; set; }
     [Parameter] public List<Guid> Value { get; set; } = [];
     [Parameter] public EventCallback<List<Guid>> ValueChanged { get; set; }
