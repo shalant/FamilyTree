@@ -13,6 +13,23 @@
 
 ---
 
+## Invite paths page (2026-12-24, branch `feat/invite-paths`)
+
+- [x] `/invite-paths`, for Admins, Editors and the super-user (avatar menu and phone menu): every way
+      in, the "who are you?" questions, and where they go wrong.
+
+Found while mapping them; each needs a decision:
+
+- [ ] The "No / not sure" message says to link from Settings. Settings has no such control.
+- [ ] The older story-subject path promises the story links automatically once the person is added.
+      Nothing does that.
+- [ ] "Who are you?" offers anyone without an account, deceased people included, and picking one
+      grants edit rights on that record.
+- [ ] A newcomer can only say parent, child, spouse or sibling, and the person is added with no review.
+- [ ] Any member can send a story invite, which leads to an account without the super-user.
+
+---
+
 ## Phone check after the immersion deploy (2026-12-24, branch `fix/phone-zoomed-out`)
 
 - [x] "Back to me" also appears when the tree is zoomed too small to read.
