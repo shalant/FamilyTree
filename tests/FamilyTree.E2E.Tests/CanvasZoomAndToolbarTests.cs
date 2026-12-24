@@ -17,7 +17,9 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
     {
         var familyId = await Fixture.Seeder.CreateFamilyAsync();
         var parent = await Fixture.Seeder.CreatePersonAsync("Pat", "Zoomer", familyId);
-        var focus = await Fixture.Seeder.CreatePersonAsync("Zoe", "Zoomer", familyId);
+        // Born on this day in an earlier leap-safe year, so today's line shows above the tree.
+        var now = DateTime.Today;
+        var focus = await Fixture.Seeder.CreatePersonAsync("Zoe", "Zoomer", familyId, new DateOnly(2000, now.Month, now.Day));
         await Fixture.Seeder.CreateParentLinkAsync(parent, focus);
         var email = $"zoom-{Guid.NewGuid():N}@example.com";
         const string password = "CorrectHorseBatteryStaple9!";
@@ -33,6 +35,19 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Expect(page.Locator("#ft-viewport")).ToHaveCSSAsync("opacity", "1");
+
+        // Today's birthday is above the tree, and shows on a phone as well. 1 January reads as year-only.
+        if (now is not { Month: 1, Day: 1 })
+        {
+            var line = page.GetByRole(AriaRole.Button, new() { Name = $"Zoe Zoomer turns {now.Year - 2000} today." });
+            await Expect(line).ToBeVisibleAsync();
+            var size = page.ViewportSize!;
+            await page.SetViewportSizeAsync(390, 844);
+            await Expect(line).ToBeVisibleAsync();
+            if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } otdShots)
+                await page.ScreenshotAsync(new() { Path = Path.Combine(otdShots, "on-this-day-phone.png") });
+            await page.SetViewportSizeAsync(size.Width, size.Height);
+        }
 
         Task<double> ZoomAsync() => page.EvaluateAsync<double>(
             "() => new DOMMatrix(getComputedStyle(document.getElementById('ft-transform')).transform).a");

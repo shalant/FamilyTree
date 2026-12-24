@@ -2,6 +2,16 @@
 
 ---
 
+## On this day (2026-12-24, branch `feat/on-this-day`)
+
+- [x] Today's birthdays, and who died on this date, take over the line above the tree, on phones too;
+      pressing one opens the person.
+- [ ] Other life events (a move, a graduation, service): needs a new table and a form. Suggest Opus.
+- [ ] Wedding anniversaries: needs a marriage date field first, which no form asks for.
+- [ ] Maybe: "coming up this week", so the line has something most weeks.
+
+---
+
 ## Warmer invite email (2026-12-24, branch `feat/warm-invite-email`)
 
 - [x] The account invite opens with the welcome screen's greeting, leaves, hills and pill button.

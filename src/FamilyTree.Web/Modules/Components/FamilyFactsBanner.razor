@@ -1,10 +1,13 @@
-@using FamilyTree.Shared.DTOs.Person
+﻿@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Web.Services
+@using Microsoft.JSInterop
 @using MudBlazor
 @implements IDisposable
+@inject IJSRuntime JS
 
 @if (_visible && _facts.Count > 0)
 {
-    <div class="facts-banner @(_leaving ? "facts-banner--leave" : "")">
+    <div class="facts-banner @(_today.Count > 0 ? "facts-banner--today" : "") @(_leaving ? "facts-banner--leave" : "")">
         <div class="facts-banner-inner">
             <svg width="13" height="16" viewBox="0 0 13 16" fill="none"
                  style="flex-shrink:0;" aria-hidden="true">
@@ -16,7 +19,15 @@
                       stroke="var(--ft-green-600)" stroke-width="1.4" stroke-linecap="round"/>
             </svg>
             <div class="facts-banner-text @(_fading ? "facts-banner-text--fading" : "")">
-                @_currentFact
+                @if (_today.Count > 0)
+                {
+                    var line = _today[_index % _today.Count];
+                    <button type="button" class="facts-banner-person" @onclick="() => OnPersonSelected.InvokeAsync(line.PersonId)">@line.Text</button>
+                }
+                else
+                {
+                    @_currentFact
+                }
             </div>
             <button class="facts-banner-close" @onclick="Dismiss" title="Dismiss">×</button>
         </div>
@@ -25,6 +36,15 @@
 
 @code {
     [Parameter, EditorRequired] public List<PersonDto> People { get; set; } = [];
+
+    /// <summary>A name in today's line was pressed.</summary>
+    [Parameter] public EventCallback<Guid> OnPersonSelected { get; set; }
+
+    /// <summary>The viewer's date. Read from the browser when not given.</summary>
+    [Parameter] public DateOnly? Today { get; set; }
+
+    // Today's dates take the line over from the trivia: they are the reason to come back.
+    private List<OnThisDay.Line> _today = [];
 
     private List<string> _facts = [];
     private int          _index;
@@ -44,9 +64,17 @@
         _currentFact = _facts[_index];
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _facts.Count == 0) return;
+
+        var today = Today ?? DateOnly.FromDateTime((await ViewerTime.ReadAsync(JS)).Local(DateTime.UtcNow));
+        _today = OnThisDay.For(People, today);
+        if (_today.Count > 0)
+        {
+            _index = 0;
+            StateHasChanged();
+        }
         _timer = new Timer(Rotate, null, TimeSpan.FromSeconds(9), TimeSpan.FromSeconds(9));
     }
 
@@ -55,8 +83,8 @@
         _fading = true;
         await InvokeAsync(StateHasChanged);
         await Task.Delay(360);
-        _index = (_index + 1) % _facts.Count;
-        _currentFact = _facts[_index];
+        _index = (_index + 1) % (_today.Count > 0 ? _today.Count : _facts.Count);
+        _currentFact = _facts[_index % _facts.Count];
         _fading = false;
         await InvokeAsync(StateHasChanged);
     }

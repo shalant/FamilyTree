@@ -146,7 +146,8 @@ else
                       PathCaption="@_pathCaption"
                       OnPathDone="ClearPath" />
 
-    <FamilyFactsBanner People="_people" />
+    <FamilyFactsBanner People="_people"
+                       OnPersonSelected="@(id => { if (_people.FirstOrDefault(p => p.Id == id) is { } p) HandlePersonSelected(p); })" />
 
     @* First-visit hint. Stays until the first touch on the tree or "Got it": a toast timed out
        after five seconds, which a new relative looking at the screen for the first time missed. *@
