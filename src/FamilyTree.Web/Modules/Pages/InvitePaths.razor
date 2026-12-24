@@ -1,0 +1,115 @@
+@page "/invite-paths"
+@attribute [Authorize(Roles = "Admin,Editor,SuperUser")]
+@rendermode InteractiveServer
+
+@using FamilyTree.Core.Services
+@using Microsoft.AspNetCore.Authorization
+
+@inject IAuthService AuthService
+@inject IConfiguration Config
+
+<PageTitle>Invite paths — ArborKin</PageTitle>
+
+@* The one place that says how someone gets in. When a path changes (Register, StoryRespond,
+   LinkToTreeModal, the two invite services, Google sign-up), change this page with it. *@
+<div class="ft-paths">
+    <h1>How someone gets in</h1>
+    <p class="ft-paths__lead">
+        Every way a relative can be invited, what they see, and where they can get stuck.
+        Sign-up is set to <strong>@AuthService.GetRegistrationMode()</strong>.
+    </p>
+
+    <section>
+        <h2>1. Account invite</h2>
+        <p class="ft-paths__who">Sent by the super-user from Admin › Users. Lasts @AccountDays days, works once.</p>
+        <ol>
+            <li>Gets an email with a sign-up link.</li>
+            <li>Creates a password, or uses Google with the same address.</li>
+            <li>
+                <strong>"Who is this?" was filled in:</strong> the account is joined to that person and the tree opens.
+            </li>
+            <li><strong>It was left empty:</strong> they answer the questions in part 4.</li>
+        </ol>
+        <p class="ft-paths__tip">Fill in "Who is this?" whenever they are already on the tree. It skips every question.</p>
+    </section>
+
+    <section>
+        <h2>2. Story invite</h2>
+        <p class="ft-paths__who">Sent by any signed-in family member from a person's panel. Lasts @StoryDays days, one memory.</p>
+        <ol>
+            <li>Gets an email asking for a memory of one person.</li>
+            <li>Writes it without signing in. It waits for an admin to approve it.</li>
+            <li><strong>Already has an account:</strong> offered "Sign in".</li>
+            <li>
+                <strong>No account:</strong> offered "Create a free account" (an account invite lasting @AccountDays
+                days), then the questions in part 4. Or "No thanks, I'm done".
+            </li>
+        </ol>
+        <p class="ft-paths__tip">
+            This also lets any family member bring someone in: whoever holds the link can write and then
+            make an account under the invited address.
+        </p>
+    </section>
+
+    <section>
+        <h2>3. Without an invite</h2>
+        <ul>
+            <li><strong>"Share this tree" link:</strong> gives no access. They must already have an account.</li>
+            <li>
+                <strong>Google sign-in from the front page:</strong> works for a first visit only if that address
+                has an open account invite (when sign-up is invite-only). Otherwise they are refused.
+            </li>
+        </ul>
+    </section>
+
+    <section>
+        <h2>4. The "who are you?" questions</h2>
+        <p class="ft-paths__who">Asked when the new account isn't joined to anyone yet.</p>
+        <ul class="ft-paths__tree">
+            <li>
+                Are you already on this family tree?
+                <ul>
+                    <li><strong>Yes</strong> → Who are you? → joined to that person. Done.</li>
+                    <li>
+                        <strong>No</strong> → Do you know anyone on this tree?
+                        <ul>
+                            <li>
+                                <strong>Yes</strong> → Who? → They're my parent, I'm their parent, spouse, or sibling →
+                                if the name matches someone, "Is this you?" → a new person is added to the tree.
+                            </li>
+                            <li><strong>No or not sure</strong> → nothing is added. They stay unjoined.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </li>
+            <li><strong>Skip for now</strong> → they are asked again on a later visit.</li>
+        </ul>
+        <p class="ft-paths__tip">
+            An older kind of story invite, about someone not yet on the tree, asks about that person first.
+            New invites can't be sent that way.
+        </p>
+    </section>
+
+    <section class="ft-paths__risks">
+        <h2>Where it can go wrong</h2>
+        <ul>
+            <li>
+                <strong>Only four relationships.</strong> A grandchild, cousin or in-law has no honest answer and
+                may pick a wrong one, which changes the tree with no review.
+            </li>
+            <li>
+                <strong>"Who are you?" lists anyone without an account,</strong> including people who have died.
+                Picking one lets the newcomer edit that record. Only the super-user can undo the choice.
+            </li>
+            <li><strong>"No" leads nowhere.</strong> The message says to link from Settings, but Settings has no such control.</li>
+            <li>
+                <strong>Check after someone joins:</strong> Admin › Data check, and for the super-user the Audit log.
+            </li>
+        </ul>
+    </section>
+</div>
+
+@code {
+    private int AccountDays => Config.GetValue("Auth:InviteTtlDays", 7);
+    private int StoryDays => Config.GetValue("Stories:InviteTtlDays", 30);
+}

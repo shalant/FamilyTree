@@ -191,6 +191,10 @@
                 {
                     <MudMenuItem Icon="@Icons.Material.Outlined.AdminPanelSettings" OnClick='() => Nav.NavigateTo("/admin")'>Admin</MudMenuItem>
                 }
+                @if (_authChipLabel is "Admin" or "Editor" or "Super-user")
+                {
+                    <MudMenuItem Icon="@Icons.Material.Outlined.ForwardToInbox" OnClick='() => Nav.NavigateTo("/invite-paths")'>Invite paths</MudMenuItem>
+                }
                 <MudMenuItem Icon="@Icons.Material.Outlined.Settings"     OnClick='() => Nav.NavigateTo("/settings")'>Settings</MudMenuItem>
                 <MudDivider />
                 <MudMenuItem Icon="@Icons.Material.Outlined.Info"         OnClick='() => Nav.NavigateTo("/about")'>About</MudMenuItem>
@@ -267,6 +271,13 @@
         <div class="ft-drawer-divider"></div>
 
         <nav class="ft-drawer-nav">
+            @if (_authChipLabel is "Admin" or "Editor" or "Super-user")
+            {
+                <div class="ft-drawer-item" @onclick="@(() => NavTo("/invite-paths"))">
+                    <MudIcon Icon="@Icons.Material.Outlined.ForwardToInbox" Class="ft-drawer-icon" />
+                    <span>Invite paths</span>
+                </div>
+            }
             <div class="ft-drawer-item" @onclick="@(() => NavTo("/settings"))">
                 <MudIcon Icon="@Icons.Material.Outlined.Settings" Class="ft-drawer-icon" />
                 <span>Settings</span>
