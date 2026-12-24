@@ -25,16 +25,6 @@
                 <div class="ft-empty-message">No people to display</div>
             }
 
-            @* Generation band backgrounds *@
-            @{ int _bandIdx = 0; }
-            @foreach (var band in _layout.Bands)
-            {
-                var opacity = _bandIdx++ % 2 == 0 ? "0.06" : "0.13";
-                <div class="ft-band"
-                     style="top:@(band.Top)px; height:@(band.Height)px; opacity:@opacity;">
-                </div>
-            }
-
             @* SVG connectors *@
             <svg class="ft-svg"
                  style="width:@(_layout.CanvasWidth)px; height:@(_layout.CanvasHeight)px;">

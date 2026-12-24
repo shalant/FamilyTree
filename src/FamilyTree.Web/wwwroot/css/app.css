@@ -897,16 +897,7 @@ html body #blazor-error-ui .dismiss {
     min-height: 0;
 }
 
-/* ── Tree Canvas: Generation Bands ───────────────────────────────────────── */
-.ft-band {
-    position: absolute;
-    left: 0;
-    width: 100%;
-    background: var(--ft-band-parents); /* or a decade-based token */
-    opacity: 0.25; /* baseline; dynamic opacity still applied inline */
-    pointer-events: none;
-}
-
+/* ── Tree Canvas: Decade labels ──────────────────────────────────────────── */
 #ft-timeline {
     position: absolute;
     left: 0;
@@ -941,21 +932,6 @@ html body #blazor-error-ui .dismiss {
 [data-theme="dark"] .ft-band-label {
     color: var(--ft-green-300);
     opacity: 0.8;
-}
-
-.ft-band--grandparents {
-    background: var(--ft-band-grandparents);
-    opacity: 0.25;
-}
-
-.ft-band--parents {
-    background: var(--ft-band-parents);
-    opacity: 0.40;
-}
-
-.ft-band--children {
-    background: var(--ft-band-children);
-    opacity: 0.25;
 }
 
 .tree-viewport {

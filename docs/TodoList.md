@@ -152,6 +152,9 @@ The bar: a sceptical older relative starts using it because it is beautiful and 
       `feat/hills-background`). Deliberately no sun, clouds, birds or cartoon trees: the mock-ups with them
       read as a children's book. Keep scenery quiet; photos and lettering carry the character.
 
+- [x] Removed the faint stripes behind each generation (2026-12-23): they were only as wide as the tree,
+      so their edges showed against the hills. Decade labels stay.
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
