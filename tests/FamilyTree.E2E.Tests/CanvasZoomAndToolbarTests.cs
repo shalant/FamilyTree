@@ -109,6 +109,32 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await Expect(page.Locator(".ft-path")).ToHaveCountAsync(0);
 
         await page.Mouse.MoveAsync(640, 360);
+
+        // A year never sits on a person: put someone under one and it steps aside.
+        var year = await page.EvaluateAsync<int>("""
+            () => {
+                const labels = [...document.querySelectorAll('.ft-band-label')];
+                const i = labels.findIndex(l => l.style.visibility === 'visible');
+                const view = new DOMMatrix(getComputedStyle(document.getElementById('ft-transform')).transform);
+                const node = document.querySelector('.person-node:not(.person-node--me)');
+                node.style.left = ((20 - view.e) / view.a - parseFloat(node.style.width) / 2) + 'px';
+                node.style.top = (parseFloat(labels[i].dataset.canvasY) - parseFloat(node.style.height) / 2) + 'px';
+                return i;
+            }
+            """);
+        await page.Mouse.WheelAsync(0, 1);
+        await Expect(page.Locator(".ft-band-label").Nth(year)).ToBeHiddenAsync();
+
+        // Too small to read, "Back to me" is offered even with your own leaf on screen. The canvas
+        // is stretched to stand in for a big tree: a small one cannot zoom out that far.
+        await page.EvaluateAsync("() => document.getElementById('ft-transform').firstElementChild.style.height = '6000px'");
+        for (var i = 0; i < 60; i++) await page.Mouse.WheelAsync(0, 100);
+        await Expect(backToMe).ToBeVisibleAsync();
+        await backToMe.ClickAsync();
+        await Expect(backToMe).ToBeHiddenAsync();
+        await page.EvaluateAsync("() => document.getElementById('ft-transform').firstElementChild.style.height = ''");
+
+        await page.Mouse.MoveAsync(640, 360);
         start = await ZoomAsync();
 
         // However long the swipe, a small tree never gets smaller than 30%.

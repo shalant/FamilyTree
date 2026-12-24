@@ -23,6 +23,10 @@ let _panned = false;             // that drag happened, so its click must not op
 // How far a press on a person must move to count as a drag rather than a tap.
 const DRAG_SLOP = 8;
 
+// Zoomed out past this, names can't be read. It sits under the 0.3 floor of the opening view,
+// so going back to it always clears "Back to me".
+const TOO_SMALL_ZOOM = 0.28;
+
 export function init(viewportId, transformId, focusX, focusY, genTopY, genBotY, genLeftX, genRightX) {
     dispose();
 
@@ -387,7 +391,8 @@ function _applyTransform() {
     _syncBackToMe();
 }
 
-// Offers "Back to me" once the viewer's own person has left the window. Blazor shows the button
+// Offers "Back to me" once the viewer's own person has left the window, or the tree is too small
+// to read (seen on a phone 2026-12-24: zoomed right out, nothing led back). Blazor shows the button
 // too when the tree is centred on someone else; it never writes this attribute, so it survives.
 function _syncBackToMe() {
     const button = document.getElementById('ft-back-to-me');
@@ -396,7 +401,8 @@ function _syncBackToMe() {
     const half = parseFloat(me.style.width) / 2;
     const x = (parseFloat(me.style.left) + half) * _zoom + _panX;
     const y = (parseFloat(me.style.top) + half) * _zoom + _panY;
-    const off = x < 40 || x > _viewport.clientWidth - 40 || y < 120 || y > _viewport.clientHeight - 60;
+    const off = _zoom < TOO_SMALL_ZOOM
+        || x < 40 || x > _viewport.clientWidth - 40 || y < 120 || y > _viewport.clientHeight - 60;
     button.toggleAttribute('data-offscreen', off);
 }
 
@@ -407,8 +413,20 @@ function _syncTimeline() {
     const labels = timeline.querySelectorAll('[data-canvas-y]');
     labels.forEach(el => {
         const canvasY = parseFloat(el.dataset.canvasY);
-        const screenY = canvasY * _zoom + _panY;
-        el.style.top = screenY + 'px';
-        el.style.visibility = (screenY < -20 || screenY > vh + 20) ? 'hidden' : 'visible';
+        el.style.top = (canvasY * _zoom + _panY) + 'px';
+    });
+
+    // A year never sits on a person or their name: it steps aside until they have moved on
+    // (seen on a phone 2026-12-24). Positions are all set first, so the page is measured once.
+    const edge = timeline.getBoundingClientRect().right;
+    const covered = [...(_transform?.querySelectorAll('.person-node, .person-label') ?? [])]
+        .map(el => el.getBoundingClientRect())
+        .filter(r => r.left < edge);
+    labels.forEach(el => {
+        const screenY = parseFloat(el.style.top);
+        const box = el.getBoundingClientRect();
+        const hidden = screenY < -20 || screenY > vh + 20 || covered.some(r =>
+            r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top);
+        el.style.visibility = hidden ? 'hidden' : 'visible';
     });
 }
