@@ -3379,3 +3379,10 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
     .ft-flow__split > div.ft-flow__wide { flex: 1.8; }
 }
 .ft-flow__after { margin: 16px 0 0; }
+
+/* The "who are you?" questions wear the welcome screen's hills and type. */
+.ft-welcome__view { display: block; width: 100%; height: 72px; margin-bottom: 12px; }
+.ft-welcome__question { font-family: Georgia, serif; font-style: italic; font-size: 1.35rem; line-height: 1.3; color: var(--ft-green-800); text-align: center; margin: 0 0 16px; }
+.ft-welcome__answers { display: flex; flex-direction: column; gap: 10px; }
+/* The page title takes focus after navigation for screen readers; it isn't a control, so no box. */
+h1[tabindex="-1"]:focus { outline: none; }

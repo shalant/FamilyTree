@@ -26,7 +26,8 @@ public class LinkToTreeModalTests : ComponentTestBase
         var auth = new FakeAuthService();
         auth.LinkedPersonIds.Add(Taken.Id);
         Services.AddSingleton<IAuthService>(auth);
-        Services.AddSingleton<IPersonService>(new TreePeople([Taken, Free1, Free2]));
+        var died = new PersonDto { Id = Guid.NewGuid(), FirstName = "Max", LastName = "Eisenberg", DeathDate = new(1970, 1, 1) };
+        Services.AddSingleton<IPersonService>(new TreePeople([Taken, Free1, Free2, died]));
         Services.AddSingleton<IStoryService>(new FakeStoryServiceForRegister());
 
         var provider = RenderComponent<MudDialogProvider>();
@@ -44,6 +45,29 @@ public class LinkToTreeModalTests : ComponentTestBase
 
         var items = popovers.WaitForElements(".mud-list-item").Select(e => e.TextContent.Trim()).ToList();
         items.Should().BeEquivalentTo("Isador Eisenberg", "Rose Eisenberg");
+    }
+
+    // 2026-12-24: a newcomer can't know who is on the tree, so people with their name are offered.
+    [Fact]
+    public async Task SomeoneWithTheirName_IsOfferedFirst_UnlessThatPersonHasDied()
+    {
+        var namesake = new PersonDto { Id = Guid.NewGuid(), FirstName = "Rose", LastName = "Eisenberg", BirthDate = new(1890, 5, 1) };
+        Services.AddSingleton<IAuthService>(new FakeAuthService());
+        Services.AddSingleton<IPersonService>(new TreePeople([Free1, Free2, namesake]));
+        Services.AddSingleton<IStoryService>(new FakeStoryServiceForRegister());
+
+        var provider = RenderComponent<MudDialogProvider>();
+        RenderComponent<MudPopoverProvider>();
+        var dialogs = Services.GetRequiredService<IDialogService>();
+        var parameters = new DialogParameters<LinkToTreeModal>
+        {
+            { d => d.UserId, Guid.NewGuid() }, { d => d.UserFirstName, "Rose" }, { d => d.UserLastName, "Eisenberg" },
+        };
+        await provider.InvokeAsync(() => dialogs.ShowAsync<LinkToTreeModal>("Find", parameters));
+
+        provider.WaitForAssertion(() => provider.Markup.Should().Contain("Is this you?"));
+        provider.FindAll("button").Count(b => b.TextContent.Contains("Yes, I'm Rose Eisenberg")).Should().Be(1);
+        provider.Markup.Should().NotContain("born 1890");
     }
 
     private sealed class TreePeople(List<PersonDto> people) : IPersonService

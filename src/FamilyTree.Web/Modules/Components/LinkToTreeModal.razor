@@ -31,6 +31,13 @@
             }
             else
             {
+                <svg class="ft-welcome__view" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ft-door__hill ft-door__hill--far" d="M0 60C70 20 120 34 180 56S290 24 360 46V120H0Z" />
+                    <path class="ft-door__hill" d="M0 92C80 64 140 76 210 92S300 70 360 84V120H0Z" />
+                    <path style="fill:var(--ft-leaf-tint-0)" d="M70 78q0-22 22-22v0q0 22-22 22z" />
+                    <path style="fill:var(--ft-leaf-tint-2)" d="M172 64q0-30 30-30v0q0 30-30 30z" />
+                    <path style="fill:var(--ft-leaf-tint-4)" d="M268 74q0-22 22-22v0q0 22-22 22z" />
+                </svg>
                 <div style="margin-bottom:24px;">
                     @if (IsRecovery)
                     {
@@ -40,9 +47,7 @@
                         </div>
                     }
 
-                    <div style="font-size:14px; font-weight:600; color:var(--ft-text-primary); margin-bottom:16px;">
-                        @CurrentQuestion
-                    </div>
+                    <h2 class="ft-welcome__question">@CurrentQuestion</h2>
 
                     @* ── Bill-first path: subject on tree? ──────────────────────────── *@
                     @if (_stage == Stage.IsSubjectOnTree)
@@ -114,25 +119,40 @@
                     }
 
                     @* ── Generic path (no story subject) ────────────────────────────── *@
+                    else if (_stage == Stage.IsUserOnTree && _likelyMe.Count > 0)
+                    {
+                        @* Show them the names like theirs: a newcomer can't know who is on a big tree. *@
+                        <div class="ft-welcome__answers">
+                            @foreach (var p in _likelyMe)
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => ThatsMe(p.Id)">
+                                    Yes, I'm @p.FullName@(p.BirthDate.HasValue ? $", born {p.BirthDate.Value.Year}" : "")
+                                </MudButton>
+                            }
+                            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => AnswerIsUserOnTree(true)">I'm someone else on the tree</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => AnswerIsUserOnTree(false)">I'm not on the tree yet</MudButton>
+                        </div>
+                    }
                     else if (_stage == Stage.IsUserOnTree)
                     {
-                        <div style="display:flex; gap:12px;">
+                        <div class="ft-welcome__answers">
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => AnswerIsUserOnTree(true)">Yes, I'm on this tree</MudButton>
                             <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => AnswerIsUserOnTree(false)">No, I'm not</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => AnswerIsUserOnTree(true)">I'm not sure, let me look</MudButton>
                         </div>
                     }
                     else if (_stage == Stage.PickUserPerson)
                     {
-                        @* Only people nobody has claimed yet: an already-linked person is someone
-                           else's account, and offering them let a newcomer pick a relative who is
-                           already signed up. *@
+                        @* Only people who could be signing up: not someone else's account, and not
+                           someone who has died, since the choice gives the right to edit that record. *@
                         <MudSelect T="Guid?" Placeholder="Select a person…" Variant="Variant.Outlined"
                                    @bind-Value="_selectedPerson" Dense="true">
-                            @foreach (var p in _treePersons.Where(x => !_linkedPersonIds.Contains(x.Id)).OrderBy(x => x.FullName))
+                            @foreach (var p in CouldBeMe.OrderBy(x => x.FullName))
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
                             }
                         </MudSelect>
+                        <MudButton Color="Color.Default" OnClick="() => AnswerIsUserOnTree(false)">I don't see myself</MudButton>
                     }
                     else if (_stage == Stage.IsUserRelated)
                     {
@@ -255,7 +275,7 @@
         Stage.ConfirmSubjectDuplicate      => $"We found someone already on the tree named {StorySubjectName} — is this them?",
         Stage.UserRelationToSubject        => $"How are you related to {StorySubjectName}?",
 
-        Stage.IsUserOnTree                 => "Are you already on this family tree?",
+        Stage.IsUserOnTree                 => _likelyMe.Count switch { 0 => "Are you already on this family tree?", 1 => "Is this you?", _ => "Is one of these you?" },
         Stage.PickUserPerson               => "Who are you?",
         Stage.IsUserRelated                => "Do you know anyone on this tree?",
         Stage.PickUserConnection           => "Who do you know?",
@@ -282,6 +302,27 @@
         Stage.ConfirmUserDuplicate        => _duplicateChoice.HasValue,
         _ => false
     };
+
+    private IEnumerable<PersonDto> CouldBeMe =>
+        _treePersons.Where(x => !_linkedPersonIds.Contains(x.Id) && !x.IsDeceased);
+
+    private List<PersonDto> _likelyMe = [];
+
+    // The same or a near-same name, or a familiar form of the first name with the same last name.
+    private List<PersonDto> FindLikelyMe() =>
+        PersonNameDuplicateMatcher.FindMatches(CouldBeMe, UserFirstName, UserLastName)
+            .Concat(CouldBeMe.Where(p => NameSimilarity.SameFirstName(p.FirstName, UserFirstName)
+                && string.Equals(p.LastName?.Trim(), UserLastName?.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .DistinctBy(p => p.Id)
+            .Take(3)
+            .ToList();
+
+    private async Task ThatsMe(Guid personId)
+    {
+        if (_loading) return;
+        _selectedPerson = personId;
+        await LinkToExistingPersonAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -310,6 +351,7 @@
         // still refuses an already-claimed person.
         var linked = await AuthService.GetLinkedPersonIdsAsync(_treePersons.Select(p => p.Id));
         _linkedPersonIds = linked is { Success: true, Data: not null } ? linked.Data : [];
+        _likelyMe = FindLikelyMe();
     }
 
     // ── Bill-first path ──────────────────────────────────────────────────────
@@ -327,7 +369,7 @@
         else
         {
             CompleteWithMessage($"Thanks! We've saved your story about {StorySubjectName} — " +
-                "it'll link to the tree automatically once they're added.");
+                "an admin can connect it once they're on the tree.");
         }
     }
 
@@ -345,7 +387,7 @@
         }
         else
         {
-            CompleteWithMessage("You can link to the tree anytime from your settings.");
+            CompleteWithMessage("That's fine. Have a look around, and we'll ask again another time.");
         }
     }
 
@@ -509,7 +551,8 @@
     // already have their own separate account; that's not a conflict.
     private async Task<bool> TryStageDuplicateConfirm((string? First, string? Last) name, Stage confirmStage, bool excludeAlreadyLinked)
     {
-        var matches = PersonNameDuplicateMatcher.FindMatches(_treePersons, name.First, name.Last);
+        var matches = PersonNameDuplicateMatcher.FindMatches(
+            excludeAlreadyLinked ? _treePersons.Where(p => !p.IsDeceased) : _treePersons, name.First, name.Last);
 
         if (excludeAlreadyLinked && matches.Count > 0)
         {

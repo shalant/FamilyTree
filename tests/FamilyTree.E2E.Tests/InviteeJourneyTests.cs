@@ -108,7 +108,6 @@ public class InviteeJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(fix
 
         // 4. Linking to the tree.
         await Expect(page.GetByText("You're all set!")).ToBeVisibleAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Link to your tree →" }).ClickAsync();
 
         await Expect(page.GetByText("Are you already on this family tree?")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "No, I'm not" }).ClickAsync();

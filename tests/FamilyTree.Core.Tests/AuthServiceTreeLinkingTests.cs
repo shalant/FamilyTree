@@ -360,6 +360,26 @@ public class AuthServiceTreeLinkingTests
         reloaded!.PersonId.Should().Be(personId);
     }
 
+    // Claiming a person gives the right to edit them, so not someone who has died (2026-12-24).
+    [Fact]
+    public async Task LinkUserToTreeAsync_SomeoneWhoHasDied_IsRefused()
+    {
+        var (service, factory, userManager) = CreateSut();
+        var user = await CreateExistingUserAsync(userManager, "late@example.com");
+        await PutInFamilyAsync(factory, user.Id);
+        var person = new Person { FirstName = "Max", LastName = "Small", FamilyId = TestFamilyId, CreatedAt = DateTime.UtcNow, DeathDate = new DateOnly(1970, 1, 1) };
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.People.Add(person);
+            await ctx.SaveChangesAsync();
+        }
+
+        var result = await service.LinkUserToTreeAsync(user.Id, person.Id, null, null);
+
+        result.Success.Should().BeFalse();
+        (await userManager.FindByIdAsync(user.Id.ToString()))!.PersonId.Should().BeNull();
+    }
+
     // The linked person is the one a Member may edit (2026-11-26), so no re-linking.
     [Fact]
     public async Task LinkUserToTreeAsync_AccountAlreadyLinked_CannotMoveToSomeoneElse()
