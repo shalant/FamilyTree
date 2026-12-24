@@ -145,6 +145,8 @@ internal sealed class FakeAuthService : IAuthService
         => Task.FromResult(ServiceResponse<UserInvite?>.Ok(null));
     public Task<ServiceResponse<InvitedPersonName?>> GetInvitedPersonNameAsync(Guid inviteId)
         => Task.FromResult(ServiceResponse<InvitedPersonName?>.Ok(null));
+    public Task<ServiceResponse<InviteWelcome?>> GetInviteWelcomeAsync(Guid inviteId)
+        => Task.FromResult(ServiceResponse<InviteWelcome?>.Ok(null));
     public string GetRegistrationMode() => "Open";
     public Task<ServiceResponse> SaveFocusPersonAsync(Guid userId, Guid? personId)
         => Task.FromResult(ServiceResponse.Ok());

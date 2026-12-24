@@ -2,6 +2,42 @@
 
 ---
 
+## IP address and town on the Users tab (2026-12-24, branch `feat/device-location`)
+
+- [x] Admin › Users (super-user only) shows each device's latest internet address and town, kept 90
+      days. Town from ipwho.is, asked only when an address changes. The privacy page says so. This
+      reverses the earlier "never the network address" rule, on the owner's decision.
+
+---
+
+## The front door (2026-12-24, branch `feat/front-door`)
+
+- [x] An account invite sent from Admin › Users now opens on a welcome ("Hello, …. … saved you a
+      place.", how many people are on the tree, one button) before the sign-up form. No relative's
+      name or photo appears until they are in. Invites sent before this have no sender recorded and
+      open on the form as before, as do story contributors.
+- [ ] Local weather on the canvas, off until chosen: use the US National Weather Service (chosen
+      2026-12-24; free, no key, US only). See "seasons" below.
+
+---
+
+## Invite paths page (2026-12-24, branch `feat/invite-paths`)
+
+- [x] `/invite-paths`, for Admins, Editors and the super-user (avatar menu and phone menu): every way
+      in, the "who are you?" questions, and where they go wrong.
+
+Found while mapping them; each needs a decision:
+
+- [ ] The "No / not sure" message says to link from Settings. Settings has no such control.
+- [ ] The older story-subject path promises the story links automatically once the person is added.
+      Nothing does that.
+- [ ] "Who are you?" offers anyone without an account, deceased people included, and picking one
+      grants edit rights on that record.
+- [ ] A newcomer can only say parent, child, spouse or sibling, and the person is added with no review.
+- [ ] Any member can send a story invite, which leads to an account without the super-user.
+
+---
+
 ## Phone check after the immersion deploy (2026-12-24, branch `fix/phone-zoomed-out`)
 
 - [x] "Back to me" also appears when the tree is zoomed too small to read.

@@ -73,6 +73,33 @@ public class InviteForPersonTests
     }
 
     [Fact]
+    public async Task Welcome_NamesTheInviteeAndInviter_CountsTheirFamilyOnly_AndStopsOnceUsed()
+    {
+        var (svc, factory, _) = CreateSut();
+        var personId = await SeedPersonAsync(factory, FamilyB);
+        await SeedPersonAsync(factory, FamilyB);
+        await SeedPersonAsync(factory, FamilyA);
+        var invite = await svc.CreateInviteAsync("cousin@example.com", personId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            var row = ctx.UserInvites.Single(i => i.Id == invite.Data);
+            var inviter = new AppUser { Id = Guid.NewGuid(), Email = "dana@example.com", UserName = "dana@example.com", DisplayName = "Dana Example" };
+            ctx.Users.Add(inviter);
+            row.CreatedBy = inviter.Id;
+            await ctx.SaveChangesAsync();
+        }
+
+        var welcome = (await svc.GetInviteWelcomeAsync(invite.Data)).Data;
+        welcome.Should().NotBeNull();
+        welcome!.InviterFirstName.Should().Be("Dana");
+        welcome.FirstName.Should().NotBeNullOrEmpty();
+        welcome.PeopleCount.Should().Be(2);
+
+        await svc.RegisterAsync("Cousin", "Eisenberg", "cousin@example.com", Password, invite.Data);
+        (await svc.GetInviteWelcomeAsync(invite.Data)).Data.Should().BeNull("a used link tells nobody anything");
+    }
+
+    [Fact]
     public async Task InvitedPersonName_IsGivenForAnOpenInvite_AndNotOnceUsed()
     {
         var (svc, factory, _) = CreateSut();

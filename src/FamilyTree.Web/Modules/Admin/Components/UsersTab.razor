@@ -266,6 +266,10 @@ else
                     {
                         <div title="First seen @d.FirstSeenAt.ToString("MMM d, yyyy")">
                             @d.Device <span style="color:var(--ft-text-muted);">@d.LastSeenAt.ToString("MMM d")</span>
+                            @if (d.IpAddress is not null)
+                            {
+                                <div class="ft-admin-secondary">@(d.Location ?? "Place unknown") · @d.IpAddress</div>
+                            }
                         </div>
                     }
                 </MudTd>

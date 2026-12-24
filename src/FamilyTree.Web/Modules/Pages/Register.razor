@@ -76,6 +76,30 @@
                 Back to sign in
             </MudButton>
         }
+        else if (_welcome is { } welcome && !_cameIn && _storySubjectName == null)
+        {
+            @* The front door (2026-12-24): a warm hello and one button before any form. Hills and
+               leaves only; a forwarded link must not show relatives' names or faces. *@
+            <div class="ft-door">
+                <svg class="ft-door__view" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ft-door__hill ft-door__hill--far" d="M0 60C70 20 120 34 180 56S290 24 360 46V120H0Z" />
+                    <path class="ft-door__hill" d="M0 92C80 64 140 76 210 92S300 70 360 84V120H0Z" />
+                    <path style="fill:var(--ft-leaf-tint-0)" d="M70 78q0-22 22-22v0q0 22-22 22z" />
+                    <path style="fill:var(--ft-leaf-tint-2)" d="M172 64q0-30 30-30v0q0 30-30 30z" />
+                    <path style="fill:var(--ft-leaf-tint-4)" d="M268 74q0-22 22-22v0q0 22-22 22z" />
+                </svg>
+                <h1>Hello@(welcome.FirstName is { } first ? $", {first}" : ""). <br />@welcome.InviterFirstName saved you a place.</h1>
+                @if (welcome.PeopleCount > 1)
+                {
+                    <p>Your family tree already has @welcome.PeopleCount people on it.</p>
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                           OnClick="() => _cameIn = true">
+                    Come and see them
+                </MudButton>
+                <div class="ft-door__fine">Private to your family. Nothing to install.</div>
+            </div>
+        }
         else
         {
             @* Once the account exists the form is dead weight: left on screen it pushed the
@@ -269,6 +293,8 @@
     private Guid? _inviteId; // saved from query param before URL strip
     private string _mode = "Open";
     private UserInvite? _invite;
+    private InviteWelcome? _welcome;
+    private bool _cameIn;
     private bool _invitedPersonLinked;
     private bool _checkingInvite;
 
@@ -309,6 +335,7 @@
             {
                 _email = _invite.Email;
                 await PrefillInvitedNameAsync(_invite);
+                _welcome = (await AuthService.GetInviteWelcomeAsync(_invite.Id)).Data;
                 await LoadPendingStorySubjectAsync(_invite.Email);
             }
         }

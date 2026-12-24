@@ -160,6 +160,7 @@ builder.Services.AddScoped<IAdminActivityService, AdminActivityService>();
 builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
+builder.Services.AddHttpClient<IIpLocator, IpWhoIsLocator>(http => http.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IDataIntegrityService, DataIntegrityService>();
 builder.Services.AddScoped<IDataCheckService, DataCheckService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();

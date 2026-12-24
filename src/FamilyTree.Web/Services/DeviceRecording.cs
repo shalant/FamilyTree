@@ -14,8 +14,20 @@ public static class DeviceRecording
                 && ctx.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)
                 && Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             {
-                await ctx.RequestServices.GetRequiredService<IUserDeviceService>()
-                    .RecordAsync(userId, ctx.Request.Headers.UserAgent, ctx.RequestAborted);
+                var toLocate = await ctx.RequestServices.GetRequiredService<IUserDeviceService>()
+                    .RecordAsync(userId, ctx.Request.Headers.UserAgent,
+                        ctx.Connection.RemoteIpAddress?.ToString(), ctx.RequestAborted);
+
+                // In its own scope and not awaited: the page never waits on an outside service.
+                if (toLocate is { } deviceId)
+                {
+                    var scopes = ctx.RequestServices.GetRequiredService<IServiceScopeFactory>();
+                    _ = Task.Run(async () =>
+                    {
+                        using var scope = scopes.CreateScope();
+                        await scope.ServiceProvider.GetRequiredService<IUserDeviceService>().LocateAsync(deviceId);
+                    });
+                }
             }
 
             await next();
