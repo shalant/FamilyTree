@@ -7,7 +7,7 @@
 @* The title is the full name and dates: the label under the circle is the first name only, so two
    relatives who share one (and anyone not sure who "Sarah" is) get the rest on hover. The circle is
    also a keyboard-reachable button. *@
-<div class="person-node @(IsFocus ? "person-node--focus" : "") @(HasPhoto ? "" : "person-node--no-photo person-node--leaf") @(IsLeafFlipped ? "person-node--leaf-flip" : "")"
+<div class="person-node @(IsFocus ? "person-node--focus" : "") @(IsMe ? "person-node--me" : "") @(HasPhoto ? "" : "person-node--no-photo person-node--leaf") @(IsLeafFlipped ? "person-node--leaf-flip" : "")"
      style="position:absolute; left:@(Left)px; top:@(Top)px; width:@(Size)px; height:@(Size)px;
     border:@BorderWidth solid @BorderColor; background:@BgColor; --d:@GrowDelayCss; --b:@BreezeDelayCss; --tint:@LeafTint; --amp:@SwayCss;"
      title="@Tooltip" data-row="@BreezeRow"
@@ -144,6 +144,8 @@
     [Parameter, EditorRequired] public bool IsFocus { get; set; }
     [Parameter] public EventCallback<PersonDto> OnClick { get; set; }
     [Parameter] public bool HasStory { get; set; }
+    /// <summary>The viewer's own person, which "Back to me" looks for.</summary>
+    [Parameter] public bool IsMe { get; set; }
     [Parameter] public EventCallback<PersonDto> OnStoryClick { get; set; }
 
     private const int LabelWidth = 88;

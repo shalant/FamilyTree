@@ -140,7 +140,8 @@ else
                       AnchorPersonId="_anchorPersonId"
                       OnPersonSelected="HandlePersonSelected"
                       StoryPersonIds="_storyPersonIds"
-                      OnStorySelected="HandleStorySelected" />
+                      OnStorySelected="HandleStorySelected"
+                      OnBackToMe="BackToMe" />
 
     <FamilyFactsBanner People="_people" />
 
@@ -575,6 +576,13 @@ else
 
     private void HandlePersonSelected(PersonDto person) =>
         _detailPerson = person;
+
+    private async Task BackToMe(PersonDto me)
+    {
+        await SetFocus(me);
+        StateHasChanged(); // hand the canvas its new focus before it reframes
+        if (_canvas != null) await _canvas.ResetView();
+    }
 
     private void HandleStorySelected(PersonDto person)
     {

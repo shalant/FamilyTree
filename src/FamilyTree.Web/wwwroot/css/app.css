@@ -1283,6 +1283,28 @@ html body #blazor-error-ui .dismiss {
     to   { opacity: 1; transform: translateY(0); }
 }
 
+/* "Back to me": only there when the viewer is lost, and big enough to find. */
+.ft-back-to-me {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1150;
+    min-height: 48px;
+    padding: 0 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font: 600 17px var(--ft-font-body);
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    cursor: pointer;
+}
+.ft-back-to-me--elsewhere,
+.ft-back-to-me[data-offscreen] { display: block; }
+
 /* ── Family Facts Banner ─────────────────────────────────────────────────── */
 .facts-banner {
     position: fixed;
