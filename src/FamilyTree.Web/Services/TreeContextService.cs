@@ -9,6 +9,9 @@ public sealed class TreeContextService
     public int CoupleCount { get; private set; }
     public bool MobilePanelOpen { get; private set; }
 
+    /// <summary>The tree has been drawn in this visit, so coming back to it can wait quietly.</summary>
+    public bool TreeShown { get; set; }
+
     public event Action? OnChange;
     public event Action? OnCenterTreeRequested;
     public event Action? OnZoomInRequested;

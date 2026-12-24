@@ -62,7 +62,7 @@
 {
     @* Auth state still resolving (prevents LoginOverlay flashing on logout), then people and
        focus loading. The same surface as App.razor's pre-circuit splash, so it reads as one wait. *@
-    <TreeLoadingSurface Resumed="true" />
+    <TreeLoadingSurface Resumed="true" Quiet="_returning" />
 }
 else if (!_people.Any())
 {
@@ -197,6 +197,7 @@ else
     private PersonDto? _focusPerson;
     private PersonDto? _detailPerson;
     private bool _loading = true;
+    private bool _returning;  // the tree has already been shown in this visit
     private bool _ready   = false;  // true once JS-dependent focus init is done
     private bool _authStateResolved = false;  // true once auth state is known (prevents LoginOverlay flash on logout)
     private FamilyTreeCanvas? _canvas;
@@ -225,6 +226,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _returning = TreeContext.TreeShown;
         TreeContext.OnCenterTreeRequested += OnCenterTreeFromAppBar;
         TreeContext.OnZoomInRequested += OnZoomInFromPanel;
         TreeContext.OnZoomOutRequested += OnZoomOutFromPanel;
@@ -462,6 +464,8 @@ else
             _noFocusToastShown = true;
             Toast.Info("Choose a person to center your tree.");
         }
+
+        if (_ready && _people.Count > 0) TreeContext.TreeShown = true;
 
         // Load the drag module once; call init on every render so that
         // elements appearing after initial load (toolbar/hero) get wired up.

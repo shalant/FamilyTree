@@ -178,6 +178,31 @@ window.ftHideSplash = () => {
     document.getElementById('ft-splash')?.remove();
 };
 
+// A link back to the tree cross-fades instead of cutting (2026-12-23). Browsers without View
+// Transitions, and anyone who asked for less motion, get the plain link. The old page stays on screen
+// until the tree page has drawn something (its loading green, canvas or empty state), or 1s at most.
+// preventDefault also tells Blazor to leave the click alone, so we navigate ourselves.
+window.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+    if (!link || link.target || link.hasAttribute('download')) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || url.pathname !== '/' || location.pathname === '/') return;
+    if (!document.startViewTransition || !window.Blazor?.navigateTo
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        || document.documentElement.getAttribute('data-motion') === 'off') return;
+
+    e.preventDefault();
+    document.startViewTransition(() => new Promise((done) => {
+        const drawn = () => document.querySelector('.ft-loading-surface, #ft-viewport, .ft-empty-tree');
+        const finish = () => { observer.disconnect(); clearTimeout(timer); done(); };
+        const observer = new MutationObserver(() => { if (drawn()) finish(); });
+        const timer = setTimeout(finish, 1000);
+        observer.observe(document.body, { childList: true, subtree: true });
+        window.Blazor.navigateTo(url.pathname + url.search + url.hash);
+    }));
+}, true);
+
 // Called when the tree canvas first draws: the once-a-day grow-in (leaf-intro.js) has 4 seconds
 // from here, then its class comes off so nothing added later animates.
 window.ftLeafIntroSettle = () => {

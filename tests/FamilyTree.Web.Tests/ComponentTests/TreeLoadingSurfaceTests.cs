@@ -43,6 +43,15 @@ public class TreeLoadingSurfaceTests : ComponentTestBase
     }
 
     [Fact]
+    public void Quiet_IsMarkedOnlyWhenAskedFor()
+    {
+        RenderComponent<TreeLoadingSurface>().Find(".ft-loading-surface")
+            .ClassList.Should().NotContain("ft-loading-surface--quiet");
+        RenderComponent<TreeLoadingSurface>(p => p.Add(x => x.Quiet, true)).Find(".ft-loading-surface")
+            .ClassList.Should().Contain("ft-loading-surface--quiet");
+    }
+
+    [Fact]
     public void TheMotionCss_StopsForReducedMotion_AndTheReconnectCardUsesLeaves()
     {
         var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "FamilyTree.Web");
