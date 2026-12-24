@@ -45,6 +45,29 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await page.WaitForTimeoutAsync(200);
         Assert.InRange(await ZoomAsync(), start * 0.98, start * 0.999);
 
+        // Zoomed right in and dragged hard into each corner, someone is still on screen: the canvas's
+        // empty margins used to fill the window with nothing (seen live 2026-12-23).
+        for (var i = 0; i < 40; i++) await page.Mouse.WheelAsync(0, -100);
+        foreach (var (fromX, fromY, toX, toY) in new[] { (100, 200, 1200, 650), (1200, 650, 100, 200) })
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                await page.Mouse.MoveAsync(fromX, fromY);
+                await page.Mouse.DownAsync();
+                await page.Mouse.MoveAsync(toX, toY, new() { Steps = 4 });
+                await page.Mouse.UpAsync();
+            }
+            var onScreen = await page.EvaluateAsync<int>("""
+                () => [...document.querySelectorAll('.person-node')].filter(n => {
+                    const r = n.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+                    return x > 0 && x < innerWidth && y > 0 && y < innerHeight;
+                }).length
+                """);
+            Assert.True(onScreen > 0, $"Nobody on screen after dragging towards {toX},{toY}.");
+        }
+        await page.Mouse.MoveAsync(640, 360);
+        start = await ZoomAsync();
+
         // However long the swipe, a small tree never gets smaller than 30%.
         for (var i = 0; i < 60; i++) await page.Mouse.WheelAsync(0, 100);
         await page.WaitForTimeoutAsync(300);

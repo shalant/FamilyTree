@@ -2,6 +2,15 @@
 
 ---
 
+## The tree's edges (2026-12-23, branch `fix/pan-limits`)
+
+- [x] The tree can no longer be dragged to a blank screen: someone always stays in view.
+- [x] The facts banner is a pill; its full-width blur cut a strip through people behind it.
+- [x] Soft glow round the night moon.
+- [ ] Maybe: a labelled "Back to me" button when your own leaf is off screen.
+
+---
+
 ## UX/UI tidy-up from the 2026-12-22 re-score (branch `fix/uxui-86-to-88`)
 
 - [x] N4: About and FAQ say .NET 11 and C# 15; About's chips share one quiet style.

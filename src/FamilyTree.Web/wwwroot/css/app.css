@@ -1280,19 +1280,21 @@ html body #blazor-error-ui .dismiss {
 /* ── Family Facts Banner ─────────────────────────────────────────────────── */
 .facts-banner {
     position: fixed;
-    top: 72px;
+    /* A pill around its own words. Across the full width its blur cut a hard-edged strip
+       through whoever was behind it. */
+    top: 80px;
     left: 0;
     right: 0;
+    margin: 0 auto;
+    width: fit-content;
+    max-width: calc(100% - 32px);
+    border-radius: 999px;
     z-index: 1100;
     height: 34px;
     display: flex;
     align-items: center;
     padding: 0 20px;
-    /* Fading the tint out toward the bottom (rather than a flat fill ending
-       in a hard border) lets the canvas's own green gradient show through
-       gradually — a flat edge here reads as a visible seam where two
-       differently-toned translucent panels butt up against each other. */
-    background: linear-gradient(to bottom, rgba(212, 240, 228, 0.45) 0%, rgba(212, 240, 228, 0.45) 60%, rgba(212, 240, 228, 0.1) 100%);
+    background: rgba(212, 240, 228, 0.72);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-bottom: none;
@@ -1352,7 +1354,7 @@ html body #blazor-error-ui .dismiss {
 .facts-banner-close:hover { opacity: 1; }
 
 [data-theme="dark"] .facts-banner {
-    background: linear-gradient(to bottom, rgba(18, 40, 28, 0.72) 0%, rgba(18, 40, 28, 0.72) 60%, rgba(18, 40, 28, 0.15) 100%);
+    background: rgba(18, 40, 28, 0.72);
 }
 /* The dark palette is inverted: --ft-green-200 is a dark green, which was unreadable (about 1.5:1)
    on this dark banner. -800 is the light end. */
@@ -3177,7 +3179,7 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
         linear-gradient(to bottom, #0a1024 0%, #182544 100%);
 }
 [data-theme="dark"] .facts-banner {
-    background: linear-gradient(to bottom, rgba(12, 20, 44, 0.72) 0%, rgba(12, 20, 44, 0.72) 60%, rgba(12, 20, 44, 0.15) 100%);
+    background: rgba(12, 20, 44, 0.72);
 }
 /* A crescent, top left under the app bar and facts banner, clear of the hero card. Behind the tree. */
 [data-theme="dark"] .ft-viewport::before {
@@ -3189,7 +3191,8 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
     height: 46px;
     border-radius: 50%;
     box-shadow: inset -13px 8px 0 0 #f1e6c4;
-    filter: drop-shadow(0 0 10px rgba(241, 230, 196, 0.35));
+    /* A soft halo: a tight bright one and a wide faint one. */
+    filter: drop-shadow(0 0 8px rgba(241, 230, 196, 0.55)) drop-shadow(0 0 30px rgba(241, 230, 196, 0.35));
     pointer-events: none;
 }
 
