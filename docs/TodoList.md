@@ -91,6 +91,33 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
 
 ---
 
+## From a family call (2026-12-23)
+
+Questions a relative raised in a first hour-long call. They are worth answering for anyone invited.
+
+- [ ] **How does it compare with Ancestry?** Write a short, honest answer (FAQ or About): a private,
+      invite-only family tree with stories, not a records search or DNA service.
+- [ ] **Will it still be here in years?** The GEDCOM export (Dashboard) carries people, relationships
+      and biography notes, but **not stories or photos**, so a family can't yet take everything with
+      them. Add a full export (GEDCOM plus stories and photo files), and say in the FAQ what happens to
+      the data if the app is ever shut down. Database backups are still 7 days only (see the backups item).
+- [ ] **Mass GEDCOM import (the eventual goal).** Still off on purpose
+      (`docs/FutureFeatures/bulk-import-deactivated.md`, written before `TimelineLayoutEngine`; re-check
+      its reasons against that engine). The read-only "GEDCOM comparison tool" below is a safe first step.
+
+---
+
+## Test the layout on other families' data (2026-12-23)
+
+Entering people by hand finds edge cases, but only the shapes our own family has.
+
+- [ ] A converter from a GEDCOM file to a layout test fixture (`LayoutFixture` JSON), so a relative's
+      file can be drawn locally and checked **without importing it into the live tree**. Real files list
+      living people: output goes only in the gitignored `LayoutQuality/Fixtures/private/`, never into a
+      commit, chat or artifact. The next step toward mass import.
+
+---
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
