@@ -2,6 +2,17 @@
 
 ---
 
+## To think through: inviting someone who isn't a direct relative (2026-12-24)
+
+- [ ] Sign-up offers only parent, child, spouse or sibling, so a grandchild, cousin or in-law may pick a
+      wrong one and change the tree unchecked.
+      Workaround now: add them to the tree first, with the people in between, then invite with
+      "Who is this?" filled in, which skips every question.
+      Ideas: ask the inviter to place them before sending; or let the newcomer describe the link in their own
+      words, send it to the owner and write nothing to the tree. Story invites lead to the same questions.
+
+---
+
 ## Warmer invite email (2026-12-24, branch `feat/warm-invite-email`)
 
 - [x] The account invite opens with the welcome screen's greeting, leaves, hills and pill button.
