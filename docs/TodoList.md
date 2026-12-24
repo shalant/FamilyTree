@@ -2,6 +2,23 @@
 
 ---
 
+## Warmer invite email (2026-12-24, branch `feat/warm-invite-email`)
+
+- [x] The account invite opens with the welcome screen's greeting, leaves, hills and pill button.
+      The story invite email is unchanged.
+- [x] Loading screen: the hills bob softly and, after 1.5 seconds, a moving bar shows. Both stop with
+      gentle motion off or reduced motion.
+
+## Later, from the UX/UI overhaul (2026-12-24)
+
+- [ ] Once the look is decided: write down the visual standards and move colours, type, corners and
+      buttons into one shared CSS tokens file. Deliberately not now.
+- [ ] A page of our own during the restart after a deploy (visitors see "502" for up to a minute or so).
+      Azure's custom error pages need a Premium plan; a service worker could cover returning visitors
+      for free.
+
+---
+
 ## Easier "who are you?" after sign-up (2026-12-24, branch `fix/welcome-questions`)
 
 - [x] The questions open by themselves. People with the newcomer's name are offered as buttons, there
