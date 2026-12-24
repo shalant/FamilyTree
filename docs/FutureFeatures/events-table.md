@@ -1,6 +1,8 @@
 # Events Table
 
-**Status:** Planned — not yet implemented  
+**Status:** Superseded 2026-12-24 by the life events that were built (`LifeEvents`, `LifeEventPeople`; see
+"Life events" in `docs/TodoList.md`). They differ from this plan: an event can name several people, dates carry
+how exactly they are known, and births, deaths and marriages are not events. Kept for history.  
 **Goal:** Add structured, queryable life events to each person's record, going beyond the current birth/death date fields to capture the full arc of a life.
 
 ---

@@ -48,6 +48,22 @@ public class DataCheckRulesTests
     private List<DataCheckFinding> Run(DataCheckRule rule) => [.. Run().Where(f => f.Rule == rule)];
 
     [Fact]
+    public void ALifeEventBeforeABirth_IsFound_AndOneWithinTheLifeIsNot()
+    {
+        var ann = P("Ann", "Small", 1920, 1990);
+        LifeEvent Moved(int year) => new()
+        {
+            Id = Guid.NewGuid(), Type = LifeEventType.Move, Date = new(year, 1, 1), DatePrecision = DatePrecision.Year,
+            People = { new LifeEventPerson { PersonId = ann.Id } },
+        };
+
+        var found = DataCheckRules.Find(_people, _links, Today, [Moved(1910), Moved(1920), Moved(1950)]);
+
+        found.Should().ContainSingle(f => f.Rule == DataCheckRule.LifeEvent && f.IsImpossible)
+            .Which.Message.Should().Be("\"Moved\": This (1910) is before Ann Small was born (1 Jun 1920).");
+    }
+
+    [Fact]
     public void ACleanFamily_HasNoFindings()
     {
         var dad = P("Ray", "Small", 1920, 1990, Gender.Male);

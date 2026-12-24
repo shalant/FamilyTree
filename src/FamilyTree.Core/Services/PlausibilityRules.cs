@@ -190,6 +190,25 @@ public static class PlausibilityRules
         }
     }
 
+    /// <summary>A life event against the lives of the people in it. After a death is only unlikely (a
+    /// posthumous medal, a reburial); before a birth can't be.</summary>
+    public static IEnumerable<PlausibilityFinding> CheckLifeEvent(
+        IEnumerable<LifeDates> people, KnownDate? when, KnownDate? until, DateOnly today)
+    {
+        if (when?.Earliest > today || until?.Earliest > today) yield return Error("An event cannot be in the future.");
+        if (when is { } from && until is { } to && to.LatestPossible < from.EarliestPossible)
+            yield return Error($"It ends ({to}) before it starts ({from}).");
+        if ((when ?? until) is not { } on) yield break;
+
+        foreach (var p in people)
+        {
+            if (p.BirthDate is { } born && on.LatestPossible < born.EarliestPossible)
+                yield return Error($"This ({on}) is before {p.Name} was born ({born}).");
+            if (p.DeathDate is { } died && (until ?? on).EarliestPossible > died.LatestPossible)
+                yield return Warn($"This ({until ?? on}) is after {p.Name} died ({died}).");
+        }
+    }
+
     /// <summary>Recorded siblings born generations apart (B7: a sibling born 1896 of someone
     /// whose own child was born 2005). Allowed but drawn badly.</summary>
     public static PlausibilityFinding? CheckSiblings(LifeDates a, LifeDates b)

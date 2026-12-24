@@ -4,6 +4,7 @@
 @using MudBlazor
 @implements IDisposable
 @inject IJSRuntime JS
+@inject FamilyTree.Core.Services.ILifeEventService LifeEvents
 
 @if (_visible && _facts.Count > 0)
 {
@@ -69,7 +70,9 @@
         if (!firstRender || _facts.Count == 0) return;
 
         var today = Today ?? DateOnly.FromDateTime((await ViewerTime.ReadAsync(JS)).Local(DateTime.UtcNow));
-        _today = OnThisDay.For(People, today);
+        // Without them the line still has birthdays and weddings, so a failure is not worth a message.
+        var events = await LifeEvents.GetAnniversariesAsync();
+        _today = OnThisDay.For(People, today, events.Success ? events.Data! : []);
         if (_today.Count > 0)
         {
             _index = 0;
