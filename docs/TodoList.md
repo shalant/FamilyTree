@@ -16,6 +16,8 @@
 
 - [x] The account invite opens with the welcome screen's greeting, leaves, hills and pill button.
       The story invite email is unchanged.
+- [x] 2026-12-24, `feat/long-loading-bar`: the bar is now one long fill that carries on between the two
+      loading screens, not a sliding segment.
 - [x] Loading screen: the hills bob softly and, after 1.5 seconds, a moving bar shows. Both stop with
       gentle motion off or reduced motion.
 

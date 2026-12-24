@@ -807,11 +807,15 @@ html body #blazor-error-ui .dismiss {
 .ft-loading-surface--resumed .ft-loading-hills .h3,
 .ft-loading-surface--quiet .ft-loading-hills .h3 { animation-delay: 1s; }
 
-.ft-loading-bar { width: min(220px, 60%); height: 6px; margin: 14px auto 0; border-radius: 999px; overflow: hidden;
+.ft-loading-bar { width: 100%; height: 8px; margin: 18px auto 0; border-radius: 999px; overflow: hidden;
     background: color-mix(in srgb, var(--ft-green-600) 18%, transparent); animation: ft-fade-in 0.4s ease 1.5s backwards; }
-.ft-loading-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: var(--ft-green-600);
-    animation: ft-loading-slide 1.6s ease-in-out infinite; }
-@keyframes ft-loading-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* One long fill. It can't know how far along the load is, so it slows as it goes and never finishes. */
+.ft-loading-bar span { display: block; width: 95%; height: 100%; border-radius: 999px; background: var(--ft-green-600);
+    animation: ft-loading-fill 20s cubic-bezier(0.1, 0.6, 0.3, 1) both; }
+@keyframes ft-loading-fill { from { width: 0; } }
+/* The second loading screen carries on from where the first one got to (ftHideSplash). */
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-bar { animation-delay: calc(1.5s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-bar span { animation-delay: calc(-1 * var(--ft-load-elapsed, 0s)); }
 
 html[data-motion="off"] .ft-loading-hills path { animation: none !important; }
 html[data-motion="off"] .ft-loading-bar { display: none; }
