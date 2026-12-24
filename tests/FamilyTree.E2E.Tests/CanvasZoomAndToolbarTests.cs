@@ -158,6 +158,22 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         Assert.InRange(box.X, 0, 1000 - box.Width);
         Assert.InRange(box.Y, 0, 450 - box.Height + 1);
 
+        // The invite paths flowcharts fit a phone as well as a computer.
+        await page.GotoAsync($"{Fixture.BaseUrl}/invite-paths");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        foreach (var (width, height, name) in new[] { (1280, 900, "desktop"), (390, 844, "phone") })
+        {
+            await page.SetViewportSizeAsync(width, height);
+            await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "The map" })).ToBeVisibleAsync();
+            var overflow = await page.EvaluateAsync<int>("""
+                () => [...document.querySelectorAll('.ft-flow__box')]
+                    .filter(b => b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().left < 0).length
+                """);
+            Assert.Equal(0, overflow);
+            if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } shots)
+                await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"invite-paths-{name}.png"), FullPage = true });
+        }
+
         // Found live 2026-12-14: Save sat at the foot of the long person form, off screen. The bar
         // that pins it was at first defeated by the site-wide overflow rule on body, which only a
         // real browser shows. Checked here to reuse the sign-in: this app allows five per 15 minutes.

@@ -2,6 +2,12 @@
 
 ---
 
+## Diagrams on the invite paths page (2026-12-24, branch `feat/invite-diagrams`)
+
+- [x] A map of every way in, and a flowchart of the "who are you?" questions, drawn in HTML and CSS.
+
+---
+
 ## Hills rise on the loading screen (2026-12-24, branch `feat/loading-hills`)
 
 - [x] The three ridges rise into place behind the growing leaves and end where the tree's hills are.
