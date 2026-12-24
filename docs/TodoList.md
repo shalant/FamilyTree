@@ -2,6 +2,15 @@
 
 ---
 
+## Approximate dates (asked 2026-12-24)
+
+- [ ] Type a date as it is known ("1920", "about 1920", "March 1920", or a full date) instead of only
+      picking one from the calendar. Store how exact it is beside the date, for births, deaths, marriages
+      and life events. Decide before building life events. Ask before reading existing 1 January dates as
+      year only.
+
+---
+
 ## Stories with several people (2026-12-24, branch `feat/story-people`)
 
 - [x] A story can name others besides the person it is about. It shows on each one's panel, marks each on
