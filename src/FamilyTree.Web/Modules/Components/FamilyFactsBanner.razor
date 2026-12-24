@@ -98,6 +98,10 @@
         Task.Delay(300).ContinueWith(_ => InvokeAsync(() => { _visible = false; StateHasChanged(); }));
     }
 
+    // 1 January stands for "only the year is known", so it says nothing about the month.
+    internal static List<PersonDto> BornInMonth(IEnumerable<PersonDto> people, int month) =>
+        [.. people.Where(p => p.BirthDate is { } b && b.Month == month && b is not { Month: 1, Day: 1 })];
+
     private List<string> BuildFacts()
     {
         var people    = People.Where(p => p.DeletedAt == null).ToList();
@@ -152,9 +156,7 @@
         if (bigParent is not null)
             facts.Add($"{bigParent.FirstName} has {bigParent.ChildIds!.Count} children in this tree.");
 
-        // Birthday this month
-        int thisMonth = DateTime.Today.Month;
-        var bornThisMonth = withBirth.Where(p => p.BirthDate!.Value.Month == thisMonth).ToList();
+        var bornThisMonth = BornInMonth(withBirth, DateTime.Today.Month);
         if (bornThisMonth.Count > 0)
         {
             var pick = bornThisMonth[_rng.Next(bornThisMonth.Count)];

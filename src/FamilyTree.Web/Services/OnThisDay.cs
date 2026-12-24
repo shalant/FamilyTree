@@ -26,7 +26,7 @@ public static class OnThisDay
     }
 
     private static bool Falls(DateOnly? date, DateOnly today) =>
-        date is { } d && d is not { Month: 1, Day: 1 } && d <= today && Birthday.IsToday(d, today);
+        date is { } d && d <= today && Birthday.IsToday(d, today);
 
     private static string Years(int n) => n == 1 ? "year" : "years";
 
