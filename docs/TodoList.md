@@ -4,10 +4,17 @@
 
 ## Approximate dates (asked 2026-12-24)
 
-- [ ] Type a date as it is known ("1920", "about 1920", "March 1920", or a full date) instead of only
-      picking one from the calendar. Store how exact it is beside the date, for births, deaths, marriages
-      and life events. Decide before building life events. Ask before reading existing 1 January dates as
-      year only.
+- [x] Births and deaths (branch `feat/approximate-dates`): type "1920", "about 1920", "March 1920" or a
+      full date, or pick one from the calendar. How exact it is is stored beside the date, so no screen or
+      export shows an invented day. Ages worked out from such a date say "about".
+- Decided 2026-12-24: dates saved before this are not converted. 1 January still reads as "only the year"
+  until someone types the date again; a birthday really on 1 January is recorded by typing it in full.
+- Saves are refused only when no day the dates could mean would work. "About" allows 5 years either way
+  after a mother's death; elsewhere it counts as that year, since a parent "about" their child's age is wrong.
+- [x] Fixed on the way: a refused save no longer clears what had been typed into the person form, and a baby
+      who was born and died in the same year can be saved with the years alone.
+- [ ] A baby who died on the day they were born is still refused when both dates are exact.
+- [ ] Marriages, then life events: next branches.
 
 ---
 
@@ -329,7 +336,8 @@ The bar: a sceptical older relative starts using it because it is beautiful and 
 
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
-- [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
+- [x] (Done 2026-12-24, "Approximate dates" at the top of this file.)
+      Let someone enter a year alone for a birth or death date, when they don't know the day.
       Dates are `DateOnly`, so this needs a stored "year only" flag: saving 1 January would invent
       a date, which the app must never do. Then check everything that reads a date: the form, the
       drawer, ages, `PlausibilityRules` (compare by year only), the Data check and the export

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 
 namespace FamilyTree.Shared.DTOs.Person;
@@ -20,11 +21,13 @@ public class PersonUpsertDto
     public string? MaidenName { get; set; }
 
     public DateOnly? BirthDate { get; set; }
+    public DatePrecision BirthDatePrecision { get; set; }
 
     [StringLength(200, ErrorMessage = "Birth place cannot exceed 200 characters.")]
     public string? BirthPlace { get; set; }
 
     public DateOnly? DeathDate { get; set; }
+    public DatePrecision DeathDatePrecision { get; set; }
 
     [StringLength(200, ErrorMessage = "Death place cannot exceed 200 characters.")]
     public string? DeathPlace { get; set; }
@@ -46,4 +49,7 @@ public class PersonUpsertDto
     public List<Guid> FormerSpouseIds { get; set; } = new();
     public List<Guid> ChildIds { get; set; } = new();
     public List<Guid> SiblingIds { get; set; } = new();
+
+    public KnownDate? Born() => KnownDate.Of(BirthDate, BirthDatePrecision);
+    public KnownDate? Died() => KnownDate.Of(DeathDate, DeathDatePrecision);
 }

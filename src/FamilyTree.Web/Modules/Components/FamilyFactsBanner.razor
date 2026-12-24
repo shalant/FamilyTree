@@ -98,9 +98,9 @@
         Task.Delay(300).ContinueWith(_ => InvokeAsync(() => { _visible = false; StateHasChanged(); }));
     }
 
-    // 1 January stands for "only the year is known", so it says nothing about the month.
+    // A date known only to the year says nothing about the month.
     internal static List<PersonDto> BornInMonth(IEnumerable<PersonDto> people, int month) =>
-        [.. people.Where(p => p.BirthDate is { } b && b.Month == month && b is not { Month: 1, Day: 1 })];
+        [.. people.Where(p => p.Born is { MonthIsKnown: true } b && b.Date.Month == month)];
 
     private List<string> BuildFacts()
     {

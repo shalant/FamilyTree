@@ -1,4 +1,5 @@
-﻿using FamilyTree.Shared.Enums;
+﻿using FamilyTree.Shared.Dates;
+using FamilyTree.Shared.Enums;
 using System.Text.Json.Serialization;
 
 namespace FamilyTree.Shared.DTOs.Person;
@@ -13,9 +14,11 @@ public class PersonDto
     public string? MaidenName { get; set; }
 
     public DateOnly? BirthDate { get; set; }
+    public DatePrecision BirthDatePrecision { get; set; }
     public string? BirthPlace { get; set; }
 
     public DateOnly? DeathDate { get; set; }
+    public DatePrecision DeathDatePrecision { get; set; }
     public string? DeathPlace { get; set; }
 
     /// <summary>Someone with no death date, born longer ago than this, is taken to have died and
@@ -33,12 +36,18 @@ public class PersonDto
 
     public bool IsDeceased => DeathDate.HasValue || IsPresumedDeceased;
 
-    /// <summary>A birth or death date as shown to a reader. 1 January is how a year-only date has
-    /// been typed in, so only the year is shown (2026-12-24). Someone really born that day loses
-    /// the day until dates can record their own precision. Display only.</summary>
-    public static string FormatDate(DateOnly date) => date is { Month: 1, Day: 1 }
-        ? date.ToString("yyyy")
-        : date.ToString("d MMM yyyy");
+    /// <summary>The dates with how exactly they are known. Show and compare these, never
+    /// <see cref="BirthDate"/> itself, except for its year.</summary>
+    [JsonIgnore]
+    public KnownDate? Born => KnownDate.Of(BirthDate, BirthDatePrecision);
+    [JsonIgnore]
+    public KnownDate? Died => KnownDate.Of(DeathDate, DeathDatePrecision);
+
+    /// <summary>"78", or "about 78" when a date it is worked out from isn't known to the day.</summary>
+    [JsonIgnore]
+    public string AgeText => Age is not { } age ? ""
+        : !IsPresumedDeceased && (Born is { IsExact: false } || Died is { IsExact: false }) ? $"about {age}"
+        : age.ToString();
 
     public string? BiographyNotes { get; set; }
     public string? ProfilePhotoUrl { get; set; }

@@ -24,8 +24,10 @@ public static class PersonMapper
         MiddleName = person.MiddleName,
         MaidenName = person.MaidenName,
         BirthDate = person.BirthDate,
+        BirthDatePrecision = person.BirthDatePrecision,
         BirthPlace = person.BirthPlace,
         DeathDate = person.DeathDate,
+        DeathDatePrecision = person.DeathDatePrecision,
         DeathPlace = person.DeathPlace,
         BiographyNotes = person.BiographyNotes,
         ProfilePhotoUrl = person.ProfilePhotoUrl,
@@ -123,8 +125,10 @@ public static class PersonMapper
             MaidenName = person.MaidenName,
 
             BirthDate = person.BirthDate,
+            BirthDatePrecision = person.BirthDatePrecision,
             BirthPlace = person.BirthPlace,
             DeathDate = person.DeathDate,
+            DeathDatePrecision = person.DeathDatePrecision,
             DeathPlace = person.DeathPlace,
 
             BiographyNotes = person.BiographyNotes,

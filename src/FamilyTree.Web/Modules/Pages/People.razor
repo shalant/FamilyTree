@@ -118,13 +118,13 @@
                         </span>
                     }
                 </MudTd>
-                <MudTd DataLabel="Born">@(person.BirthDate is { } born ? PersonDto.FormatDate(born) : "")</MudTd>
+                <MudTd DataLabel="Born">@person.Born</MudTd>
                 <MudTd DataLabel="Birthplace" Style="color:var(--ft-gray-500); font-size:13px;">
                     @person.BirthPlace
                 </MudTd>
-                <MudTd DataLabel="Died">@(person.DeathDate is { } died ? PersonDto.FormatDate(died) : "")</MudTd>
+                <MudTd DataLabel="Died">@person.Died</MudTd>
                 <MudTd DataLabel="Age">
-                    @person.Age@if (person.IsPresumedDeceased){<span title="@PersonDto.AssumedLifespanNote">*</span>}
+                    @person.AgeText@if (person.IsPresumedDeceased){<span title="@PersonDto.AssumedLifespanNote">*</span>}
                 </MudTd>
                 <MudTd>
                     <MudTooltip Text="Edit" Placement="Placement.Left">

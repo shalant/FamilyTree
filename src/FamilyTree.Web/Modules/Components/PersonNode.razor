@@ -174,7 +174,7 @@
     private bool HasDates => !string.IsNullOrEmpty(LifeSpan(Person));
 
     // Only the living get a bird: a bird on a remembered person's leaf would read as cheerful about a death.
-    private bool IsBirthday => !Person.IsDeceased && Birthday.IsToday(Person.BirthDate, Today);
+    private bool IsBirthday => !Person.IsDeceased && Birthday.IsToday(Person.Born, Today);
 
     private string Tooltip =>
         (HasDates ? $"{Person.FullName}, {LifeSpan(Person)}" : $"{Person.FullName} (dates unknown)")

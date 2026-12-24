@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224202711_AddStoryPeople";
+    public override string LastMigrationId => "20261224205857_AddDatePrecision";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -368,6 +368,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("BirthDate")
                     .HasColumnType("date");
 
+                b.Property<string>("BirthDatePrecision")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)")
+                    .HasDefaultValue("Unspecified");
+
                 b.Property<string>("BirthPlace")
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
@@ -382,6 +389,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("DeathDate")
                     .HasColumnType("date");
+
+                b.Property<string>("DeathDatePrecision")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)")
+                    .HasDefaultValue("Unspecified");
 
                 b.Property<string>("DeathPlace")
                     .HasMaxLength(200)
@@ -520,6 +534,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("EndDate")
                     .HasColumnType("date");
+
+                b.Property<string>("EndDatePrecision")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)")
+                    .HasDefaultValue("Unspecified");
 
                 b.Property<bool>("IsEnded")
                     .HasColumnType("bit");

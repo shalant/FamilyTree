@@ -68,6 +68,12 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasConversion<string>()
                 .HasMaxLength(20);
 
+            // The database default lets the previous version of the app still insert after a rollback.
+            e.Property(p => p.BirthDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
+            e.Property(p => p.DeathDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
+
             e.Property(p => p.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
             e.Property(p => p.RowVersion).IsRowVersion();
 
@@ -90,6 +96,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(r => r.Notes).HasMaxLength(1000);
             e.Property(r => r.StartDate);
             e.Property(r => r.EndDate);
+            e.Property(r => r.EndDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
 
             e.Property(r => r.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
             e.Property(r => r.RowVersion).IsRowVersion();

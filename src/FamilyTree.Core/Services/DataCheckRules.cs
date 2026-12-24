@@ -1,4 +1,5 @@
 using FamilyTree.Core.Models;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 
 namespace FamilyTree.Core.Services;
@@ -142,7 +143,7 @@ public static class DataCheckRules
         foreach (var p in people)
         {
             var name = Tree.Name(p);
-            foreach (var f in PlausibilityRules.CheckRecordedDates(p.BirthDate, p.DeathDate, today))
+            foreach (var f in PlausibilityRules.CheckRecordedDates(Born(p), Died(p), today))
                 yield return new(DataCheckRule.Dates, true, $"{name}: {f.Message}", [p.Id]);
             foreach (var f in PlausibilityRules.CheckPerson(PersonService.ToLifeDates(p), today))
                 yield return From(DataCheckRule.Dates, f, p.Id);
@@ -188,7 +189,8 @@ public static class DataCheckRules
 
     private static IEnumerable<DataCheckFinding> Marriages(Tree t) =>
         t.Links.Where(r => r.Type == RelationshipType.Spouse)
-            .SelectMany(r => PlausibilityRules.CheckMarriage(t.Dates(r.PersonAId), t.Dates(r.PersonBId), r.StartDate, r.EndDate)
+            .SelectMany(r => PlausibilityRules.CheckMarriage(t.Dates(r.PersonAId), t.Dates(r.PersonBId),
+                    KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision))
                 .Select(f => From(DataCheckRule.Marriage, f, r.PersonAId, r.PersonBId)));
 
     private static IEnumerable<DataCheckFinding> Siblings(Tree t) =>
@@ -231,25 +233,26 @@ public static class DataCheckRules
     // A date equal to the day the record was entered is often "today" left in a date field.
     private static IEnumerable<DataCheckFinding> EntryDays(Tree t)
     {
-        static bool OnEntryDay(DateOnly? date, DateTime? created) =>
-            date is { } d && created is { } c &&
-            Math.Abs(d.DayNumber - DateOnly.FromDateTime(c).DayNumber) <= EntryDaySlackDays;
+        static bool OnEntryDay(KnownDate? date, DateTime? created) =>
+            date is { IsExact: true } d && created is { } c &&
+            Math.Abs(d.Date.DayNumber - DateOnly.FromDateTime(c).DayNumber) <= EntryDaySlackDays;
 
         foreach (var p in t.People.Values)
         {
-            if (OnEntryDay(p.BirthDate, p.CreatedAt))
-                yield return EntryDay(p.Id, $"{Tree.Name(p)}'s birth date ({Format(p.BirthDate!.Value)})");
-            if (OnEntryDay(p.DeathDate, p.CreatedAt))
-                yield return EntryDay(p.Id, $"{Tree.Name(p)}'s death date ({Format(p.DeathDate!.Value)})");
+            if (OnEntryDay(Born(p), p.CreatedAt))
+                yield return EntryDay(p.Id, $"{Tree.Name(p)}'s birth date ({Born(p)})");
+            if (OnEntryDay(Died(p), p.CreatedAt))
+                yield return EntryDay(p.Id, $"{Tree.Name(p)}'s death date ({Died(p)})");
         }
 
         foreach (var r in t.Links.Where(r => r.Type == RelationshipType.Spouse))
         {
             var couple = $"{t.Name(r.PersonAId)} and {t.Name(r.PersonBId)}";
-            if (OnEntryDay(r.StartDate, r.CreatedAt))
-                yield return EntryDay(r.PersonAId, $"The start of {couple}'s marriage ({Format(r.StartDate!.Value)})", r.PersonBId);
-            if (OnEntryDay(r.EndDate, r.CreatedAt))
-                yield return EntryDay(r.PersonAId, $"The end of {couple}'s marriage ({Format(r.EndDate!.Value)})", r.PersonBId);
+            var (start, end) = (KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision));
+            if (OnEntryDay(start, r.CreatedAt))
+                yield return EntryDay(r.PersonAId, $"The start of {couple}'s marriage ({start})", r.PersonBId);
+            if (OnEntryDay(end, r.CreatedAt))
+                yield return EntryDay(r.PersonAId, $"The end of {couple}'s marriage ({end})", r.PersonBId);
         }
 
         static DataCheckFinding EntryDay(Guid id, string what, Guid? other = null) =>
@@ -298,16 +301,17 @@ public static class DataCheckRules
                 var (p, q) = (list[i], list[j]);
                 if (!SimilarSurname(p, q) || !SimilarFirstName(p.FirstName, q.FirstName)) continue;
                 if (p.Gender is { } pg && q.Gender is { } qg && pg != qg) continue;
-                if (p.BirthDate is { } pb && q.BirthDate is { } qb &&
-                    Math.Abs(pb.DayNumber - qb.DayNumber) > DuplicateBirthSlackDays) continue;
+                if (Born(p) is { } pb && Born(q) is { } qb &&
+                    Math.Max(qb.EarliestPossible.DayNumber - pb.LatestPossible.DayNumber,
+                             pb.EarliestPossible.DayNumber - qb.LatestPossible.DayNumber) > DuplicateBirthSlackDays) continue;
                 if (t.Linked(p.Id, q.Id) || t.Siblings(p.Id).Contains(q.Id)) continue;
 
                 yield return new(DataCheckRule.Duplicate, false,
-                    $"{Tree.Name(p)}{Born(p)} and {Tree.Name(q)}{Born(q)} may be the same person.",
+                    $"{Tree.Name(p)}{BornText(p)} and {Tree.Name(q)}{BornText(q)} may be the same person.",
                     [p.Id, q.Id]);
             }
 
-        static string Born(Person p) => p.BirthDate is { } b ? $" (born {Format(b)})" : "";
+        static string BornText(Person p) => Born(p) is { } b ? $" (born {b})" : "";
 
         static bool SimilarSurname(Person p, Person q)
         {
@@ -334,5 +338,6 @@ public static class DataCheckRules
         }
     }
 
-    private static string Format(DateOnly d) => d.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    private static KnownDate? Born(Person p) => KnownDate.Of(p.BirthDate, p.BirthDatePrecision);
+    private static KnownDate? Died(Person p) => KnownDate.Of(p.DeathDate, p.DeathDatePrecision);
 }

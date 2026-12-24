@@ -1,5 +1,6 @@
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Services;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -9,11 +10,11 @@ namespace FamilyTree.Web.Tests.WritePath;
 
 // The database as rows, soft-deleted ones included: what a rejected write must leave untouched.
 internal sealed record PersonRow(
-    Guid Id, string First, string Last, DateOnly? Birth, DateOnly? Death, Gender? Gender,
+    Guid Id, string First, string Last, KnownDate? Birth, KnownDate? Death, Gender? Gender,
     DateTime? DeletedAt, DateTime? UpdatedAt);
 
 internal sealed record RelRow(
-    Guid Id, Guid A, Guid B, RelationshipType Type, DateOnly? Start, DateOnly? End, bool IsEnded, DateTime? CreatedAt,
+    Guid Id, Guid A, Guid B, RelationshipType Type, DateOnly? Start, KnownDate? End, bool IsEnded, DateTime? CreatedAt,
     DateTime? DeletedAt);
 
 internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
@@ -22,10 +23,10 @@ internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
     {
         await using var ctx = await db.CreateDbContextAsync();
         var people = await ctx.People.IgnoreQueryFilters().AsNoTracking()
-            .Select(p => new PersonRow(p.Id, p.FirstName, p.LastName, p.BirthDate, p.DeathDate, p.Gender, p.DeletedAt, p.UpdatedAt))
+            .Select(p => new PersonRow(p.Id, p.FirstName, p.LastName, KnownDate.Of(p.BirthDate, p.BirthDatePrecision), KnownDate.Of(p.DeathDate, p.DeathDatePrecision), p.Gender, p.DeletedAt, p.UpdatedAt))
             .ToListAsync();
         var rels = await ctx.Relationships.IgnoreQueryFilters().AsNoTracking()
-            .Select(r => new RelRow(r.Id, r.PersonAId, r.PersonBId, r.Type, r.StartDate, r.EndDate, r.IsEnded, r.CreatedAt, r.DeletedAt))
+            .Select(r => new RelRow(r.Id, r.PersonAId, r.PersonBId, r.Type, r.StartDate, KnownDate.Of(r.EndDate, r.EndDatePrecision), r.IsEnded, r.CreatedAt, r.DeletedAt))
             .ToListAsync();
         return new World([.. people.OrderBy(p => p.Id)], [.. rels.OrderBy(r => r.Id)]);
     }
@@ -46,7 +47,7 @@ internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
     }
 }
 
-internal sealed record Life(string First, string Last, DateOnly? Birth, DateOnly? Death, Gender? Gender)
+internal sealed record Life(string First, string Last, KnownDate? Birth, KnownDate? Death, Gender? Gender)
 {
     public LifeDates Dates => new($"{First} {Last}".Trim(), Birth, Death, Gender);
 }
@@ -115,11 +116,11 @@ internal sealed class Tree
         {
             if (string.IsNullOrWhiteSpace(p.First) || string.IsNullOrWhiteSpace(p.Last))
                 problems.Add($"[name] {label(id)} has a blank name");
-            if (p.Birth > today || p.Death > today)
+            if (p.Birth?.Earliest > today || p.Death?.Earliest > today)
                 problems.Add($"[date-range] {label(id)} has a date in the future");
-            if (p.Birth < new DateOnly(1800, 1, 1))
+            if (p.Birth?.Latest < new DateOnly(1800, 1, 1))
                 problems.Add($"[date-range] {label(id)} was born before 1800");
-            if (p.Birth >= p.Death)
+            if (p.Birth?.Earliest >= p.Death?.Latest)
                 problems.Add($"[date-range] {label(id)} died on or before their birth");
         }
 
