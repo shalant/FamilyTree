@@ -138,6 +138,9 @@ The bar: a sceptical older relative starts using it because it is beautiful and 
       seasons, extra flair, backgrounds, and layout choices. Builds on the leaves, Gentle motion and
       decade-label switches, and respects reduced motion. Local weather would send a location to an
       outside service, so it needs consent and a privacy-page line.
+- [ ] **Rolling hills background**, the direction Doug likes for these options (idea #8 in the artifact
+      "ArborKin: small upgrade ideas", https://claude.ai/artifact/d89a30bc-cb94-40cd-ae99-7e5722283402).
+      First background to offer in Settings; needs a dark-mode version and should print on a poster.
 - [ ] **Poster export**, using the same choices: what someone designs on screen is what prints.
 - [x] Returning to the tree from another page no longer flashes the loading sketch: the page
       cross-fades, only the green shows unless the wait passes 0.6s, and the tree fades in
