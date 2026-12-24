@@ -131,6 +131,22 @@ public sealed class TestDataSeeder(string connectionString)
         return user.Id;
     }
 
+    public async Task CreateStoryAsync(Guid personId, string title, string body)
+    {
+        await using var db = NewContext();
+        db.Stories.Add(new Story
+        {
+            Id = Guid.NewGuid(),
+            PersonId = personId,
+            Title = title,
+            Body = body,
+            AuthorName = "A relative",
+            IsApproved = true,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
     public async Task CreateParentLinkAsync(Guid parentId, Guid childId)
     {
         await using var db = NewContext();

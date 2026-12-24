@@ -64,6 +64,21 @@
     </a>
 }
 
+@* A gold bookmark on anyone with a story to read (2026-12-23). It sits on the side away from the
+   birthday bird, outside the circle (which clips), and opens the person's stories. *@
+@if (HasStory)
+{
+    <button type="button" class="person-story-mark"
+            style="left:@(IsLeafFlipped ? Left + Size - 16 : Left - 4)px; top:@(Top - 6)px; --d:@GrowDelayCss;"
+            title="Read a story about @Person.FirstName" aria-label="Read a story about @Person.FirstName"
+            @onclick="() => OnStoryClick.InvokeAsync(Person)">
+        <svg viewBox="0 0 20 24" width="20" height="24" aria-hidden="true" focusable="false">
+            <path class="person-story-mark__ribbon" d="M2 1 H18 V23 L10 17 L2 23 Z" />
+            <path class="person-story-mark__lines" d="M6 7 H14 M6 11 H12" />
+        </svg>
+    </button>
+}
+
 @* On a living person's birthday a small bird perches on the top edge. It is a sibling of the circle
    (which clips), ignores the pointer so the node stays clickable, and the birthday is also said in
    the tooltip and aria-label, so it is not colour- or picture-only. *@
@@ -128,6 +143,8 @@
     [Parameter, EditorRequired] public int RelativeDepth { get; set; }
     [Parameter, EditorRequired] public bool IsFocus { get; set; }
     [Parameter] public EventCallback<PersonDto> OnClick { get; set; }
+    [Parameter] public bool HasStory { get; set; }
+    [Parameter] public EventCallback<PersonDto> OnStoryClick { get; set; }
 
     private const int LabelWidth = 88;
     private bool _hovered;

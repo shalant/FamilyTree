@@ -138,7 +138,9 @@ else
                       Couples="_couples"
                       FocusId="_focusPerson?.Id"
                       AnchorPersonId="_anchorPersonId"
-                      OnPersonSelected="HandlePersonSelected" />
+                      OnPersonSelected="HandlePersonSelected"
+                      StoryPersonIds="_storyPersonIds"
+                      OnStorySelected="HandleStorySelected" />
 
     <FamilyFactsBanner People="_people" />
 
@@ -179,6 +181,8 @@ else
 <PersonDetailDrawer Person="_detailPerson"
                     AllPeople="_people"
                     OnClose="() => _detailPerson = null"
+                    StoriesRequest="_storiesRequest"
+                    OnStoriesChanged="LoadStoryMarksAsync"
                     OnEdit="@(p => Nav.NavigateTo($"/people/{p.Id}/edit"))"
                     OnFocusPerson="SetFocus"
                     OnDelete="PromptDelete" />
@@ -196,6 +200,8 @@ else
     private List<CoupleDto> _couples = [];
     private PersonDto? _focusPerson;
     private PersonDto? _detailPerson;
+    private HashSet<Guid> _storyPersonIds = [];
+    private int _storiesRequest;  // bumped by a story mark, so the drawer shows the stories
     private bool _loading = true;
     private bool _returning;  // the tree has already been shown in this visit
     private bool _ready   = false;  // true once JS-dependent focus init is done
@@ -254,6 +260,7 @@ else
         {
             _people = result.Data!;
             _couples = CoupleHelper.Derive(_people);
+            await LoadStoryMarksAsync();
 
             // An authenticated user with no resolvable linked Person has no "their tree"
             // to show — either they never linked (claimedPersonId is null), or their
@@ -569,6 +576,20 @@ else
     private void HandlePersonSelected(PersonDto person) =>
         _detailPerson = person;
 
+    private void HandleStorySelected(PersonDto person)
+    {
+        _detailPerson = person;
+        _storiesRequest++;
+    }
+
+    // The marks are a nicety: if they can't be loaded (already logged by the service) the
+    // tree is shown without them.
+    private async Task LoadStoryMarksAsync()
+    {
+        var result = await StoryService.GetPersonIdsWithStoriesAsync();
+        if (result.Success) _storyPersonIds = [.. result.Data!];
+    }
+
     private async Task SetFocus(PersonDto person)
     {
         _focusPerson  = person;
@@ -682,6 +703,7 @@ else
 
         _people = result.Data!;
         _couples = CoupleHelper.Derive(_people);
+        await LoadStoryMarksAsync();
 
         _focusPerson = _focusPerson != null
             ? _people.FirstOrDefault(p => p.Id == _focusPerson.Id) ?? _people.FirstOrDefault()

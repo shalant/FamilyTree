@@ -699,6 +699,15 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Story_GetPersonIdsWithStoriesAsync_NamesNobodyInFamilyB(Caller c)
+    {
+        var w = await SeedAsync();
+        var r = await StorySvc(w, w.As(c)).GetPersonIdsWithStoriesAsync();
+        r.Success.Should().BeTrue();
+        r.Data.Should().NotContain([w.B1, w.B2]);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetAllApprovedAsync_ReturnsNoFamilyBStories(Caller c)
     {
         var w = await SeedAsync();
@@ -1134,6 +1143,7 @@ public class CrossTenantMatrixTests
         var anon = World.Anonymous;
         (await PersonSvc(w, anon).GetAllAsync()).Data.Should().BeNullOrEmpty();
         (await StorySvc(w, anon).GetAllApprovedAsync()).Data.Should().BeNullOrEmpty();
+        (await StorySvc(w, anon).GetPersonIdsWithStoriesAsync()).Data.Should().BeNullOrEmpty();
         (await StorySvc(w, anon).GetByPersonAsync(w.A1)).Data.Should().BeNullOrEmpty();
         (await MediumSvc(w, anon).GetAllAsync()).Data.Should().BeNullOrEmpty();
         (await MediumSvc(w, anon).GetByPersonIdAsync(w.B1)).Data.Should().BeNullOrEmpty();
@@ -1153,6 +1163,7 @@ public class CrossTenantMatrixTests
         (await MediumSvc(w, u).GetByIdAsync(w.MediumB)).Success.Should().BeTrue();
         (await StorySvc(w, u).GetAllApprovedAsync()).Data!.Select(s => s.Id).Should().Contain([w.StoryBLinked, w.StoryBUnlinked]);
         (await StorySvc(w, u).GetByPersonAsync(w.B1)).Data!.Select(s => s.Id).Should().Contain(w.StoryBLinked);
+        (await StorySvc(w, u).GetPersonIdsWithStoriesAsync()).Data.Should().Contain(w.B1);
         (await GedcomSvc(w, u).ExportAsync()).Should().Contain("Beatrix");
     }
 

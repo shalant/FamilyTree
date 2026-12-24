@@ -178,7 +178,9 @@
                             GrowDelay="@GrowDelayOf(node.Person.Id)"
                             BreezeDelay="@(_breezeDelays.GetValueOrDefault(node.Person.Id))"
                             BreezeRow="@node.Depth"
-                            OnClick="OnPersonSelected" />
+                            OnClick="OnPersonSelected"
+                            HasStory="StoryPersonIds.Contains(node.Person.Id)"
+                            OnStoryClick="OnStorySelected" />
             }
         </div>
     </div>
@@ -200,6 +202,8 @@
     [Parameter] public Guid? FocusId { get; set; }
     [Parameter] public Guid? AnchorPersonId { get; set; }
     [Parameter] public EventCallback<PersonDto> OnPersonSelected { get; set; }
+    [Parameter] public IReadOnlySet<Guid> StoryPersonIds { get; set; } = new HashSet<Guid>();
+    [Parameter] public EventCallback<PersonDto> OnStorySelected { get; set; }
 
     private FamilyTreeLayout _layout = FamilyTreeLayout.Empty;
     private List<HalfSiblingLinks.Link> _halfLinks = [];

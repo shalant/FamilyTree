@@ -203,7 +203,9 @@ function _midpoint(p1, p2) {
 
 function _onPointerDown(e) {
     if (e.button !== 0) return;
-    if (e.target.closest('.person-node')) return;
+    // Anything clickable on a person must be listed: capturing the pointer for a pan would
+    // send its click to the viewport instead.
+    if (e.target.closest('.person-node, .person-story-mark, .person-add-photo')) return;
 
     _viewport.setPointerCapture(e.pointerId);
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
