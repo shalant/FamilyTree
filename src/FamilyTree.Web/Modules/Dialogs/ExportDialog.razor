@@ -288,8 +288,9 @@
                 Q(p.BirthPlace),
                 Q(p.DeathDate?.ToString("yyyy-MM-dd")),
                 Q(p.DeathPlace),
-                Q(p.Age?.ToString()),
-                Q(p.IsDeceased.ToString()),
+                // An export holds what was recorded, not the app's assumption.
+                Q(p.IsPresumedDeceased ? null : p.Age?.ToString()),
+                Q(p.DeathDate.HasValue.ToString()),
                 Q(p.BiographyNotes)));
         }
 

@@ -2,6 +2,14 @@
 
 ---
 
+## Assumed lifespan (2026-12-23, branch `feat/assumed-lifespan`)
+
+- [x] Someone with no death date, born more than 100 years ago, shows as having died with an age of
+      100, and the person panel and People page say so. Display only: nothing is stored, and the CSV
+      export keeps what was recorded.
+
+---
+
 ## The tree's edges (2026-12-23, branch `fix/pan-limits`)
 
 - [x] The tree can no longer be dragged to a blank screen: someone always stays in view.
