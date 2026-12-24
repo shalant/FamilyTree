@@ -97,6 +97,17 @@ Questions a relative raised in a first hour-long call. They are worth answering 
 
 ---
 
+## Test the layout on other families' data (2026-12-23)
+
+Entering people by hand finds edge cases, but only the shapes our own family has.
+
+- [ ] A converter from a GEDCOM file to a layout test fixture (`LayoutFixture` JSON), so a relative's
+      file can be drawn locally and checked **without importing it into the live tree**. Real files list
+      living people: output goes only in the gitignored `LayoutQuality/Fixtures/private/`, never into a
+      commit, chat or artifact. The next step toward mass import.
+
+---
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
