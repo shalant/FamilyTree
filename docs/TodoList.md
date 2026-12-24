@@ -30,8 +30,9 @@ finds their own family within one tap.
       tapping it opens the drawer at the stories. Also fixed: the add-photo badge on the tree never
       worked, because the canvas captured the click to pan.
 - [x] Story text in the drawer is 16px, was 12px (branch `feat/back-to-me`).
-- [ ] "How am I related?": tap a person, the line back to you lights up, with plain words. Plan the
-      path-to-words rules first (in-laws, former spouses, half-siblings).
+- [x] "How am I related?", words (branch `feat/how-related`): the person panel says it under the
+      name ("Your mother's cousin"). Rules and cases in `Kinship` and `KinshipTests`.
+- [ ] "How am I related?", picture: light the line from your own leaf to theirs.
 
 ---
 

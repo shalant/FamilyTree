@@ -83,7 +83,9 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
     // measuring bounding boxes mid-animation caught transient, smaller-than-final sizes
     // and produced flaky-looking failures unrelated to any real CSS regression. Settle
     // past the animation's own duration before measuring anything.
-    private static Task SettleDrawerAnimationAsync() => Task.Delay(450);
+    // A fixed delay was not enough on a slow CI runner (a 52px row measured 51.5px, 2026-12-23).
+    private static Task SettleDrawerAnimationAsync(IPage page) => page.Locator(".ft-mobile-nav")
+        .EvaluateAsync("e => Promise.all(e.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))");
 
     [Fact]
     public async Task MobileDrawer_TouchTargetsMeetMinimumSize()
@@ -94,7 +96,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.Locator(".ft-hamburger-btn").ClickAsync();
         await Expect(page.Locator(".ft-mobile-nav")).ToBeVisibleAsync();
-        await SettleDrawerAnimationAsync();
+        await SettleDrawerAnimationAsync(page);
 
         // WAI-ARIA / Apple HIG minimum touch target — CLAUDE.md documents both
         // .ft-drawer-close (was 27x26px) and .ft-drawer-item rows (was 38px tall) as
@@ -121,7 +123,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.Locator(".ft-hamburger-btn").ClickAsync();
         await Expect(page.Locator(".ft-mobile-nav")).ToBeVisibleAsync();
-        await SettleDrawerAnimationAsync();
+        await SettleDrawerAnimationAsync(page);
 
         var itemFont = await page.Locator(".ft-drawer-item span").First
             .EvaluateAsync<double>("e => parseFloat(getComputedStyle(e).fontSize)");
@@ -145,7 +147,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.Locator(".ft-hamburger-btn").ClickAsync();
         await Expect(page.Locator(".ft-mobile-nav")).ToBeVisibleAsync();
-        await SettleDrawerAnimationAsync();
+        await SettleDrawerAnimationAsync(page);
 
         // max-height is a ceiling, not a forced height — this 7-item nav list naturally
         // renders around 385px regardless of the cap, which is correct (no reason to
