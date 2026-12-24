@@ -9,7 +9,9 @@ using static Microsoft.Playwright.Assertions;
 namespace FamilyTree.E2E.Tests;
 
 /// <summary>Dates typed as they are known (2026-12-24), in a real browser on a phone-sized screen and
-/// saved to real SQL Server: bUnit can't see the calendar's popover, or the columns.</summary>
+/// saved to real SQL Server: bUnit can't see the calendar's popover, or the columns. Isolated collection
+/// because it signs in, and /auth/do-login allows five per 15 minutes per address.</summary>
+[Collection("E2E-Isolated")]
 public class DateEntryTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 {
     [Fact]
