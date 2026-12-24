@@ -3436,3 +3436,45 @@ h1[tabindex="-1"]:focus { outline: none; }
     .ft-life-add { min-height: 44px; }
     .ft-life-list .mud-icon-button { min-width: 44px; min-height: 44px; }
 }
+
+/* Choosing people in a form: PersonPicker and PersonChip (2026-12-24). */
+.ft-add-new { display: inline-flex; align-items: center; gap: 8px; color: var(--ft-green-600); font-weight: 600; }
+.ft-pick-year { opacity: 0.65; margin-left: 6px; }
+.ft-pick-hint { font-size: 13px; line-height: 1.4; margin-top: 4px; color: var(--mud-palette-error); }
+.mud-chip.ft-person-chip { background: var(--ft-green-50); color: var(--ft-green-800); }
+.mud-chip.ft-person-chip--muted { background: var(--ft-gray-100); color: var(--ft-gray-600); }
+/* The visible cross stays small; the area that takes a tap is 44px. */
+.ft-person-chip .mud-chip-close-button { position: relative; }
+.ft-person-chip .mud-chip-close-button::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.ft-chip-new { margin-left: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* The stories list and one story's own page (2026-12-24). */
+.ft-story-card {
+    display: block;
+    padding: 16px;
+    background: var(--ft-surface-card);
+    border: 0.5px solid var(--ft-line-border);
+    border-radius: var(--ft-radius-card);
+    color: inherit;
+    text-decoration: none;
+}
+.ft-story-card:hover { border-color: var(--ft-green-600); }
+.ft-story-card:focus-visible { outline: 2px solid var(--ft-green-600); outline-offset: 2px; }
+.ft-story-card__title { font-size: 17px; font-weight: 600; color: var(--ft-text-primary); margin: 0; overflow-wrap: anywhere; }
+.ft-story-meta { font-size: 13px; color: var(--ft-text-secondary); margin: 4px 0 10px; line-height: 1.5; }
+.ft-story-meta a, .ft-story-back { color: var(--ft-green-600); }
+.ft-story-back { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.ft-story-card__start {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ft-gray-600);
+    overflow-wrap: anywhere;
+}
+.ft-story-card__more { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--ft-green-600); }
+.ft-story-title { font-family: var(--ft-font-display); font-size: 30px; line-height: 1.25; color: var(--ft-green-800); margin: 4px 0; overflow-wrap: anywhere; }
+.ft-story-body { font-size: 18px; line-height: 1.7; color: var(--ft-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; margin: 20px 0 28px; }

@@ -2,6 +2,25 @@
 
 ---
 
+## Writing a story, and adding people as you go (2026-12-24, branch `fix/story-form-and-detail`)
+
+Found live 2026-12-24 while a story was being written.
+
+- [x] Fixed the "who is it about?" box: a name typed quickly lost its first letters, leaving the box with Tab
+      cleared the name without a word, and the list could open by itself over the form. Every person box in
+      a form is now one component, `PersonPicker`: what you type stays, and it says when nobody is chosen yet.
+- [x] "Anyone else in this story?" can be searched. It was one long list, seen once with its outline drawn
+      over the box below. That drawing fault was never reproduced; the control it happened in is gone.
+- [x] "Add someone new" is in every person box on the person form, stories, story invites and life events.
+      It asks for a name and optionally a birth date, plus how they are related where the box doesn't say.
+      They join the tree only when the form is saved. A name like one already on the tree asks first.
+- [x] Each story has its own page, `/stories/{id}`; the Stories page shows the start of each. The author or an
+      admin can edit or delete it there.
+- [ ] A child added from a parent's form is linked to that parent only, not to the parent's partner.
+- [ ] Admin › Stories and Admin › Users still open the full "Add person" page for someone new.
+
+---
+
 ## Approximate dates (asked 2026-12-24)
 
 - [x] Births and deaths (branch `feat/approximate-dates`): type "1920", "about 1920", "March 1920" or a

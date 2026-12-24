@@ -299,6 +299,30 @@ public class StoryService(
         }
     }
 
+    // The same answer for a story that is hidden, waiting, another family's or gone.
+    public async Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+
+            var story = await ScopedStories(ctx)
+                .AsNoTracking()
+                .Include(s => s.Author)
+                .Include(s => s.AlsoAbout)
+                .FirstOrDefaultAsync(s => s.Id == id && s.IsApproved && !s.IsHidden, ct);
+
+            return story is null
+                ? ServiceResponse<StoryDto>.Fail("That story isn't here any more.")
+                : ServiceResponse<StoryDto>.Ok(MapToDto(story));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error loading story {Id}", id);
+            return ServiceResponse<StoryDto>.Fail("An error occurred loading this story.");
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  GET ALL (admin management — every status)
     // ─────────────────────────────────────────────────────────────

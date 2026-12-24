@@ -1,0 +1,22 @@
+@using FamilyTree.Shared.DTOs.Person
+
+@* Someone chosen in a form. "New" means they join the tree when the form is saved. *@
+<MudChip T="string" OnClose="@(() => OnRemove.InvokeAsync())" CloseIcon="@Icons.Material.Filled.Close"
+         Class="@(Muted ? "ft-person-chip ft-person-chip--muted" : "ft-person-chip")">
+    @($"{Person.FullName} ")
+    @if (Person.BirthDate is { } born)
+    {
+        <span class="ft-pick-year">@($"{born.Year} ")</span>
+    }
+    @if (New)
+    {
+        <span class="ft-chip-new">new</span>
+    }
+</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public PersonDto Person { get; set; } = null!;
+    [Parameter] public EventCallback OnRemove { get; set; }
+    [Parameter] public bool New { get; set; }
+    [Parameter] public bool Muted { get; set; }
+}

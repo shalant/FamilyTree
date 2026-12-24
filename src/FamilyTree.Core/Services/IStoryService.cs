@@ -7,6 +7,8 @@ public interface IStoryService
 {
     Task<ServiceResponse<List<StoryDto>>> GetByPersonAsync(Guid personId, CancellationToken ct = default);
     Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default);
+    /// <summary>One story to read, by the same rules as the list.</summary>
+    Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default);
     /// <summary>Who in the caller's family has a story to read, for the marks on the tree.</summary>
     Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default);
     Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default);

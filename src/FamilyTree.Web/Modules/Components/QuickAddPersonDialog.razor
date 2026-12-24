@@ -1,0 +1,146 @@
+@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Shared.Enums
+
+@* What it takes to put someone on the tree, asked without leaving the form in hand (2026-12-24).
+   Closes with a PersonUpsertDto for someone new, or a PersonDto when they turn out to be on the tree
+   already. It saves nothing itself: see PersonDrafts. *@
+<MudDialog>
+    <DialogContent>
+        <div class="ft-field-label">First name <span class="ft-required">*</span></div>
+        <MudTextField @bind-Value="_first" @bind-Value:after="Changed" Immediate="true" AutoFocus="true" MaxLength="100"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" aria-label="First name" />
+        <div class="ft-field-label">Last name <span class="ft-required">*</span></div>
+        <MudTextField @bind-Value="_last" @bind-Value:after="Changed" Immediate="true" MaxLength="100"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" aria-label="Last name" />
+        <div class="ft-field-label">Born (optional)</div>
+        <KnownDateField @ref="_bornField" Label="Date of birth" @bind-Value="_born" />
+
+        @if (AskRelation)
+        {
+            <div class="ft-field-label mt-3">Who are they related to? (optional)</div>
+            @if (_relative is null)
+            {
+                <PersonPicker Label="Related to" People="Everyone" OnPicked="@(p => _relative = p)" />
+            }
+            else
+            {
+                <PersonChip Person="_relative" OnRemove="@(() => _relative = null)" />
+                <MudSelect T="Relation?" @bind-Value="_relation" @bind-Value:after="@(() => _error = null)" Placeholder="Choose how"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="How they are related">
+                    @foreach (var (value, words) in Relations)
+                    {
+                        <MudSelectItem T="Relation?" Value="value">@words @_relative.FirstName</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+        }
+
+        @if (_same.Count > 0)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3 ft-same-person">
+                <div>Already on the tree. Is one of these them?</div>
+                @foreach (var p in _same.Take(3))
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="mt-2 mr-2"
+                               OnClick="@(() => MudDialog.Close(DialogResult.Ok(p)))">
+                        @p.FullName@(p.Born is { } b ? $", born {b.Date.Year}" : "")
+                    </MudButton>
+                }
+            </MudAlert>
+        }
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Add">
+            @(_same.Count > 0 ? "No, add someone new" : "Add")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private enum Relation { Child, Parent, Partner, Sibling }
+
+    private static readonly (Relation?, string)[] Relations =
+    [
+        (Relation.Child, "Child of"), (Relation.Parent, "Parent of"),
+        (Relation.Partner, "Married to, or partner of,"), (Relation.Sibling, "Brother or sister of"),
+    ];
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string FirstName { get; set; } = "";
+    [Parameter] public string LastName { get; set; } = "";
+    [Parameter] public IReadOnlyList<PersonDto> Everyone { get; set; } = [];
+    [Parameter] public bool AskRelation { get; set; }
+
+    private string _first = "";
+    private string _last = "";
+    private KnownDate? _born;
+    private KnownDateField? _bornField;
+    private PersonDto? _relative;
+    private Relation? _relation;
+    private List<PersonDto> _same = [];
+    private string? _error;
+
+    protected override void OnInitialized() => (_first, _last) = (FirstName, LastName);
+
+    private void Changed()
+    {
+        _error = null;
+        _same = [];
+    }
+
+    private void Add()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_first) || string.IsNullOrWhiteSpace(_last))
+        {
+            _error = "Add a first and last name.";
+            return;
+        }
+        if (_bornField is { HasError: true }) return;   // the box says what it couldn't read
+        if (_relative is not null && _relation is null)
+        {
+            _error = $"Say how they're related to {_relative.FirstName}, or take {_relative.FirstName} off.";
+            return;
+        }
+
+        var self = new LifeDates($"{_first} {_last}".Trim(), _born, null, null);
+        var dates = PlausibilityRules.CheckPerson(self, DateOnly.FromDateTime(DateTime.Today)).ToList();
+        if (_relative is not null)
+        {
+            var relative = new LifeDates(_relative.FullName, _relative.Born, _relative.Died, _relative.Gender);
+            if (_relation == Relation.Child) dates.AddRange(PlausibilityRules.CheckParentChild(relative, self));
+            if (_relation == Relation.Parent) dates.AddRange(PlausibilityRules.CheckParentChild(self, relative));
+        }
+        if (dates.FirstOrDefault(f => f.Severity == PlausibilitySeverity.Error) is { } impossible)
+        {
+            _error = impossible.Message;
+            return;
+        }
+
+        // Asked once; pressing again means "no, someone else".
+        if (_same.Count == 0)
+        {
+            _same = PersonNameDuplicateMatcher.FindMatches(Everyone, _first, _last);
+            if (_same.Count > 0) return;
+        }
+
+        List<Guid> If(Relation relation) => _relative is not null && _relation == relation ? [_relative.Id] : [];
+        MudDialog.Close(DialogResult.Ok(new PersonUpsertDto
+        {
+            FirstName = _first.Trim(),
+            LastName = _last.Trim(),
+            BirthDate = _born?.Date,
+            BirthDatePrecision = _born?.Precision ?? default,
+            ParentIds = If(Relation.Child),
+            ChildIds = If(Relation.Parent),
+            SpouseIds = If(Relation.Partner),
+            SiblingIds = If(Relation.Sibling),
+        }));
+    }
+}

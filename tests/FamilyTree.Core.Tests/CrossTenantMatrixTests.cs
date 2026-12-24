@@ -857,6 +857,27 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Story_GetApprovedAsync_FamilyBStories_AreNotFound(Caller c)
+    {
+        var w = await SeedAsync();
+        foreach (var id in AllBStories(w))
+            (await StorySvc(w, w.As(c)).GetApprovedAsync(id)).Success.Should().BeFalse();
+    }
+
+    // Its own family can read it, but not one that is waiting or hidden.
+    [Fact]
+    public async Task PositiveControl_Story_GetApprovedAsync_OwnFamily()
+    {
+        var w = await SeedAsync();
+        var svc = StorySvc(w, w.MemberB);
+        (await svc.GetApprovedAsync(w.StoryBLinked)).Data!.Id.Should().Be(w.StoryBLinked);
+        (await svc.GetApprovedAsync(w.StoryBUnlinked)).Success.Should().BeTrue();
+        (await svc.GetApprovedAsync(w.StoryBPending)).Success.Should().BeFalse();
+        (await svc.GetApprovedAsync(w.StoryBHidden)).Success.Should().BeFalse();
+        (await StorySvc(w, World.Anonymous).GetApprovedAsync(w.StoryBLinked)).Success.Should().BeFalse();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetAllAsync_ReturnsNoFamilyBStories(Caller c)
     {
         var w = await SeedAsync();

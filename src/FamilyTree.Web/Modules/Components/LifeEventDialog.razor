@@ -7,6 +7,7 @@
 @using MudBlazor
 
 @inject ILifeEventService LifeEvents
+@inject IPersonService PersonService
 @inject IDialogService DialogService
 
 <MudDialog>
@@ -32,7 +33,7 @@
 
         <MudTextField @bind-Value="_dto.Place" Label="Where? (optional)" MaxLength="200"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3 mb-3" />
-        <AlsoAboutPicker People="People" MainPersonId="Person.Id" @bind-Value="_others" Label="Who else? (optional)" />
+        <AlsoAboutPicker People="People" MainPersonId="Person.Id" @bind-Value="_others" Label="Who else? (optional)" Drafts="_drafts" />
         <MudTextField @bind-Value="_dto.Notes" Label="Notes (optional)" Lines="3" MaxLength="2000"
                       Variant="Variant.Outlined" Margin="Margin.Dense" />
 
@@ -69,6 +70,7 @@
 
     private readonly LifeEventUpsertDto _dto = new();
     private List<Guid> _others = [];
+    private readonly PersonDrafts _drafts = new();
     private KnownDateField? _whenField;
     private KnownDateField? _untilField;
     private string? _error;
@@ -108,7 +110,7 @@
         }
 
         _dto.PersonIds = [Person.Id, .. _others];
-        var inIt = People.Append(Person).DistinctBy(p => p.Id).Where(p => _dto.PersonIds.Contains(p.Id));
+        var inIt = People.Concat(_drafts.People).Append(Person).DistinctBy(p => p.Id).Where(p => _dto.PersonIds.Contains(p.Id));
         var findings = PlausibilityRules.CheckLifeEvent(
             inIt.Select(p => new LifeDates(p.FullName, p.Born, p.Died, p.Gender)),
             _dto.When, _dto.Until, DateOnly.FromDateTime(DateTime.Today)).ToList();
@@ -126,6 +128,9 @@
         }
 
         _saving = true;
+        _error = await _drafts.SaveAsync(PersonService, _others, (draft, saved) => _others[_others.IndexOf(draft)] = saved);
+        if (_error is not null) { _saving = false; return; }
+        _dto.PersonIds = [Person.Id, .. _others];
         var result = Existing is null ? await LifeEvents.CreateAsync(_dto) : await LifeEvents.UpdateAsync(Existing.Id, _dto);
         _saving = false;
         if (result.Success) MudDialog.Close(DialogResult.Ok("Event saved."));
