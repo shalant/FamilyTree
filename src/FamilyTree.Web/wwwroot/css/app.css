@@ -3182,12 +3182,12 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
     --ft-leaf-tint-0: #a9c99a;
     --ft-leaf-tint-1: #d3e2a8;
     --ft-leaf-tint-2: #f2d491;
-    --ft-leaf-tint-3: #a5cfc2;
+    --ft-leaf-tint-3: #c9c681;
     --ft-leaf-tint-4: #ecbd94;
     --ft-leaf-ink-0: #14240f;
     --ft-leaf-ink-1: #1c2b12;
     --ft-leaf-ink-2: #2e2205;
-    --ft-leaf-ink-3: #0c241c;
+    --ft-leaf-ink-3: #26250a;
     --ft-leaf-ink-4: #2b1608;
 }
 [data-theme="dark"] .ft-viewport,
@@ -3201,12 +3201,12 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
 [data-theme="dark"] .facts-banner {
     background: linear-gradient(to bottom, rgba(12, 20, 44, 0.72) 0%, rgba(12, 20, 44, 0.72) 60%, rgba(12, 20, 44, 0.15) 100%);
 }
-/* A crescent, bottom right, clear of the toolbar and the hero card. Behind the tree. */
+/* A crescent, top left under the app bar and facts banner, clear of the hero card. Behind the tree. */
 [data-theme="dark"] .ft-viewport::before {
     content: "";
     position: absolute;
-    right: 44px;
-    bottom: 48px;
+    left: 48px;
+    top: 128px;
     width: 46px;
     height: 46px;
     border-radius: 50%;

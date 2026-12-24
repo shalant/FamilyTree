@@ -145,6 +145,9 @@ The bar: a sceptical older relative starts using it because it is beautiful and 
 
 ---
 
+- [x] Night theme, after seeing it on the live tree (2026-12-23): the moon moved to the top left, and the
+      teal leaf, which read as blue on navy, is olive in dark mode (branch `fix/night-moon-leaves`).
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
 - [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
