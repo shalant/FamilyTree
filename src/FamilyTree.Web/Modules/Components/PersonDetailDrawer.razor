@@ -5,6 +5,7 @@
 
 @using FamilyTree.Shared.DTOs.Story
 @using FamilyTree.Web.Modules.Dialogs
+@using FamilyTree.Web.Services
 
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -35,6 +36,13 @@
                     font-family:var(--ft-font-display); color:var(--ft-green-800);
                     line-height:1.2;">
                     @Person.FullName
+                    @if (_kinship is not null)
+                    {
+                        <div class="ft-kinship" style="font-style:normal; font-family:var(--ft-font-body);
+                            font-size:16px; font-weight:600; color:var(--ft-gray-700); margin-top:4px;">
+                            @_kinship
+                        </div>
+                    }
                 </div>
                 <MudIconButton aria-label="Close" Icon="@Icons.Material.Filled.Close"
                                Size="Size.Small"
@@ -370,6 +378,10 @@
     /// <summary>A new number asks the drawer to scroll to the stories (a story mark was tapped).</summary>
     [Parameter] public int StoriesRequest { get; set; }
     [Parameter] public EventCallback OnStoriesChanged { get; set; }
+    /// <summary>The viewer's own person, to say how the one shown is related to them.</summary>
+    [Parameter] public Guid? MeId { get; set; }
+
+    private string? _kinship;
 
     private int _shownStoriesRequest;
 
@@ -391,7 +403,9 @@
     protected override async Task OnParametersSetAsync()
     {
         _related = [];
+        _kinship = null;
         if (Person is null) return;
+        if (MeId is { } me) _kinship = Kinship.Describe(AllPeople, me, Person.Id);
 
         // Order: parents → spouses → children
         foreach (var id in Person.ParentIds ?? [])

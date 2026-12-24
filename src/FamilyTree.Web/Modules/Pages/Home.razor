@@ -183,6 +183,7 @@ else
                     AllPeople="_people"
                     OnClose="() => _detailPerson = null"
                     StoriesRequest="_storiesRequest"
+                    MeId="_anchorPersonId"
                     OnStoriesChanged="LoadStoryMarksAsync"
                     OnEdit="@(p => Nav.NavigateTo($"/people/{p.Id}/edit"))"
                     OnFocusPerson="SetFocus"
