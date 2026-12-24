@@ -175,6 +175,10 @@ window.ftSvgToPng = async (svgContent, filename) => {
 // Removes the static #ft-splash shown by App.razor while the interactive circuit
 // connects (prerendering is off, so nothing else paints until then).
 window.ftHideSplash = () => {
+    // How long the first loading screen has been up, so the next one's bar doesn't start again.
+    if (document.getElementById('ft-splash')) {
+        document.documentElement.style.setProperty('--ft-load-elapsed', `${Math.round(performance.now())}ms`);
+    }
     document.getElementById('ft-splash')?.remove();
 };
 
