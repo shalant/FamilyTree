@@ -1,4 +1,5 @@
-﻿using Bunit;
+﻿using FamilyTree.Web.Tests.ComponentTests;
+using Bunit;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared.DTOs.StoryInvite;
 using FamilyTree.Web.Services;
@@ -18,6 +19,7 @@ public abstract class ComponentTestBase : TestContext
     {
         // App services
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<IRelationshipService, UnusedRelationshipService>();
         Services.AddSingleton<IUploadFailureReporter>(UploadFailures);
         Services.AddSingleton<IFamilyTreeLayoutEngine, FamilyTreeLayoutEngine>();
         Services.AddSingleton<ICurrentUserService>(CurrentUser);

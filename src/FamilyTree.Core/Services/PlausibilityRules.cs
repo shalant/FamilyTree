@@ -145,8 +145,7 @@ public static class PlausibilityRules
     }
 
     /// <summary>
-    /// A marriage's dates against its partners' lives (B8, 2026-10-27). Warnings only for now:
-    /// the Data check reports them; the write path and the form don't use them yet.
+    /// A marriage's dates against its partners' lives (B8, 2026-10-27), for the Data check.
     /// </summary>
     public static IEnumerable<PlausibilityFinding> CheckMarriage(
         LifeDates a, LifeDates b, KnownDate? start, KnownDate? end)
@@ -160,22 +159,34 @@ public static class PlausibilityRules
         if (start is { } s && end is { } e && e.Latest < s.Earliest)
             yield return Warn($"The marriage of {a.Name} and {b.Name} ends ({e}) before it starts ({s}).");
 
+        foreach (var f in CheckWedding([a, b], start, null)) yield return f;
+
         foreach (var p in new[] { a, b })
-        {
-            if (start is { } st && p.BirthDate is { } born)
-            {
-                if (st.Latest < born.Earliest)
-                    yield return Warn($"The marriage of {a.Name} and {b.Name} starts ({st}) before " +
-                                      $"{p.Name} was born ({born}).");
-                else if (OldestOn(born, st) < MinMarriageAge)
-                    yield return Warn($"{p.Name} would have been {AgeText(born, st)} when they married.");
-            }
-            if (start is { } st2 && p.DeathDate is { } died && st2.Earliest > died.Latest)
-                yield return Warn($"The marriage of {a.Name} and {b.Name} starts ({st2}) after " +
-                                  $"{p.Name} died ({died}).");
             if (end is { } en && p.DeathDate is { } died2 && en.Earliest > died2.Latest)
                 yield return Warn($"The marriage of {a.Name} and {b.Name} ends ({en}) after " +
                                   $"{p.Name} died ({died2}).");
+    }
+
+    /// <summary>When a couple married, against each partner's life. Refused when it is set
+    /// (RelationshipService.SetMarriageDateAsync) and by the form; since a later change to a birth or
+    /// death date isn't checked against it on the server, the Data check looks again.</summary>
+    public static IEnumerable<PlausibilityFinding> CheckWedding(
+        IEnumerable<LifeDates> partners, KnownDate? married, DateOnly? today)
+    {
+        if (married is not { } on) yield break;
+        if (on.Earliest > today) yield return Error("A wedding date cannot be in the future.");
+
+        foreach (var p in partners)
+        {
+            if (p.BirthDate is { } born)
+            {
+                if (on.Latest < born.Earliest)
+                    yield return Error($"The wedding ({on}) is before {p.Name} was born ({born}).");
+                else if (OldestOn(born, on) < MinMarriageAge)
+                    yield return Warn($"{p.Name} would have been {AgeText(born, on)} when they married.");
+            }
+            if (p.DeathDate is { } died && on.Earliest > died.Latest)
+                yield return Error($"The wedding ({on}) is after {p.Name} died ({died}).");
         }
     }
 

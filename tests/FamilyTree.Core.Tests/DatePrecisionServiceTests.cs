@@ -2,6 +2,7 @@ using FamilyTree.Core.Mappers;
 using FamilyTree.Core.Models;
 using FamilyTree.Core.Services;
 using FamilyTree.Core.Tests.Helpers;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.Enums;
 using FluentAssertions;
@@ -94,6 +95,44 @@ public class DatePrecisionServiceTests
         m = await MarriageAsync();
         (m.EndDate, m.EndDatePrecision).Should().Be((new DateOnly(1950, 1, 1), DatePrecision.Year));
     }
+
+    [Fact]
+    public async Task AWeddingDate_SurvivesEditsAndADivorce_AndGoesInTheExport()
+    {
+        var sue = await AddAsync("Sue", null, default);
+        var bob = (await People().CreateAsync(new PersonUpsertDto { FirstName = "Bob", LastName = "Test", SpouseIds = [sue] })).Data!.Id;
+        (await Links(_admin).SetMarriageDateAsync(bob, sue, new KnownDate(new(1970, 6, 9), DatePrecision.Month))).Success.Should().BeTrue();
+
+        var loaded = (await People().GetByIdAsync(sue)).Data!;
+        loaded.Marriages.Should().ContainSingle().Which.Married.ToString().Should().Be("Jun 1970");
+        var dto = PersonMapper.ToUpsertDto(loaded);
+        (dto.SpouseIds, dto.FormerSpouseIds) = (dto.FormerSpouseIds, dto.SpouseIds);
+        (await People().UpdateAsync(sue, dto)).Success.Should().BeTrue();
+
+        var after = (await People().GetByIdAsync(bob)).Data!.Marriages.Should().ContainSingle().Subject;
+        after.Ended.Should().BeTrue();
+        after.Married.ToString().Should().Be("Jun 1970");
+        (await new GedcomExportService(_db, _admin).ExportAsync()).Should().Contain("2 DATE JUN 1970");
+    }
+
+    [Fact]
+    public async Task AMember_MayDateACoupleTheyAdded_ButNoOther()
+    {
+        var member = new FakeCurrentUserService { UserId = Guid.NewGuid(), FamilyId = _admin.FamilyId };
+        var asMember = new PersonService(_db, NullLogger<PersonService>.Instance, new FakeAuditLogService(), member);
+        var sue = await AddAsync("Sue", null, default);
+        var ann = await AddAsync("Ann", null, default);
+        await People().CreateAsync(new PersonUpsertDto { FirstName = "Al", LastName = "Test", SpouseIds = [ann] });
+        var al = (await People().GetByIdAsync(ann)).Data!.SpouseIds!.Single();
+        var bob = (await asMember.CreateAsync(new PersonUpsertDto { FirstName = "Bob", LastName = "Test", SpouseIds = [sue] })).Data!.Id;
+        var on = new KnownDate(new(1970, 6, 9), DatePrecision.Day);
+
+        (await Links(member).SetMarriageDateAsync(bob, sue, on)).Success.Should().BeTrue();
+        (await Links(member).SetMarriageDateAsync(al, ann, on)).Success.Should().BeFalse();
+    }
+
+    private RelationshipService Links(FakeCurrentUserService u) =>
+        new(_db, NullLogger<RelationshipService>.Instance, new FakeAuditLogService(), u);
 
     [Fact]
     public async Task Gedcom_WritesOnlyWhatIsKnown()

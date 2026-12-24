@@ -14,7 +14,7 @@ internal sealed record PersonRow(
     DateTime? DeletedAt, DateTime? UpdatedAt);
 
 internal sealed record RelRow(
-    Guid Id, Guid A, Guid B, RelationshipType Type, DateOnly? Start, KnownDate? End, bool IsEnded, DateTime? CreatedAt,
+    Guid Id, Guid A, Guid B, RelationshipType Type, KnownDate? Start, KnownDate? End, bool IsEnded, DateTime? CreatedAt,
     DateTime? DeletedAt);
 
 internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
@@ -26,7 +26,7 @@ internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
             .Select(p => new PersonRow(p.Id, p.FirstName, p.LastName, KnownDate.Of(p.BirthDate, p.BirthDatePrecision), KnownDate.Of(p.DeathDate, p.DeathDatePrecision), p.Gender, p.DeletedAt, p.UpdatedAt))
             .ToListAsync();
         var rels = await ctx.Relationships.IgnoreQueryFilters().AsNoTracking()
-            .Select(r => new RelRow(r.Id, r.PersonAId, r.PersonBId, r.Type, r.StartDate, KnownDate.Of(r.EndDate, r.EndDatePrecision), r.IsEnded, r.CreatedAt, r.DeletedAt))
+            .Select(r => new RelRow(r.Id, r.PersonAId, r.PersonBId, r.Type, KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision), r.IsEnded, r.CreatedAt, r.DeletedAt))
             .ToListAsync();
         return new World([.. people.OrderBy(p => p.Id)], [.. rels.OrderBy(r => r.Id)]);
     }
@@ -60,6 +60,7 @@ internal sealed class Tree
     public Dictionary<Guid, Life> People { get; } = [];
     public HashSet<(Guid Parent, Guid Child)> ParentLinks { get; } = [];
     public Dictionary<(Guid, Guid), bool> Marriages { get; } = []; // canonical pair -> active
+    public Dictionary<(Guid, Guid), KnownDate> Weddings { get; } = [];
     public HashSet<(Guid, Guid)> Siblings { get; } = [];
 
     public static (Guid, Guid) Canon(Guid a, Guid b) => a.CompareTo(b) < 0 ? (a, b) : (b, a);
@@ -69,7 +70,10 @@ internal sealed class Tree
         switch (r.Type)
         {
             case RelationshipType.Parent: ParentLinks.Add((r.A, r.B)); break;
-            case RelationshipType.Spouse: Marriages[Canon(r.A, r.B)] = !r.IsEnded && r.End == null; break;
+            case RelationshipType.Spouse: 
+                Marriages[Canon(r.A, r.B)] = !r.IsEnded && r.End == null;
+                if (r.Start is { } on) Weddings[Canon(r.A, r.B)] = on;
+                break;
             case RelationshipType.Sibling: Siblings.Add(Canon(r.A, r.B)); break;
         }
     }
@@ -80,6 +84,7 @@ internal sealed class Tree
         foreach (var (k, v) in People) t.People[k] = v;
         t.ParentLinks.UnionWith(ParentLinks);
         foreach (var (k, v) in Marriages) t.Marriages[k] = v;
+        foreach (var (k, v) in Weddings) t.Weddings[k] = v;
         t.Siblings.UnionWith(Siblings);
         return t;
     }
@@ -91,9 +96,16 @@ internal sealed class Tree
         Siblings.RemoveWhere(k => k.Item1 == id || k.Item2 == id);
     }
 
+    // A wedding date lasts exactly as long as its marriage.
+    public void DropLooseWeddings()
+    {
+        foreach (var k in Weddings.Keys.Where(k => !Marriages.ContainsKey(k)).ToList()) Weddings.Remove(k);
+    }
+
     public void Remove(Guid id)
     {
         RemoveLinksOf(id);
+        DropLooseWeddings();
         People.Remove(id);
     }
 
@@ -104,7 +116,7 @@ internal sealed class Tree
     public string Signature(Func<Guid, string> label) => string.Join("\n",
         People.OrderBy(p => p.Key).Select(p => $"{label(p.Key)}: {p.Value}")
             .Concat(ParentLinks.Select(l => $"{label(l.Parent)} parent of {label(l.Child)}").Order())
-            .Concat(Marriages.Select(m => $"{label(m.Key.Item1)} {(m.Value ? "married to" : "formerly married to")} {label(m.Key.Item2)}").Order())
+            .Concat(Marriages.Select(m => $"{label(m.Key.Item1)} {(m.Value ? "married to" : "formerly married to")} {label(m.Key.Item2)}{(Weddings.TryGetValue(m.Key, out var on) ? $" since {on}" : "")}").Order())
             .Concat(Siblings.Select(s => $"{label(s.Item1)} sibling of {label(s.Item2)}").Order()));
 
     // Everything that can't be right in a family, whatever the screens allow. Each problem

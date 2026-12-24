@@ -25,6 +25,7 @@ public static class RelationshipMapper
             PersonBId = r.PersonBId,
             Type = r.Type,
             StartDate = r.StartDate,
+            StartDatePrecision = r.StartDatePrecision,
             EndDate = r.EndDate,
             EndDatePrecision = r.EndDatePrecision,
             IsEnded = r.IsEnded || r.EndDate.HasValue,

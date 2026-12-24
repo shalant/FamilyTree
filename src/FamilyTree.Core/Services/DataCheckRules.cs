@@ -190,7 +190,7 @@ public static class DataCheckRules
     private static IEnumerable<DataCheckFinding> Marriages(Tree t) =>
         t.Links.Where(r => r.Type == RelationshipType.Spouse)
             .SelectMany(r => PlausibilityRules.CheckMarriage(t.Dates(r.PersonAId), t.Dates(r.PersonBId),
-                    KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision))
+                    KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision))
                 .Select(f => From(DataCheckRule.Marriage, f, r.PersonAId, r.PersonBId)));
 
     private static IEnumerable<DataCheckFinding> Siblings(Tree t) =>
@@ -248,7 +248,7 @@ public static class DataCheckRules
         foreach (var r in t.Links.Where(r => r.Type == RelationshipType.Spouse))
         {
             var couple = $"{t.Name(r.PersonAId)} and {t.Name(r.PersonBId)}";
-            var (start, end) = (KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision));
+            var (start, end) = (KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision));
             if (OnEntryDay(start, r.CreatedAt))
                 yield return EntryDay(r.PersonAId, $"The start of {couple}'s marriage ({start})", r.PersonBId);
             if (OnEntryDay(end, r.CreatedAt))

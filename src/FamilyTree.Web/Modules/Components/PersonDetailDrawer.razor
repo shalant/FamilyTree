@@ -191,6 +191,10 @@
                                          @onclick="() => OnFocusPerson.InvokeAsync(rel.Person)">
                                         <span style="font-size:13px; color:var(--ft-gray-700);">
                                             @rel.Person.FirstName @rel.Person.LastName
+                                            @if (rel.Kind == "Spouse" && MarriedTo(rel.Person.Id) is { } married)
+                                            {
+                                                <span style="display:block; font-size:12px; color:var(--ft-text-muted);">Married @married.InSentence</span>
+                                            }
                                         </span>
                                         @if (rel.Person.BirthDate.HasValue)
                                         {
@@ -407,6 +411,8 @@
     // Photo URLs that failed to load. Keyed by URL, so another person's photo (or a
     // fixed URL after an edit) is tried afresh.
     private readonly HashSet<string> _brokenPhotos = [];
+
+    private KnownDate? MarriedTo(Guid spouse) => Person?.Marriages.FirstOrDefault(m => m.SpouseId == spouse)?.Married;
 
     private bool IsBroken(string? url) => !string.IsNullOrWhiteSpace(url) && _brokenPhotos.Contains(url);
     private void MarkBroken(string? url)

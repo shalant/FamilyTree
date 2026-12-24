@@ -66,7 +66,7 @@ public class GedcomExportService : IGedcomExportService
             if (!coupleFam.ContainsKey(key))
             {
                 var fam = new FamRecord($"@F{fc++}@", r.PersonAId, r.PersonBId,
-                                        KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision),
+                                        KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision),
                                         r.IsEnded || r.EndDate.HasValue);
                 coupleFam[key] = fam;
                 famList.Add(fam);
