@@ -143,6 +143,10 @@
                                      Style="font-size:16px; color:var(--ft-text-muted);" />
                             <span style="font-size:13px; color:var(--ft-gray-500);">
                                 @(Person.IsDeceased ? "Lived" : "Age") @Person.Age
+                                @if (Person.IsPresumedDeceased)
+                                {
+                                    <span style="display:block; font-size:12px; color:var(--ft-text-muted);">@PersonDto.AssumedLifespanNote</span>
+                                }
                             </span>
                         </div>
                     }

@@ -17,9 +17,22 @@ public class PersonDto
 
     public DateOnly? DeathDate { get; set; }
     public string? DeathPlace { get; set; }
-    public int? Age => BirthDate.HasValue
-        ? CalculateAge(BirthDate.Value, DeathDate)
-        : null;
+
+    /// <summary>Someone with no death date, born longer ago than this, is taken to have died and
+    /// their age stops here (2026-12-23). Display only: no death date is ever stored.</summary>
+    public const int AssumedLifespan = 100;
+
+    public const string AssumedLifespanNote = "A 100 year age span was automagically applied.";
+
+    public bool IsPresumedDeceased => DeathDate is null && BirthDate is { } born
+        && CalculateAge(born, null) > AssumedLifespan;
+
+    public int? Age => BirthDate is not { } birth ? null
+        : IsPresumedDeceased ? AssumedLifespan
+        : CalculateAge(birth, DeathDate);
+
+    public bool IsDeceased => DeathDate.HasValue || IsPresumedDeceased;
+
     public string? BiographyNotes { get; set; }
     public string? ProfilePhotoUrl { get; set; }
     public string? Email { get; set; }
@@ -29,13 +42,6 @@ public class PersonDto
     public string FullName => string.IsNullOrWhiteSpace(MiddleName)
         ? $"{FirstName} {LastName}".Trim()
         : $"{FirstName} {MiddleName} {LastName}".Trim();
-
-    // Age stays as computed — remove the setter, let PersonMapper set nothing
-    // OR keep as settable and have PersonMapper set it. 
-    // Since PersonDto is a DTO (crosses HTTP or process boundary), 
-    // settable is more correct — computed properties can't be deserialized.
-    // Keep { get; set; } but also keep PersonMapper setting it.    public bool IsDeceased => DeathDate.HasValue;
-    //public int? Age { get; set; }
 
     // Needed by the tree
     public List<Guid>? ParentIds { get; set; }
@@ -57,10 +63,4 @@ public class PersonDto
         if (end < birth.AddYears(age)) age--;
         return age;
     }
-
-    public bool IsDeceased => DeathDate.HasValue;
-
-    // Age stays computed — do NOT add a setter.
-    // Computed properties are fine here because this DTO is only used for reads.
-
 }

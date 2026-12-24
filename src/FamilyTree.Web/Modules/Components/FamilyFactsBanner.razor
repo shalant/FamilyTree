@@ -1,4 +1,3 @@
-@using FamilyTree.Core.Services
 @using FamilyTree.Shared.DTOs.Person
 @using MudBlazor
 @implements IDisposable
@@ -77,9 +76,9 @@
         if (people.Count == 0) return [];
 
         var withBirth = people.Where(p => p.BirthDate.HasValue).ToList();
-        // No death date isn't proof of life: someone born longer ago than a lifespan isn't
-        // counted as living (the banner once called a man of 159 the oldest living member).
-        var living    = people.Where(p => !p.IsDeceased && !(p.Age > PlausibilityRules.MaxLifespan)).ToList();
+        // IsDeceased includes people born too long ago to be alive (the banner once called a
+        // man of 159 the oldest living member).
+        var living    = people.Where(p => !p.IsDeceased).ToList();
         var facts     = new List<string>();
 
         // Family size
