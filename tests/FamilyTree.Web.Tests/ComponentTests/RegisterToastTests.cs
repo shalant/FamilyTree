@@ -155,8 +155,12 @@ class FakeAuthService : IAuthService
         => throw new NotImplementedException();
     public Task<ServiceResponse> CancelInviteAsync(Guid inviteId)
         => throw new NotImplementedException();
+    public Guid? SavedFocus { get; private set; }
     public Task<ServiceResponse> SaveFocusPersonAsync(Guid userId, Guid? personId)
-        => throw new NotImplementedException();
+    {
+        SavedFocus = personId;
+        return Task.FromResult(ServiceResponse.Ok());
+    }
     public Task<ServiceResponse<Guid?>> GetFocusPersonIdAsync(Guid userId)
         => throw new NotImplementedException();
     public Task<ServiceResponse> RequestPasswordResetAsync(string email, string? baseUrl = null)
@@ -170,7 +174,8 @@ class FakeAuthService : IAuthService
     public Task<ServiceResponse> DismissResetRequestAsync(Guid id)
         => throw new NotImplementedException();
     public Task<ServiceResponse<Guid?>> LinkUserToTreeAsync(Guid userId, Guid? personId, string? firstName, string? lastName, Guid? connectedPersonId = null, string? relationshipType = null)
-        => throw new NotImplementedException();
+        => LinkRefusal is { } why ? Task.FromResult(ServiceResponse<Guid?>.Fail(why)) : throw new NotImplementedException();
+    public string? LinkRefusal { get; set; }
     public Task<ServiceResponse<Guid>> CreateUnlinkedPersonAsync(string? firstName, string? lastName, Guid connectedPersonId, string relationshipType, Guid createdByUserId)
         => throw new NotImplementedException();
     // People who already have an account (LinkToTreeModal hides them from "Who are you?").

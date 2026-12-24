@@ -257,11 +257,18 @@ public class AuthService(
             if (user is null)
                 return ServiceResponse.Fail("User not found.");
 
+            // Just placed: their tree opens on them, not on the relative they named while waiting.
+            if (user.PersonId is null && personId.HasValue) user.FocusPersonId = personId;
             user.PersonId = personId;
             var result = await userManager.UpdateAsync(user);
-            return result.Succeeded
-                ? ServiceResponse.Ok()
-                : ServiceResponse.Fail(result.Errors.First().Description);
+            if (!result.Succeeded) return ServiceResponse.Fail(result.Errors.First().Description);
+
+            if (personId.HasValue)
+            {
+                await using var ctx = await dbFactory.CreateDbContextAsync();
+                await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+            }
+            return ServiceResponse.Ok();
         }
         catch (Exception ex)
         {
@@ -837,9 +844,9 @@ public class AuthService(
 
                 user.PersonId = personId.Value;
                 var result = await userManager.UpdateAsync(user);
-                return result.Succeeded
-                    ? ServiceResponse<Guid?>.Ok(personId.Value)
-                    : ServiceResponse<Guid?>.Fail(result.Errors.First().Description);
+                if (!result.Succeeded) return ServiceResponse<Guid?>.Fail(result.Errors.First().Description);
+                await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+                return ServiceResponse<Guid?>.Ok(personId.Value);
             }
 
             if (!connectedPersonId.HasValue || string.IsNullOrWhiteSpace(relationshipType))
@@ -852,6 +859,8 @@ public class AuthService(
 
             if (!IsValidRelationshipToken(relationshipType))
                 return ServiceResponse<Guid?>.Fail($"Invalid relationship type: {relationshipType}");
+            if (await AlreadyMarriedAsync(ctx, connectedPerson, relationshipType) is { } taken)
+                return ServiceResponse<Guid?>.Fail(taken);
 
             var newPerson = new Person
             {
@@ -884,6 +893,8 @@ public class AuthService(
                 CreatedBy = userId,
             });
             await ctx.SaveChangesAsync();
+            await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+            TellOwnerAdded(newPerson, connectedPerson, relationshipType, "signed up and was added");
 
             return ServiceResponse<Guid?>.Ok(newPerson.Id);
         }
@@ -936,6 +947,8 @@ public class AuthService(
 
             if (!IsValidRelationshipToken(relationshipType))
                 return ServiceResponse<Guid>.Fail($"Invalid relationship type: {relationshipType}");
+            if (await AlreadyMarriedAsync(ctx, connectedPerson, relationshipType) is { } taken)
+                return ServiceResponse<Guid>.Fail(taken);
 
             var newPerson = new Person
             {
@@ -963,6 +976,7 @@ public class AuthService(
                 CreatedBy = createdByUserId,
             });
             await ctx.SaveChangesAsync();
+            TellOwnerAdded(newPerson, connectedPerson, relationshipType, "was added by someone signing up,");
 
             return ServiceResponse<Guid>.Ok(newPerson.Id);
         }
@@ -971,6 +985,33 @@ public class AuthService(
             logger.LogError(ex, "CreateUnlinkedPersonAsync failed");
             return ServiceResponse<Guid>.Fail("Failed to create unlinked person.");
         }
+    }
+
+    // One current marriage at a time, as PersonService and RelationshipService keep. Checked before
+    // anyone is created. Until 2026-12-24 sign-up skipped it and could give someone a second spouse.
+    private static async Task<string?> AlreadyMarriedAsync(AppDbContext ctx, Person connected, string relationshipType)
+    {
+        if (relationshipType != "Spouse") return null;
+        var married = await ctx.Relationships.AnyAsync(r => r.Type == RelationshipType.Spouse && !r.IsEnded && r.EndDate == null &&
+            (r.PersonAId == connected.Id || r.PersonBId == connected.Id));
+        return married
+            ? $"{connected.FirstName} {connected.LastName} is already recorded as married. Choose \"Another relative, or not sure\" and say how you fit in."
+            : null;
+    }
+
+    // Close family joins the tree without waiting (decided 2026-12-24), so the owner hears about it.
+    private void TellOwnerAdded(Person added, Person connected, string relationshipType, string how)
+    {
+        var link = relationshipType switch
+        {
+            "ParentOfConnected" => "a parent",
+            "ChildOfConnected" => "a child",
+            "Spouse" => "the spouse",
+            _ => "a sibling",
+        };
+        _ = OwnerMail.SendAsync(emailSender, config, logger, $"ArborKin: {added.FirstName} {added.LastName} was added to the tree",
+            $"{added.FirstName} {added.LastName} {how} as {link} of {connected.FirstName} {connected.LastName}. " +
+            "If that's wrong, change it on their edit page.");
     }
 
     private static Task<Guid?> UserFamilyIdAsync(AppDbContext ctx, Guid userId) =>

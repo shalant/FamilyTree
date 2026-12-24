@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224211348_AddLifeEvents";
+    public override string LastMigrationId => "20261224220119_AddPlacementRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -555,6 +555,48 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ImportBatchId");
 
                 b.ToTable("People");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.PlacementRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier")
+                    .HasDefaultValueSql("newsequentialid()");
+
+                b.Property<Guid>("AnchorPersonId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime?>("ResolvedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SubjectName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Words")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AnchorPersonId");
+
+                b.HasIndex("FamilyId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("PlacementRequests");
             });
 
         modelBuilder.Entity("FamilyTree.Core.Models.Problem", b =>
@@ -1245,6 +1287,31 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Family");
 
                 b.Navigation("ImportBatch");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.PlacementRequest", b =>
+            {
+                b.HasOne("FamilyTree.Core.Models.Person", "AnchorPerson")
+                    .WithMany()
+                    .HasForeignKey("AnchorPersonId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("FamilyTree.Core.Models.Family", null)
+                    .WithMany()
+                    .HasForeignKey("FamilyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("FamilyTree.Core.Models.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("AnchorPerson");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("FamilyTree.Core.Models.Relationship", b =>

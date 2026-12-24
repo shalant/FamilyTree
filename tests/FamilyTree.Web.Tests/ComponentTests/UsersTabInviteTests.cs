@@ -70,6 +70,22 @@ public class UsersTabInviteTests : ComponentTestBase
         cut.Markup.Should().Contain($"register?invite={InviteId}");
     }
 
+    [Fact]
+    public async Task WaitingToBePlaced_ShowsTheirWords_AndCanBeTakenOffTheList()
+    {
+        Placement.Waiting.Add(new() { Id = Guid.NewGuid(), UserName = "Willa Small", UserEmail = "willa@example.com", AnchorName = "Rose Small", Words = "Her son <Mark>'s girl" });
+        Placement.Waiting.Add(new() { Id = Guid.NewGuid(), UserName = "Willa Small", SubjectName = "Bill Small", AnchorName = "Rose Small", Words = "Her cousin" });
+        var cut = RenderTab();
+
+        var section = cut.Find(".ft-waiting");
+        section.TextContent.Should().Contain("Willa Small").And.Contain("Her son <Mark>'s girl").And.Contain("In a story by Willa Small");
+        section.InnerHtml.Should().Contain("/people/add?name=Bill%20Small");
+        cut.FindAll(".ft-waiting input[placeholder='Join to someone…']").Should().ContainSingle("only an account holder is joined to a person");
+
+        await ClickAsync(cut.FindAll(".ft-waiting button").First(b => b.TextContent.Contains("Take off this list")));
+        cut.Find(".ft-waiting").TextContent.Should().Contain("Bill Small").And.NotContain("willa@example.com");
+    }
+
     private sealed class EmptyAdminUserService : IAdminUserService
     {
         public Task<ServiceResponse<List<AdminUserDto>>> GetAllUsersAsync(CancellationToken ct = default)

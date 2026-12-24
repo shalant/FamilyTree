@@ -102,7 +102,7 @@ public static class AuthFlowHelper
         await Expect(page.GetByText("Do you know anyone on this tree?")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Yes, I do" }).ClickAsync();
 
-        await Expect(page.GetByText("Who do you know?")).ToBeVisibleAsync();
+        await Expect(page.GetByText("Who do you know best?")).ToBeVisibleAsync();
         await SelectMudOptionAsync(page, "Select a person…", anchorPersonName);
         await page.GetByRole(AriaRole.Button, new() { Name = "Continue", Exact = true }).ClickAsync();
 

@@ -60,12 +60,15 @@
 
 ## To think through: inviting someone who isn't a direct relative (2026-12-24)
 
-- [ ] Sign-up offers only parent, child, spouse or sibling, so a grandchild, cousin or in-law may pick a
-      wrong one and change the tree unchecked.
-      Workaround now: add them to the tree first, with the people in between, then invite with
-      "Who is this?" filled in, which skips every question.
-      Ideas: ask the inviter to place them before sending; or let the newcomer describe the link in their own
-      words, send it to the owner and write nothing to the tree. Story invites lead to the same questions.
+- [x] Sign-up has "Another relative, or not sure" (2026-12-24, branch `feat/finding-your-place`): they say how
+      in their own words, nothing is added, and the owner places them from Admin > Users. Meanwhile they see
+      the tree. Close family still joins at once (decided 2026-12-24); the owner gets an email.
+- [x] Fixed on the way: sign-up could give a married person a second current spouse.
+- [x] Admin fits a phone (its tab list pushed every panel off the screen).
+- [ ] Sign-up saves the new person, the account and the link in three steps, with no audit entry: a failure
+      midway could leave someone on the tree with no link.
+- Still the quickest for a distant relative: add them and the people in between first, then invite with
+  "Who is this?" filled in, which skips every question.
 
 ---
 
@@ -144,12 +147,10 @@
 
 Found while mapping them; each needs a decision:
 
-- [ ] The "No / not sure" message says to link from Settings. Settings has no such control.
-- [ ] The older story-subject path promises the story links automatically once the person is added.
-      Nothing does that.
-- [ ] "Who are you?" offers anyone without an account, deceased people included, and picking one
-      grants edit rights on that record.
-- [ ] A newcomer can only say parent, child, spouse or sibling, and the person is added with no review.
+- [x] The "No / not sure" message no longer points to Settings.
+- [x] The older story-subject path no longer promises the story links automatically.
+- [x] "Who are you?" leaves out people who have died, and the server refuses them.
+- [x] A newcomer can say "another relative" and is placed by the owner (2026-12-24, `feat/finding-your-place`).
 - [ ] Any member can send a story invite, which leads to an account without the super-user.
 
 ---

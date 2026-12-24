@@ -7,6 +7,7 @@
 @inject IPersonService PersonService
 @inject IAuthService AuthService
 @inject IStoryService StoryService
+@inject IPlacementService Placement
 
 <MudDialog>
     <DialogContent>
@@ -94,6 +95,7 @@
                             <MudSelectItem Value="@("ChildOfConnected")">@($"{StorySubjectName} is their child")</MudSelectItem>
                             <MudSelectItem Value="@("Spouse")">They're spouses</MudSelectItem>
                             <MudSelectItem Value="@("Sibling")">They're siblings</MudSelectItem>
+                            <MudSelectItem Value="@Other">Another relative, or not sure</MudSelectItem>
                         </MudSelect>
                     }
                     else if (_stage == Stage.ConfirmSubjectDuplicate)
@@ -115,7 +117,18 @@
                             <MudSelectItem Value="@("ParentOfConnected")">I'm their parent</MudSelectItem>
                             <MudSelectItem Value="@("Spouse")">We're spouses</MudSelectItem>
                             <MudSelectItem Value="@("Sibling")">We're siblings</MudSelectItem>
+                            <MudSelectItem Value="@Other">Another relative, or not sure</MudSelectItem>
                         </MudSelect>
+                    }
+
+                    else if (_stage is Stage.DescribeSubject or Stage.DescribeUser)
+                    {
+                        <p style="font-size:14px; color:var(--ft-text-muted); margin:0 0 12px;">
+                            Say it your own way. We'll work out the right place, and nothing is added to the tree until then.
+                        </p>
+                        <MudTextField @bind-Value="_words" Immediate="true" Lines="3" MaxLength="@PlacementService.MaxWords"
+                                      Variant="Variant.Outlined" aria-label="@CurrentQuestion"
+                                      Placeholder="@(_stage == Stage.DescribeUser ? "I'm her granddaughter, through her son Mark" : "He was her cousin, on her mother's side")" />
                     }
 
                     @* ── Generic path (no story subject) ────────────────────────────── *@
@@ -180,6 +193,7 @@
                             <MudSelectItem Value="@("ParentOfConnected")">I'm their parent</MudSelectItem>
                             <MudSelectItem Value="@("Spouse")">They're my spouse</MudSelectItem>
                             <MudSelectItem Value="@("Sibling")">We're siblings</MudSelectItem>
+                            <MudSelectItem Value="@Other">Another relative, or not sure</MudSelectItem>
                         </MudSelect>
                     }
                     else if (_stage == Stage.ConfirmUserDuplicate)
@@ -232,6 +246,7 @@
         PickSubjectConnection,
         SubjectRelationToConnection,
         ConfirmSubjectDuplicate,
+        DescribeSubject,
         UserRelationToSubject,
 
         IsUserOnTree,
@@ -240,9 +255,17 @@
         PickUserConnection,
         UserRelationToConnection,
         ConfirmUserDuplicate,
+        DescribeUser,
     }
 
+    // Any relationship that isn't one link away: described in words, for the owner to place.
+    private const string Other = "Other";
+    private string _words = "";
+    private string NameOf(Guid? id) => _treePersons.FirstOrDefault(p => p.Id == id)?.FullName ?? "them";
+
     private bool HasSubject => !string.IsNullOrWhiteSpace(StorySubjectName);
+    // The story's subject is on the tree, so the user can be related to them.
+    private bool SubjectPlaced => HasSubject && _subjectPersonId.HasValue;
 
     private Stage _stage;
     private List<PersonDto> _treePersons = [];
@@ -278,9 +301,11 @@
         Stage.IsUserOnTree                 => _likelyMe.Count switch { 0 => "Are you already on this family tree?", 1 => "Is this you?", _ => "Is one of these you?" },
         Stage.PickUserPerson               => "Who are you?",
         Stage.IsUserRelated                => "Do you know anyone on this tree?",
-        Stage.PickUserConnection           => "Who do you know?",
+        Stage.PickUserConnection           => "Who do you know best?",
         Stage.UserRelationToConnection     => "How are you related to them?",
         Stage.ConfirmUserDuplicate         => $"We found someone already on the tree named {UserFirstName} {UserLastName} — is this you?",
+        Stage.DescribeSubject              => $"How is {StorySubjectName} related to {NameOf(_connectionPersonId)}?",
+        Stage.DescribeUser                 => $"How are you related to {(SubjectPlaced ? StorySubjectName : NameOf(_connectionPersonId))}?",
         _ => "Loading..."
     };
 
@@ -300,6 +325,7 @@
         Stage.PickUserConnection          => _connectionPersonId.HasValue,
         Stage.UserRelationToConnection    => !string.IsNullOrWhiteSpace(_userRelationToken),
         Stage.ConfirmUserDuplicate        => _duplicateChoice.HasValue,
+        Stage.DescribeSubject or Stage.DescribeUser => !string.IsNullOrWhiteSpace(_words),
         _ => false
     };
 
@@ -368,8 +394,38 @@
         }
         else
         {
-            CompleteWithMessage($"Thanks! We've saved your story about {StorySubjectName} — " +
-                "an admin can connect it once they're on the tree.");
+            // Their story is saved, and an admin can connect it later. The user may still be family.
+            AskAboutUser();
+        }
+    }
+
+    private void AskAboutUser()
+    {
+        (_connectionPersonId, _userRelationToken, _words) = (null, null, "");
+        _stage = Stage.IsUserOnTree;
+    }
+
+    // Sends the words to the owner. For the story's subject, the questions then turn to the user.
+    private async Task DescribeAsync()
+    {
+        var aboutUser = _stage == Stage.DescribeUser;
+        var anchor = aboutUser && SubjectPlaced ? _subjectPersonId : _connectionPersonId;
+        if (anchor is not { } anchorId) return;
+
+        _loading = true;
+        try
+        {
+            var result = await Placement.RequestAsync(UserId, anchorId, _words, aboutUser ? null : StorySubjectName);
+            if (!result.Success) { ToastService.Error(result.Message); return; }
+            if (!aboutUser) { AskAboutUser(); return; }
+            // So the tree opens on someone they know. Through AuthService, whose copy of the account Home reads.
+            await AuthService.SaveFocusPersonAsync(UserId, anchorId);
+            if (SubjectPlaced) await LinkPendingStoryAsync(anchorId);
+            CompleteWithMessage("Thank you. We'll find your place and add you. Until then, have a look around the tree.");
+        }
+        finally
+        {
+            _loading = false;
         }
     }
 
@@ -408,6 +464,20 @@
 
                 case Stage.PickSubjectConnection:
                     _stage = Stage.SubjectRelationToConnection;
+                    break;
+
+                case Stage.SubjectRelationToConnection when _subjectRelationToken == Other:
+                    _stage = Stage.DescribeSubject;
+                    break;
+
+                case Stage.UserRelationToSubject when _userRelationToken == Other:
+                case Stage.UserRelationToConnection when _userRelationToken == Other:
+                    _stage = Stage.DescribeUser;
+                    break;
+
+                case Stage.DescribeSubject:
+                case Stage.DescribeUser:
+                    await DescribeAsync();
                     break;
 
                 case Stage.SubjectRelationToConnection:
@@ -479,6 +549,7 @@
             else
             {
                 ToastService.Error(result.Message ?? $"Failed to add {StorySubjectName} to the tree.");
+                _stage = Stage.SubjectRelationToConnection;   // where a refused answer can be changed
             }
         }
         catch (Exception ex)
@@ -511,6 +582,7 @@
             else
             {
                 ToastService.Error(result.Message ?? "Failed to create profile.");
+                _stage = Stage.UserRelationToSubject;
                 _loading = false;
             }
         }
@@ -593,10 +665,10 @@
                 var result = await AuthService.LinkUserToTreeAsync(UserId, matchedId, UserFirstName, UserLastName);
                 if (result.Success)
                 {
-                    if (HasSubject && _subjectPersonId.HasValue)
-                        await LinkPendingStoryAsync(_subjectPersonId.Value);
+                    if (SubjectPlaced)
+                        await LinkPendingStoryAsync(_subjectPersonId!.Value);
 
-                    CompleteWithMessage(HasSubject
+                    CompleteWithMessage(SubjectPlaced
                         ? $"Your profile has been linked to {StorySubjectName}!"
                         : "You're linked to the tree! Continue to see your profile.");
                     await Task.Delay(500);
@@ -614,7 +686,7 @@
                 _loading = false;
             }
         }
-        else if (HasSubject)
+        else if (SubjectPlaced)
         {
             await LinkUserToSubjectAsync();
         }
@@ -666,6 +738,7 @@
             else
             {
                 ToastService.Error(result.Message ?? "Failed to create profile.");
+                _stage = Stage.UserRelationToConnection;
                 _loading = false;
             }
         }

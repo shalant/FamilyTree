@@ -144,6 +144,8 @@ When a new user signs up after being invited to write a story about someone who 
 
 **Relationship direction** is never left ambiguous: since `Relationship` rows encode `PersonAId = parent`, `PersonBId = child` for `Type.Parent` (see `PersonMapper`), every dropdown offers explicit directional tokens (`"ParentOfConnected"` / `"ChildOfConnected"` / `"Spouse"` / `"Sibling"`) resolved by `AuthService.ResolveRelationshipDirection` — there is no single ambiguous "Parent" option.
 
+**Another relative (2026-12-24)**: any relationship that isn't one link away is described in words (`PlacementService.RequestAsync`, table `PlacementRequests`) and adds nothing to the tree. The super-user sees it under "Waiting to be placed" in Admin › Users; linking the account resolves it. Someone not linked sees the tree (around the person they named, else whoever has most relatives) with a note, never a blank page. A new parent, child, spouse or sibling is added at once and the owner emailed (`OwnerMail`). Every relationship picker in the modal must keep the "Another relative" option.
+
 **Auto sign-in**: `AuthService.RegisterAsync` only creates the account — Blazor Server can't set an auth cookie from within a SignalR circuit. After the modal completes, `Register.razor` calls the existing `window.ftSubmitLogin(email, password)` JS helper (a real hidden-form POST to `/auth/do-login`, the same endpoint `LoginOverlay` uses) so the browser actually becomes authenticated as the new user — otherwise whichever account was previously logged in in that browser stays active and the hero overlay/tree keep showing the old user.
 
 ### Pre-Auth Pages Use `AuthLayout`, Not `MainLayout`

@@ -16,6 +16,7 @@
 @using MudBlazor
 
 @inject IPersonService PersonService
+@inject IPlacementService Placement
 @inject IAuthService AuthService
 @inject IStoryService StoryService
 @inject NavigationManager Nav
@@ -91,26 +92,6 @@ else if (!_people.Any())
         </MudButton>
     </div>
 }
-else if (_currentUserIsUnlinked && _focusPerson == null)
-{
-    <div style="position:fixed; inset:0; display:flex; flex-direction:column;
-        align-items:center; justify-content:center; text-align:center; padding:0 24px; z-index:10;">
-        <div style="font-size:28px; font-weight:500; font-style:italic;
-            font-family:Georgia,serif; color:var(--ft-green-800); margin-bottom:12px;">
-            Let's get you linked to the tree
-        </div>
-        <div style="font-size:14px; color:var(--ft-gray-400);
-            max-width:360px; line-height:1.7; margin-bottom:28px;">
-            A few quick questions and you'll be able to see where you fit in.
-        </div>
-
-        <MudButton Color="Color.Primary" Variant="Variant.Filled"
-                   StartIcon="@Icons.Material.Filled.AccountTree"
-                   OnClick="ResumeLinkingAsync">
-            Complete your profile&nbsp;→
-        </MudButton>
-    </div>
-}
 else if (_focusPerson == null && _people.Any())
 {
     <div style="position:fixed; inset:0; display:flex; flex-direction:column;
@@ -151,7 +132,18 @@ else
 
     @* First-visit hint. Stays until the first touch on the tree or "Got it": a toast timed out
        after five seconds, which a new relative looking at the screen for the first time missed. *@
-    @if (_treeHint is not null)
+    @if (_currentUserIsUnlinked)
+    {
+        @* Not beside the open questions, which it would sit on top of. *@
+        @if (!_linkingOpen)
+        {
+            <div class="ft-tree-hint" role="status">
+                <span>@(_waitingToBePlaced ? "We're finding your place on the tree." : "You're not on the tree yet.")</span>
+                <button type="button" class="ft-tree-hint-btn" @onclick="ResumeLinkingAsync">@(_waitingToBePlaced ? "Tell us more" : "Find your place")</button>
+            </div>
+        }
+    }
+    else if (_treeHint is not null)
     {
         <div class="ft-tree-hint" role="status">
             <span>@_treeHint</span>
@@ -220,6 +212,8 @@ else
     private Guid? _lastHandledView;   // prevents re-processing the same View on re-renders
     private Guid? _currentUserId;
     private bool _currentUserIsUnlinked;
+    private bool _waitingToBePlaced;  // said how they fit in; the owner hasn't placed them yet
+    private bool _linkingOpen;
     private Guid? _anchorPersonId; // the logged-in user's own linked Person — drives lineage-side ordering
     private bool _noFocusToastShown;
 
@@ -278,6 +272,7 @@ else
             // _currentUserId) are unaffected.
             _currentUserIsUnlinked = _currentUserId.HasValue
                 && !LinkedPersonResolver.IsResolved(claimedPersonId, _people);
+            await LoadWaitingAsync();
 
             if (!_people.Any())
             {
@@ -287,18 +282,18 @@ else
             {
                 // Explicit URL focus param (shared link, login redirect)
                 _lastHandledFocus = Focus.Value;
-                _focusPerson = _people.FirstOrDefault(p => p.Id == Focus.Value)
-                            ?? (_currentUserIsUnlinked ? null : _people.FirstOrDefault());
+                _focusPerson = _people.FirstOrDefault(p => p.Id == Focus.Value) ?? StartingPoint();
                 TreeContext.SetContext(_focusPerson, _people.Count, _couples.Count);
                 await PersistFocusAsync(_focusPerson?.Id);
                 _ready = true;
             }
             else if (_currentUserIsUnlinked)
             {
-                // No focus param and not yet linked — leave _focusPerson null so the
-                // existing "Choose your starting point" empty state renders instead of
-                // an arbitrary stranger's tree, while CheckAndShowLinkingModalIfNeededAsync
-                // (OnAfterRenderAsync) re-prompts them to finish linking.
+                // The family's tree, from someone they named or whoever has most relatives on it,
+                // while CheckAndShowLinkingModalIfNeededAsync asks who they are. Until 2026-12-24
+                // this was a page asking them to link, with no way to see the tree.
+                _focusPerson = await ResolveFocusAsync();
+                TreeContext.SetContext(_focusPerson, _people.Count, _couples.Count);
                 _ready = true;
             }
             else if (_currentUserId.HasValue)
@@ -325,14 +320,38 @@ else
         }
     }
 
-    // Bound to the "Complete your profile →" button in the unlinked-user empty state —
+    // The button on the "You're not on the tree yet" note —
     // re-opens the same modal CheckAndShowLinkingModalIfNeededAsync shows automatically,
     // for when the user skipped it (or dismissed it) the first time around.
-    private async Task ResumeLinkingAsync() => await CheckAndShowLinkingModalIfNeededAsync();
+    private async Task ResumeLinkingAsync() => await CheckAndShowLinkingModalIfNeededAsync(asked: true);
 
-    private async Task CheckAndShowLinkingModalIfNeededAsync()
+    private async Task LoadWaitingAsync()
     {
-        if (!_currentUserId.HasValue) return;
+        if (!_currentUserIsUnlinked) { _waitingToBePlaced = false; return; }
+        var waiting = await Placement.AmIWaitingAsync();
+        _waitingToBePlaced = waiting is { Success: true, Data: true };
+    }
+
+    // For someone with no place of their own yet: whoever has the most relatives, since the first
+    // name in the alphabet can be a loose end with nobody around them.
+    private PersonDto? StartingPoint() => !_currentUserIsUnlinked ? _people.FirstOrDefault()
+        : _people.MaxBy(p => (p.ParentIds?.Count ?? 0) + (p.ChildIds?.Count ?? 0) + (p.SpouseIds?.Count ?? 0) + (p.SiblingIds?.Count ?? 0));
+
+    private const string LinkingAskedKey = "ft-linking-asked";
+
+    private async Task CheckAndShowLinkingModalIfNeededAsync(bool asked = false)
+    {
+        if (!_currentUserId.HasValue || !_currentUserIsUnlinked || _linkingOpen) return;
+        if (!asked)
+        {
+            if (_waitingToBePlaced) return;
+            // Answered or skipped a moment ago, while signing up: don't ask again on arrival.
+            if (await JS.InvokeAsync<string?>("sessionStorage.getItem", LinkingAskedKey) == "1")
+            {
+                await JS.InvokeVoidAsync("sessionStorage.removeItem", LinkingAskedKey);
+                return;
+            }
+        }
 
         try
         {
@@ -342,7 +361,10 @@ else
             var isResolved = LinkedPersonResolver.IsResolved(user?.PersonId, _people);
             if (user != null && !isResolved && _people.Any())
             {
-                await ShowLinkingModalAsync(user, isRecovery: true);
+                _linkingOpen = true;
+                StateHasChanged();
+                try { await ShowLinkingModalAsync(user, isRecovery: true); }
+                finally { _linkingOpen = false; }
 
                 // After modal completes, reload user to get updated PersonId and refresh focus
                 user = await UserManager.FindByIdAsync(_currentUserId.Value.ToString());
@@ -373,8 +395,17 @@ else
                     await PersistFocusAsync(_focusPerson.Id);
                     StateHasChanged();
                 }
-                // else: dismissed without resolving to a valid person — stay in the
-                // unlinked state so the recovery prompt remains available next time.
+                else
+                {
+                    // Skipped, or waiting to be placed: the tree, around whoever they named.
+                    await LoadWaitingAsync();
+                    if (_waitingToBePlaced)
+                    {
+                        _focusPerson = await ResolveFocusAsync();
+                        TreeContext.SetContext(_focusPerson, _people.Count, _couples.Count);
+                    }
+                    StateHasChanged();
+                }
             }
         }
         catch (Exception ex)
@@ -683,7 +714,7 @@ else
             // No DB focus yet (e.g. registered but not yet linked) — never fall back to
             // the shared localStorage key here; it may hold a completely different
             // account's last-viewed person. Fall straight through to the generic default.
-            return _people.FirstOrDefault();
+            return StartingPoint();
         }
 
         try

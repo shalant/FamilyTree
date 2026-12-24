@@ -70,6 +70,91 @@ public class LinkToTreeModalTests : ComponentTestBase
         provider.Markup.Should().NotContain("born 1890");
     }
 
+    private async Task<(IRenderedComponent<MudDialogProvider> Dialog, IRenderedComponent<MudPopoverProvider> Popovers, FakeAuthService Auth, Guid UserId)>
+        OpenAsync(string? storySubject = null, string? first = null, string? last = null)
+    {
+        var auth = new FakeAuthService();
+        Services.AddSingleton<IAuthService>(auth);
+        Services.AddSingleton<IPersonService>(new TreePeople([Free1, Free2]));
+        Services.AddSingleton<IStoryService>(new FakeStoryServiceForRegister());
+        var provider = RenderComponent<MudDialogProvider>();
+        var popovers = RenderComponent<MudPopoverProvider>();
+        var userId = Guid.NewGuid();
+        var parameters = new DialogParameters<LinkToTreeModal>
+        {
+            { d => d.UserId, userId }, { d => d.StorySubjectName, storySubject },
+            { d => d.UserFirstName, first }, { d => d.UserLastName, last },
+        };
+        await provider.InvokeAsync(() => Services.GetRequiredService<IDialogService>().ShowAsync<LinkToTreeModal>("Find", parameters));
+        return (provider, popovers, auth, userId);
+    }
+
+    private async Task PressAsync(IRenderedComponent<MudDialogProvider> dialog, string button)
+    {
+        dialog.WaitForAssertion(() => dialog.FindAll("button").Should().Contain(b => b.TextContent.Trim() == button));
+        await ClickAsync(dialog.FindAll("button").First(b => b.TextContent.Trim() == button));
+    }
+
+    private async Task PickAsync(IRenderedComponent<MudDialogProvider> dialog, IRenderedComponent<MudPopoverProvider> popovers, string option)
+    {
+        dialog.Find(".mud-input-control").MouseDown();
+        popovers.WaitForAssertion(() => popovers.FindAll(".mud-list-item").Should().Contain(e => e.TextContent.Trim() == option));
+        await ClickAsync(popovers.FindAll(".mud-list-item").First(e => e.TextContent.Trim() == option));
+        await PressAsync(dialog, "Continue");
+    }
+
+    [Fact]
+    public async Task AnotherRelative_SendsTheirWords_AndOpensTheTreeOnThePersonTheyNamed()
+    {
+        var (dialog, popovers, auth, userId) = await OpenAsync();
+        await PressAsync(dialog, "No, I'm not");
+        await PressAsync(dialog, "Yes, I do");
+        await PickAsync(dialog, popovers, "Rose Eisenberg");
+        await PickAsync(dialog, popovers, "Another relative, or not sure");
+
+        dialog.Markup.Should().Contain("How are you related to Rose Eisenberg?");
+        dialog.FindAll("button").First(b => b.TextContent.Trim() == "Continue").HasAttribute("disabled").Should().BeTrue();
+        await dialog.Find("textarea").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "Her granddaughter" });
+        await PressAsync(dialog, "Continue");
+
+        dialog.WaitForAssertion(() => dialog.Markup.Should().Contain("We'll find your place"));
+        Placement.Asked.Should().Equal((userId, Free2.Id, "Her granddaughter", null));
+        auth.SavedFocus.Should().Be(Free2.Id);
+    }
+
+    [Fact]
+    public async Task StorySubjectWhoIsAnotherRelative_IsDescribed_ThenTheQuestionsTurnToTheUser()
+    {
+        var (dialog, popovers, auth, userId) = await OpenAsync("Bill Small");
+        await PressAsync(dialog, "No");
+        await PressAsync(dialog, "Yes");
+        await PickAsync(dialog, popovers, "Rose Eisenberg");
+        await PickAsync(dialog, popovers, "Another relative, or not sure");
+        await dialog.Find("textarea").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "Her cousin" });
+        await PressAsync(dialog, "Continue");
+
+        dialog.WaitForAssertion(() => dialog.Markup.Should().Contain("Are you already on this family tree?"));
+        Placement.Asked.Should().Equal((userId, Free2.Id, "Her cousin", "Bill Small"));
+        auth.SavedFocus.Should().BeNull();
+    }
+
+    // A refused spouse answer has to be changeable, or "Skip for now" is the only way on.
+    [Fact]
+    public async Task ARefusedAnswer_ReturnsToTheRelationshipQuestion()
+    {
+        var (dialog, popovers, auth, _) = await OpenAsync(first: "Isador", last: "Eisenberg");
+        auth.LinkRefusal = "Rose Eisenberg is already recorded as married.";
+        await PressAsync(dialog, "I'm not on the tree yet");
+        await PressAsync(dialog, "Yes, I do");
+        await PickAsync(dialog, popovers, "Rose Eisenberg");
+        await PickAsync(dialog, popovers, "They're my spouse");
+        dialog.WaitForAssertion(() => dialog.Markup.Should().Contain("is this you?"));
+        await PickAsync(dialog, popovers, "No, that's not me");
+
+        dialog.WaitForAssertion(() => dialog.Markup.Should().Contain("How are you related to them?"));
+        Services.GetRequiredService<FamilyTree.Web.Services.ToastService>().Toasts.Should().Contain(t => t.Message.Contains("already recorded as married"));
+    }
+
     private sealed class TreePeople(List<PersonDto> people) : IPersonService
     {
         public Task<ServiceResponse<List<PersonDto>>> GetAllAsync(CancellationToken ct = default) => throw new NotImplementedException();

@@ -22,6 +22,20 @@
        the right edge jumped from tab to tab (UX/UI review A1, 2026-11-15). The panel area keeps
        its width and a wide table scrolls inside it. */
     .ft-admin-tabs .mud-tabs-panels { min-width: 0; overflow-x: auto; }
+    /* On a phone the list of tabs took the whole width and pushed every panel off the screen
+       (found 2026-12-24, when the owner's email first led there). The list goes on top instead. */
+    @@media (max-width: 768px) {
+        .ft-admin-tabs { flex-direction: column !important; }
+        .ft-admin-tabs > .mud-tabs-tabbar { width: 100%; }
+        .ft-admin-tabs .mud-tabs-tabbar-wrapper { flex-direction: row !important; flex-wrap: wrap; width: 100% !important; }
+        .ft-admin-tabs .mud-tab { width: auto !important; min-width: 0 !important; padding: 6px 12px; text-transform: none; }
+        .ft-admin-tabs .mud-tab.mud-tab-active { background: var(--ft-green-50); border-radius: 8px; }
+        /* Every tab is in view, so none of MudBlazor's scrolling. */
+        .ft-admin-tabs .mud-tab-slider, .ft-admin-tabs .mud-tabs-scroll-button { display: none; }
+        .ft-admin-tabs .mud-tabs-tabbar-wrapper { transform: none !important; }
+        .ft-admin-tabs .mud-tabs-tabbar, .ft-admin-tabs .mud-tabs-tabbar-inner { height: auto !important; max-height: none !important; }
+        .ft-admin-tabs .mud-tabs-panels { width: 100%; padding: 8px 0 0 !important; }
+    }
 </style>
 
 <div style="padding:24px; max-width:1400px; margin:auto;">
