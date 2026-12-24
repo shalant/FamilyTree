@@ -79,6 +79,16 @@ Inspired by the cut-paper board book in the design-inspiration note (principles 
       bar ran through their half-brother, existing people changed sides as generations were
       added, and a layout took about 1 s on the dev machine (v2 0.1 s). Fix the bar first.
 
+  **Looked at 2026-12-22, not fixed: needs a decision.** The router ranks "lies along another
+  line" above "passes through a person". Across the fixtures and 400 generated families,
+  sibling lines pass through people 65 times. Ranking people first cuts that to 1, but lines
+  on top of each other rise sharply (generated merged lines 475 to 631, realistic-ego-centred
+  0 to 2). Three middle rankings leave 19 to 54 and worsen crossings and merged lines. Adding
+  higher bar heights alone changed nothing. Nothing was changed, since each option fails the
+  ratchet. Worth trying next: choose all sets' heights together, not one set at a time. The
+  growth-test family wasn't saved, so this was measured on other families. Any fix lands in
+  `Timeline`; the family sees the frozen `TimelineBest` until a new version is cut.
+
 ---
 
 ## Enter just a year (asked by Jillian, 2026-12-19)
