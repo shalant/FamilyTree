@@ -11,15 +11,23 @@
 
 @* The way home: shown when the tree is centred on someone else, or (by canvas-interaction.js) when
    the viewer's own person has been dragged out of sight. *@
-@if (_layout.Nodes.FirstOrDefault(n => n.Person.Id == AnchorPersonId) is { } me)
+@if (Path.Count == 0 && _layout.Nodes.FirstOrDefault(n => n.Person.Id == AnchorPersonId) is { } me)
 {
     <button type="button" id="ft-back-to-me"
             class="ft-back-to-me @(FocusId == AnchorPersonId ? "" : "ft-back-to-me--elsewhere")"
             @onclick="() => GoBackToMeAsync(me.Person)">Back to me</button>
 }
 
+@if (Path.Count > 0)
+{
+    <div class="ft-path-banner" role="status">
+        <span>@PathCaption</span>
+        <button type="button" @onclick="() => OnPathDone.InvokeAsync()">Done</button>
+    </div>
+}
+
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
-<div id="ft-viewport" class="ft-viewport">
+<div id="ft-viewport" class="ft-viewport @(Path.Count > 0 ? "ft-viewport--path" : "")">
 
     @* JS-only transform wrapper — Blazor never touches this element's style *@
     <div id="ft-transform">
@@ -172,6 +180,12 @@
                               fill="var(--ft-green-600)">@h.Label</text>
                     </g>
                 }
+
+                @* The way from the viewer to the person they asked about, over the faded tree. *@
+                @foreach (var step in PathSteps())
+                {
+                    <path class="ft-path" d="@step" />
+                }
             </svg>
 
             @* Person nodes *@
@@ -184,6 +198,7 @@
                             RelativeDepth="@(node.Depth - _layout.FocusDepth)"
                             IsFocus="@node.IsFocus"
                             IsMe="node.Person.Id == AnchorPersonId"
+                            OnPath="Path.Count == 0 ? null : Path.Contains(node.Person.Id)"
                             Today="_today"
                             GrowDelay="@GrowDelayOf(node.Person.Id)"
                             BreezeDelay="@(_breezeDelays.GetValueOrDefault(node.Person.Id))"
@@ -216,6 +231,36 @@
     [Parameter] public EventCallback<PersonDto> OnStorySelected { get; set; }
     /// <summary>Asks the page to centre the tree on the viewer's own person again.</summary>
     [Parameter] public EventCallback<PersonDto> OnBackToMe { get; set; }
+
+    /// <summary>People to light up, from the viewer to someone else; empty for the ordinary tree.</summary>
+    [Parameter] public IReadOnlyList<Guid> Path { get; set; } = [];
+    [Parameter] public string? PathCaption { get; set; }
+    [Parameter] public EventCallback OnPathDone { get; set; }
+
+    // One elbow per step: along the row for a couple or linked siblings, else down, across and down.
+    private IEnumerable<string> PathSteps()
+    {
+        var nodes = _layout.Nodes.ToDictionary(n => n.Person.Id);
+        for (var i = 1; i < Path.Count; i++)
+        {
+            if (!nodes.TryGetValue(Path[i - 1], out var a) || !nodes.TryGetValue(Path[i], out var b)) continue;
+            var (top, bottom) = a.Y <= b.Y ? (a, b) : (b, a);
+            var mid = (top.Y + bottom.Y) / 2.0;
+            yield return bottom.Y - top.Y < top.Size
+                ? $"M {F(top.X)} {F(top.Y)} L {F(bottom.X)} {F(bottom.Y)}"
+                : $"M {F(top.X)} {F(top.Y)} V {F(mid)} H {F(bottom.X)} V {F(bottom.Y)}";
+        }
+    }
+
+    /// <summary>Zooms and pans so the whole lit line is in the window.</summary>
+    public async Task FramePath()
+    {
+        var nodes = _layout.Nodes.Where(n => Path.Contains(n.Person.Id)).ToList();
+        if (_jsModule == null || nodes.Count == 0) return;
+        double left = nodes.Min(n => n.X - n.Size / 2.0), right = nodes.Max(n => n.X + n.Size / 2.0);
+        double top = nodes.Min(n => n.Y - n.Size / 2.0) - 30, bottom = nodes.Max(n => n.Y + n.Size / 2.0) + 30;
+        await _jsModule.InvokeVoidAsync("resetView", (left + right) / 2, (top + bottom) / 2, top, bottom, left, right);
+    }
 
     private Task GoBackToMeAsync(PersonDto me) =>
         FocusId == me.Id ? ResetView() : OnBackToMe.InvokeAsync(me);

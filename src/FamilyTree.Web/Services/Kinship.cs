@@ -11,33 +11,40 @@ namespace FamilyTree.Web.Services;
 /// </summary>
 public static class Kinship
 {
-    public static string? Describe(IReadOnlyCollection<PersonDto> people, Guid meId, Guid otherId)
+    /// <summary>The words, and the people stepped through from the viewer to the other person, in order.</summary>
+    public sealed record Answer(string Words, IReadOnlyList<Guid> Path);
+
+    public static string? Describe(IReadOnlyCollection<PersonDto> people, Guid meId, Guid otherId) =>
+        Find(people, meId, otherId)?.Words;
+
+    public static Answer? Find(IReadOnlyCollection<PersonDto> people, Guid meId, Guid otherId)
     {
         var byId = people.ToDictionary(p => p.Id);
         if (!byId.TryGetValue(meId, out var me) || !byId.TryGetValue(otherId, out var other)) return null;
-        if (meId == otherId) return "This is you";
+        if (meId == otherId) return new("This is you", [meId]);
 
         // A partner is a partner first, even one who is also a cousin.
         foreach (var (spouse, former) in Spouses(me, byId))
-            if (spouse.Id == otherId) return $"Your {SpouseWord(spouse, former)}";
+            if (spouse.Id == otherId) return new($"Your {SpouseWord(spouse, former)}", [meId, otherId]);
 
-        if (Blood(me, other, byId) is { } blood) return $"Your {blood.Words}";
+        if (Blood(me, other, byId) is { } blood) return new($"Your {blood.Words}", blood.Path);
 
-        var found = new List<(int Marriages, bool Former, int Steps, string Words)>();
+        var found = new List<(int Marriages, bool Former, int Steps, string Words, List<Guid> Path)>();
         foreach (var (s, former) in Spouses(me, byId))
             if (Blood(s, other, byId) is { } r)
-                found.Add((1, former, r.Steps, $"{SpouseWord(s, former)}'s {r.Words}"));
+                found.Add((1, former, r.Steps, $"{SpouseWord(s, former)}'s {r.Words}", [meId, .. r.Path]));
         foreach (var (t, former) in Spouses(other, byId))
             if (Blood(me, t, byId) is { } r)
-                found.Add((1, former, r.Steps, $"{r.Words}'s {SpouseWord(other, former)}"));
+                found.Add((1, former, r.Steps, $"{r.Words}'s {SpouseWord(other, former)}", [.. r.Path, otherId]));
         foreach (var (s, former1) in Spouses(me, byId))
             foreach (var (t, former2) in Spouses(other, byId))
                 if (Blood(s, t, byId) is { } r)
                     found.Add((2, former1 || former2, r.Steps,
-                        $"{SpouseWord(s, former1)}'s {r.Words}'s {SpouseWord(other, former2)}"));
+                        $"{SpouseWord(s, former1)}'s {r.Words}'s {SpouseWord(other, former2)}", [meId, .. r.Path, otherId]));
 
-        return found.Count == 0 ? null
-            : $"Your {found.OrderBy(f => f.Marriages).ThenBy(f => f.Former).ThenBy(f => f.Steps).First().Words}";
+        if (found.Count == 0) return null;
+        var best = found.OrderBy(f => f.Marriages).ThenBy(f => f.Former).ThenBy(f => f.Steps).First();
+        return new($"Your {best.Words}", best.Path);
     }
 
     private static IEnumerable<(PersonDto Person, bool Former)> Spouses(PersonDto p, Dictionary<Guid, PersonDto> byId)
@@ -77,7 +84,7 @@ public static class Kinship
         return seen;
     }
 
-    private static (string Words, int Steps)? Blood(PersonDto from, PersonDto to, Dictionary<Guid, PersonDto> byId)
+    private static (string Words, int Steps, List<Guid> Path)? Blood(PersonDto from, PersonDto to, Dictionary<Guid, PersonDto> byId)
     {
         var mine = Ancestors(from.Id, byId);
         var theirs = Ancestors(to.Id, byId);
@@ -121,7 +128,21 @@ public static class Kinship
         else if (up > down) words = $"{AncestorWord(up - down, Ancestor(up - down).Gender)}'s {CousinWord(down - 1)}";
         else words = $"{CousinWord(up - 1)}'s {DescendantWord(down - up, to.Gender)}";
 
-        return (words, up + down);
+        // Up from `from` to the shared ancestor, then down to `to`. The unrecorded parents of two
+        // linked siblings are nobody, so the path steps straight from one to the other.
+        var path = new List<Guid>();
+        for (var node = top; ; node = mine[node].Child)
+        {
+            if (node.Other == default) path.Insert(0, node.Id);
+            if (mine[node].Depth == 0) break;
+        }
+        for (var node = top; theirs[node].Depth > 0;)
+        {
+            node = theirs[node].Child;
+            path.Add(node.Id);
+        }
+
+        return (words, up + down, path);
     }
 
     private static string Greats(int n) => string.Concat(Enumerable.Repeat("great-", Math.Max(0, n)));

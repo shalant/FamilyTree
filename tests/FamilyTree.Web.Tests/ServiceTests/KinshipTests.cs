@@ -86,6 +86,20 @@ public class KinshipTests
     public void SaysItInPlainWords(string me, string other, string expected) =>
         Kinship.Describe(_people.Values, P(me).Id, P(other).Id).Should().Be(expected);
 
+    [Theory]
+    [InlineData("Nora", "Simon", "Nora,Dana,Frank,Conrad,Judith,Simon")]
+    [InlineData("Frank", "Bill", "Frank,Conrad,Bill")]
+    [InlineData("Frank", "Rita", "Frank,Carol,Lil,Rita")]
+    [InlineData("Peter", "Carol", "Peter,Frank,Carol")]
+    public void ThePath_StepsThroughEachRelative(string me, string other, string expected)
+    {
+        var path = Kinship.Find(_people.Values, P(me).Id, P(other).Id)!.Path;
+        var names = path.Select(id => _people.Values.Single(p => p.Id == id).FirstName).ToList();
+
+        // Vera is as good a way up as Conrad, so either parent may carry the line.
+        string.Join(",", names).Replace("Vera", "Conrad").Should().Be(expected);
+    }
+
     [Fact]
     public void SaysNothing_WhenThereIsNoLink()
     {
