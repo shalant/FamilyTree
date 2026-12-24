@@ -3,6 +3,7 @@ using FamilyTree.Core.Mappers;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared;
 using FamilyTree.Shared.DTOs.Person;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -243,9 +244,11 @@ public class PersonService(
                     LastName = dto.LastName.Trim(),
                     MiddleName = string.IsNullOrWhiteSpace(dto.MiddleName) ? null : dto.MiddleName.Trim(),
                     MaidenName = string.IsNullOrWhiteSpace(dto.MaidenName) ? null : dto.MaidenName.Trim(),
-                    BirthDate = dto.BirthDate,
+                    BirthDate = dto.Born()?.Date,
+                    BirthDatePrecision = dto.Born()?.Precision ?? default,
                     BirthPlace = string.IsNullOrWhiteSpace(dto.BirthPlace) ? null : dto.BirthPlace.Trim(),
-                    DeathDate = dto.DeathDate,
+                    DeathDate = dto.Died()?.Date,
+                    DeathDatePrecision = dto.Died()?.Precision ?? default,
                     DeathPlace = string.IsNullOrWhiteSpace(dto.DeathPlace) ? null : dto.DeathPlace.Trim(),
                     Gender = dto.Gender,
                     BiographyNotes = dto.BiographyNotes?.Trim(),
@@ -343,15 +346,18 @@ public class PersonService(
             var scopeError = await ValidateRelativesInScopeAsync(ctx, dto, ct);
             if (scopeError != null) return ServiceResponse<PersonDto>.Fail(scopeError);
 
-            var datesChanged = person.BirthDate != dto.BirthDate || person.DeathDate != dto.DeathDate ||
-                               person.Gender != dto.Gender;
+            // How exact a date is counts as part of it: "1920" made "4 March 1920" can turn a
+            // possible parent into an impossible one.
+            var oldBorn = KnownDate.Of(person.BirthDate, person.BirthDatePrecision);
+            var oldDied = KnownDate.Of(person.DeathDate, person.DeathDatePrecision);
+            var datesChanged = oldBorn != dto.Born() || oldDied != dto.Died() || person.Gender != dto.Gender;
             var lifeError = await ValidateParentChildDatesAsync(ctx, id, dto, datesChanged, ct);
             if (lifeError != null) return ServiceResponse<PersonDto>.Fail(lifeError);
 
             var loopError = await ValidateNoParentLoopAsync(ctx, id, $"{person.FirstName} {person.LastName}".Trim(), dto, ct);
             if (loopError != null) return ServiceResponse<PersonDto>.Fail(loopError);
 
-            var ancestorError = await ValidateAncestorDatesAsync(ctx, id, dto, person.BirthDate != dto.BirthDate, ct);
+            var ancestorError = await ValidateAncestorDatesAsync(ctx, id, dto, oldBorn != dto.Born(), ct);
             if (ancestorError != null) return ServiceResponse<PersonDto>.Fail(ancestorError);
 
             var roleError = await ValidateRelativeRolesAsync(ctx, id, dto, ct);
@@ -361,15 +367,16 @@ public class PersonService(
             if (spouseError != null) return ServiceResponse<PersonDto>.Fail(spouseError);
 
             var userId = currentUser.UserId;
-            var oldDeathDate = person.DeathDate;
 
             person.FirstName = dto.FirstName.Trim();
             person.LastName = dto.LastName.Trim();
             person.MiddleName = string.IsNullOrWhiteSpace(dto.MiddleName) ? null : dto.MiddleName.Trim();
             person.MaidenName = string.IsNullOrWhiteSpace(dto.MaidenName) ? null : dto.MaidenName.Trim();
-            person.BirthDate = dto.BirthDate;
+            person.BirthDate = dto.Born()?.Date;
+            person.BirthDatePrecision = dto.Born()?.Precision ?? default;
             person.BirthPlace = string.IsNullOrWhiteSpace(dto.BirthPlace) ? null : dto.BirthPlace.Trim();
-            person.DeathDate = dto.DeathDate;
+            person.DeathDate = dto.Died()?.Date;
+            person.DeathDatePrecision = dto.Died()?.Precision ?? default;
             person.DeathPlace = string.IsNullOrWhiteSpace(dto.DeathPlace) ? null : dto.DeathPlace.Trim();
             person.Gender = dto.Gender;
             person.BiographyNotes = dto.BiographyNotes?.Trim();
@@ -381,8 +388,8 @@ public class PersonService(
             // A Member's save has just been checked to leave every link as it is.
             if (isAdmin)
                 await SyncRelationshipsDiffAsync(ctx, id, dto, userId, ct);
-            if (oldDeathDate != dto.DeathDate)
-                await RefreshEndedMarriageDatesAsync(ctx, id, oldDeathDate, dto.DeathDate, ct);
+            if (oldDied != dto.Died())
+                await RefreshEndedMarriageDatesAsync(ctx, id, oldDied, dto.Died(), ct);
             var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
             await ctx.SaveChangesAsync(ct);
 
@@ -782,12 +789,14 @@ public class PersonService(
 
             if (!exists)
             {
+                var ended = await ComputeFormerSpouseEndDateAsync(ctx, dto, formerSpouseId, ct);
                 ctx.Relationships.Add(new Relationship
                 {
                     PersonAId = a, PersonBId = b,
                     Type = RelationshipType.Spouse,
                     IsEnded = true,
-                    EndDate = await ComputeFormerSpouseEndDateAsync(ctx, dto, formerSpouseId, ct),
+                    EndDate = ended?.Date,
+                    EndDatePrecision = ended?.Precision ?? default,
                     CreatedAt = now,
                     CreatedBy = createdBy,
                 });
@@ -929,7 +938,7 @@ public class PersonService(
         {
             if (existingByPartner.TryGetValue(spouseId, out var rel))
             {
-                if (rel.IsEnded || rel.EndDate != null) { rel.IsEnded = false; rel.EndDate = null; rel.UpdatedAt = now; }
+                if (rel.IsEnded || rel.EndDate != null) { rel.IsEnded = false; SetEnd(rel, null); rel.UpdatedAt = now; }
             }
             else
             {
@@ -952,19 +961,21 @@ public class PersonService(
                 if (!rel.IsEnded && rel.EndDate == null)
                 {
                     rel.IsEnded = true;
-                    rel.EndDate = await ComputeFormerSpouseEndDateAsync(ctx, dto, formerSpouseId, ct);
+                    SetEnd(rel, await ComputeFormerSpouseEndDateAsync(ctx, dto, formerSpouseId, ct));
                     rel.UpdatedAt = now;
                 }
             }
             else
             {
                 var ordered = new[] { personId, formerSpouseId }.OrderBy(x => x).ToArray();
+                var ended = await ComputeFormerSpouseEndDateAsync(ctx, dto, formerSpouseId, ct);
                 ctx.Relationships.Add(new Relationship
                 {
                     PersonAId = ordered[0], PersonBId = ordered[1],
                     Type = RelationshipType.Spouse,
                     IsEnded = true,
-                    EndDate = await ComputeFormerSpouseEndDateAsync(ctx, dto, formerSpouseId, ct),
+                    EndDate = ended?.Date,
+                    EndDatePrecision = ended?.Precision ?? default,
                     CreatedAt = now, CreatedBy = createdBy,
                 });
             }
@@ -977,19 +988,23 @@ public class PersonService(
     // wrong). With no recorded death it stays null: IsEnded says the marriage ended
     // and nobody has said when. Until 2026-10-24 this fell back to today, which made
     // up a date for every divorce (repaired by migration ClearInventedMarriageEndDates).
-    private static async Task<DateOnly?> ComputeFormerSpouseEndDateAsync(
+    private static async Task<KnownDate?> ComputeFormerSpouseEndDateAsync(
         AppDbContext ctx, PersonUpsertDto dto, Guid partnerId, CancellationToken ct)
     {
-        var partnerDeathDate = await ctx.People.AsNoTracking()
+        var partner = await ctx.People.AsNoTracking()
             .Where(p => p.Id == partnerId)
-            .Select(p => p.DeathDate)
+            .Select(p => new { p.DeathDate, p.DeathDatePrecision })
             .FirstOrDefaultAsync(ct);
 
-        var earliest = dto.DeathDate;
-        if (partnerDeathDate.HasValue && (!earliest.HasValue || partnerDeathDate.Value < earliest.Value))
-            earliest = partnerDeathDate;
+        return Earlier(dto.Died(), KnownDate.Of(partner?.DeathDate, partner?.DeathDatePrecision ?? default));
+    }
 
-        return earliest;
+    // The end date and how exact it is always move together: a marriage ended by a death known
+    // only to the year must not look as if it ended on 1 January.
+    private static void SetEnd(Relationship rel, KnownDate? end)
+    {
+        rel.EndDate = end?.Date;
+        rel.EndDatePrecision = end?.Precision ?? default;
     }
 
     // An ended marriage's EndDate is only ever the default above: the earlier partner's death
@@ -999,7 +1014,7 @@ public class PersonService(
     // by the B7 write-path fuzz harness). A marriage with no EndDate keeps none: it ended
     // before either death was known, so a later death doesn't say when.
     private static async Task RefreshEndedMarriageDatesAsync(
-        AppDbContext ctx, Guid personId, DateOnly? oldDeath, DateOnly? newDeath, CancellationToken ct)
+        AppDbContext ctx, Guid personId, KnownDate? oldDeath, KnownDate? newDeath, CancellationToken ct)
     {
         // Deleted ones too: a marriage put away with a deleted partner comes back when they
         // are restored, and must come back with the right date.
@@ -1010,22 +1025,23 @@ public class PersonService(
         foreach (var rel in marriages)
         {
             var partnerId = rel.PersonAId == personId ? rel.PersonBId : rel.PersonAId;
-            var partnerDeath = await ctx.People.IgnoreQueryFilters().AsNoTracking()
+            var partner = await ctx.People.IgnoreQueryFilters().AsNoTracking()
                 .Where(p => p.Id == partnerId)
-                .Select(p => p.DeathDate)
+                .Select(p => new { p.DeathDate, p.DeathDatePrecision })
                 .FirstOrDefaultAsync(ct);
-            if (rel.EndDate != Earlier(oldDeath, partnerDeath)) continue;
-            rel.EndDate = Earlier(newDeath, partnerDeath);
+            var partnerDeath = KnownDate.Of(partner?.DeathDate, partner?.DeathDatePrecision ?? default);
+            if (rel.EndDate != Earlier(oldDeath, partnerDeath)?.Date) continue;
+            SetEnd(rel, Earlier(newDeath, partnerDeath));
             rel.IsEnded = true;
             rel.UpdatedAt = DateTime.UtcNow;
         }
     }
 
-    private static DateOnly? Earlier(DateOnly? a, DateOnly? b) =>
-        a is null ? b : b is null ? a : a < b ? a : b;
+    private static KnownDate? Earlier(KnownDate? a, KnownDate? b) =>
+        a is null ? b : b is null ? a : a.Value.Date <= b.Value.Date ? a : b;
 
     private static string? ValidatePersonDates(PersonUpsertDto dto) =>
-        PlausibilityRules.CheckRecordedDates(dto.BirthDate, dto.DeathDate, DateOnly.FromDateTime(DateTime.Today))
+        PlausibilityRules.CheckRecordedDates(dto.Born(), dto.Died(), DateOnly.FromDateTime(DateTime.Today))
             .FirstOrDefault()?.Message;
 
     private static string? ValidatePersonNames(PersonUpsertDto dto)
@@ -1068,7 +1084,7 @@ public class PersonService(
             .Where(p => relativeIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 
-        var subject = new LifeDates($"{dto.FirstName} {dto.LastName}".Trim(), dto.BirthDate, dto.DeathDate, dto.Gender);
+        var subject = new LifeDates($"{dto.FirstName} {dto.LastName}".Trim(), dto.Born(), dto.Died(), dto.Gender);
         var findings = parentIds.Where(relatives.ContainsKey)
             .SelectMany(p => PlausibilityRules.CheckParentChild(ToLifeDates(relatives[p]), subject))
             .Concat(childIds.Where(relatives.ContainsKey)
@@ -1126,7 +1142,7 @@ public class PersonService(
 
         var ids = pairs.SelectMany(p => new[] { p.A, p.D }).Where(id => id != personId).Distinct().ToList();
         var people = await ctx.People.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
-        var subject = new LifeDates($"{dto.FirstName} {dto.LastName}".Trim(), dto.BirthDate, dto.DeathDate, dto.Gender);
+        var subject = new LifeDates($"{dto.FirstName} {dto.LastName}".Trim(), dto.Born(), dto.Died(), dto.Gender);
         LifeDates? Of(Guid id) => id == personId ? subject : people.TryGetValue(id, out var p) ? ToLifeDates(p) : null;
 
         return pairs
@@ -1167,7 +1183,8 @@ public class PersonService(
     }
 
     internal static LifeDates ToLifeDates(Person p) =>
-        new($"{p.FirstName} {p.LastName}".Trim(), p.BirthDate, p.DeathDate, p.Gender);
+        new($"{p.FirstName} {p.LastName}".Trim(), KnownDate.Of(p.BirthDate, p.BirthDatePrecision),
+            KnownDate.Of(p.DeathDate, p.DeathDatePrecision), p.Gender);
 
     // Refuses a save that would make someone their own ancestor (R0, docs/TodoList.md): a Parent
     // loop sends the layout engine into unbounded recursion. Judges the tree as it will be AFTER

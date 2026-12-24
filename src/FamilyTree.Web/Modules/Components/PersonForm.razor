@@ -53,11 +53,7 @@
             </MudItem>
             <MudItem xs="12" sm="5">
                 <div class="ft-field-label">Date of birth</div>
-                <MudDatePicker @bind-Date="_birthDate"
-                               Placeholder="mm/dd/yyyy"
-                               DateFormat="MM/dd/yyyy"
-                               Editable="true"
-                               Variant="Variant.Outlined" />
+                <KnownDateField @ref="_birthField" @bind-Value="_birthDate" Label="Date of birth" />
             </MudItem>
             <MudItem xs="12" sm="7">
                 <div class="ft-field-label">Place of birth</div>
@@ -69,11 +65,7 @@
             </MudItem>
             <MudItem xs="12" sm="5">
                 <div class="ft-field-label">Date of death</div>
-                <MudDatePicker @bind-Date="_deathDate"
-                               Placeholder="mm/dd/yyyy"
-                               DateFormat="MM/dd/yyyy"
-                               Editable="true"
-                               Variant="Variant.Outlined" />
+                <KnownDateField @ref="_deathField" @bind-Value="_deathDate" Label="Date of death" />
             </MudItem>
             <MudItem xs="12" sm="7">
                 <div class="ft-field-label">Place of death</div>
@@ -610,8 +602,11 @@
     private string _birthPlace = "";
     private string _deathPlace = "";
     private string _email = "";
-    private DateTime? _birthDate;
-    private DateTime? _deathDate;
+    private KnownDate? _birthDate;
+    private KnownDate? _deathDate;
+    private KnownDateField? _birthField;
+    private KnownDateField? _deathField;
+    private PersonUpsertDto? _loadedFrom;
     private Gender? _gender;
     private HashSet<Guid> _parentIds = [];
     private HashSet<Guid> _spouseIds = [];
@@ -651,7 +646,10 @@
     // ── lifecycle ──────────────────────────────────────────────────
     protected override void OnParametersSet()
     {
-        if (Initial is null) return;
+        // Once per person loaded. The page re-renders after a refused save, and until 2026-12-24
+        // that put every field back to its saved value, losing what had been typed.
+        if (Initial is null || ReferenceEquals(Initial, _loadedFrom)) return;
+        _loadedFrom = Initial;
 
         _firstName = Initial.FirstName ?? "";
         _lastName = Initial.LastName ?? "";
@@ -659,8 +657,8 @@
         _maidenName = Initial.MaidenName ?? "";
         _notes = Initial.BiographyNotes ?? "";
         _photoUrl = Initial.ProfilePhotoUrl ?? "";
-        _birthDate = Initial.BirthDate?.ToDateTime(TimeOnly.MinValue);
-        _deathDate = Initial.DeathDate?.ToDateTime(TimeOnly.MinValue);
+        _birthDate = Initial.Born();
+        _deathDate = Initial.Died();
         _birthPlace = Initial.BirthPlace ?? "";
         _deathPlace = Initial.DeathPlace ?? "";
         _email = Initial.Email ?? "";
@@ -988,6 +986,9 @@
             return;
         }
 
+        // The box already says what it couldn't read.
+        if (_birthField is { HasError: true } || _deathField is { HasError: true }) return;
+
         var dto = BuildDto();
         if (!PassesPlausibilityCheck(dto))
         {
@@ -1019,12 +1020,12 @@
     private bool PassesPlausibilityCheck(PersonUpsertDto dto)
     {
         var isNew = !EditingId.HasValue || Initial is null;
-        var datesChanged = isNew || Initial!.BirthDate != dto.BirthDate || Initial.DeathDate != dto.DeathDate ||
+        var datesChanged = isNew || Initial!.Born() != dto.Born() || Initial.Died() != dto.Died() ||
                            Initial.Gender != dto.Gender;
         var oldParents = isNew ? [] : Initial!.ParentIds.ToHashSet();
         var oldChildren = isNew ? [] : Initial!.ChildIds.ToHashSet();
 
-        var subject = new LifeDates($"{dto.FirstName} {dto.LastName}".Trim(), dto.BirthDate, dto.DeathDate, dto.Gender);
+        var subject = new LifeDates($"{dto.FirstName} {dto.LastName}".Trim(), dto.Born(), dto.Died(), dto.Gender);
         var findings = new List<(PlausibilityFinding Finding, bool Judged)>();
         findings.AddRange(PlausibilityRules.CheckPerson(subject, DateOnly.FromDateTime(DateTime.Today))
             .Select(f => (f, true)));
@@ -1055,7 +1056,7 @@
 
     private PersonDto? Find(Guid id) => AllPeople.FirstOrDefault(p => p.Id == id);
 
-    private static LifeDates ToLifeDates(PersonDto p) => new(p.FullName, p.BirthDate, p.DeathDate, p.Gender);
+    private static LifeDates ToLifeDates(PersonDto p) => new(p.FullName, p.Born, p.Died, p.Gender);
 
     private PersonUpsertDto BuildDto()
     {
@@ -1065,8 +1066,10 @@
             LastName = _lastName.Trim(),
             MiddleName = string.IsNullOrWhiteSpace(_middleName) ? null : _middleName.Trim(),
             MaidenName = string.IsNullOrWhiteSpace(_maidenName) ? null : _maidenName.Trim(),
-            BirthDate = _birthDate.HasValue ? DateOnly.FromDateTime(_birthDate.Value) : null,
-            DeathDate = _deathDate.HasValue ? DateOnly.FromDateTime(_deathDate.Value) : null,
+            BirthDate = _birthDate?.Date,
+            BirthDatePrecision = _birthDate?.Precision ?? default,
+            DeathDate = _deathDate?.Date,
+            DeathDatePrecision = _deathDate?.Precision ?? default,
             BirthPlace = string.IsNullOrWhiteSpace(_birthPlace) ? null : _birthPlace.Trim(),
             DeathPlace = string.IsNullOrWhiteSpace(_deathPlace) ? null : _deathPlace.Trim(),
             BiographyNotes = _notes.Trim(),

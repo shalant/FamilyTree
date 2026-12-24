@@ -1,3 +1,4 @@
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
 
 namespace FamilyTree.Web.Services;
@@ -8,25 +9,25 @@ public static class OnThisDay
 {
     public sealed record Line(Guid PersonId, string Text);
 
-    /// <summary>Living people first. A date of 1 January is how a year-only date has been typed in
-    /// (<see cref="PersonDto.FormatDate"/>), so it is never treated as a birthday here.</summary>
+    /// <summary>Living people first. A date not known to the day never falls on today
+    /// (<see cref="Birthday"/>).</summary>
     public static List<Line> For(IEnumerable<PersonDto> people, DateOnly today)
     {
         var here = people.Where(p => p.DeletedAt is null).OrderBy(p => p.FullName).ToList();
 
-        var born = here.Where(p => Falls(p.BirthDate, today))
+        var born = here.Where(p => Falls(p.Born, today))
             .OrderBy(p => p.IsDeceased)
             .Select(p => new Line(p.Id, Words(p, today.Year - p.BirthDate!.Value.Year)));
 
-        var died = here.Where(p => Falls(p.DeathDate, today) && p.DeathDate!.Value.Year < today.Year)
+        var died = here.Where(p => Falls(p.Died, today) && p.DeathDate!.Value.Year < today.Year)
             .Select(p => (p, years: today.Year - p.DeathDate!.Value.Year))
             .Select(x => new Line(x.p.Id, $"Remembering {x.p.FullName}, who died {x.years} {Years(x.years)} ago today."));
 
         return [.. born, .. died];
     }
 
-    private static bool Falls(DateOnly? date, DateOnly today) =>
-        date is { } d && d <= today && Birthday.IsToday(d, today);
+    private static bool Falls(KnownDate? date, DateOnly today) =>
+        date is { } d && d.Date <= today && Birthday.IsToday(d, today);
 
     private static string Years(int n) => n == 1 ? "year" : "years";
 

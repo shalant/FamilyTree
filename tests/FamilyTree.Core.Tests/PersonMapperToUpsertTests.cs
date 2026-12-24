@@ -18,7 +18,8 @@ public class PersonMapperToUpsertTests
         var person = new PersonDto
         {
             Id = Guid.NewGuid(), FirstName = "Ada", LastName = "Arden", MiddleName = "Mae", MaidenName = "Brook",
-            BirthDate = new DateOnly(1950, 2, 3), BirthPlace = "Leeds", DeathDate = new DateOnly(2020, 4, 5),
+            BirthDate = new DateOnly(1950, 2, 3), BirthDatePrecision = DatePrecision.Month,
+            DeathDatePrecision = DatePrecision.AboutYear, BirthPlace = "Leeds", DeathDate = new DateOnly(2020, 4, 5),
             DeathPlace = "York", BiographyNotes = "Kept bees.", ProfilePhotoUrl = "/media/a.jpg", Email = "ada@example.com",
             Gender = Gender.Female, ParentIds = [Guid.NewGuid()], SpouseIds = [Guid.NewGuid()],
             FormerSpouseIds = [Guid.NewGuid()], ChildIds = [Guid.NewGuid()], SiblingIds = [Guid.NewGuid()],

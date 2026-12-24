@@ -143,6 +143,7 @@ public class RelationshipService(
                 Type = request.Type,
                 StartDate = request.StartDate,
                 EndDate = request.EndDate,
+                EndDatePrecision = request.EndDate is null ? default : request.EndDatePrecision,
                 IsEnded = request.IsEnded || request.EndDate.HasValue,
                 Notes = request.Notes?.Trim(),
                 CreatedAt = DateTime.UtcNow,
@@ -224,6 +225,7 @@ public class RelationshipService(
             rel.Type = request.Type;
             rel.StartDate = request.StartDate;
             rel.EndDate = request.EndDate;
+            rel.EndDatePrecision = request.EndDate is null ? default : request.EndDatePrecision;
             rel.IsEnded = request.IsEnded || request.EndDate.HasValue;
             rel.Notes = request.Notes?.Trim();
             rel.UpdatedAt = DateTime.UtcNow;

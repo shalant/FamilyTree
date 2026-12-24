@@ -60,7 +60,7 @@ public class PersonFormPlausibilityTests : ComponentTestBase
         await ClickSave(cut, "Save");
 
         _submitted.Should().BeEmpty("the first press only shows the warning");
-        cut.Find(".ft-plausibility-warnings").TextContent.Should().Contain("Father Test would have been 10");
+        cut.Find(".ft-plausibility-warnings").TextContent.Should().Contain("Father Test would have been about 10");
 
         await ClickSave(cut, "Save anyway");
 

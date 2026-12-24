@@ -1,6 +1,7 @@
 using System.Text;
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Models;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -65,7 +66,8 @@ public class GedcomExportService : IGedcomExportService
             if (!coupleFam.ContainsKey(key))
             {
                 var fam = new FamRecord($"@F{fc++}@", r.PersonAId, r.PersonBId,
-                                        r.StartDate, r.EndDate, r.IsEnded || r.EndDate.HasValue);
+                                        KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision),
+                                        r.IsEnded || r.EndDate.HasValue);
                 coupleFam[key] = fam;
                 famList.Add(fam);
             }
@@ -165,14 +167,14 @@ public class GedcomExportService : IGedcomExportService
             if (p.BirthDate is not null || !string.IsNullOrWhiteSpace(p.BirthPlace))
             {
                 sb.AppendLine("1 BIRT");
-                if (p.BirthDate is not null)        sb.AppendLine($"2 DATE {GedDate(p.BirthDate.Value)}");
+                if (p.BirthDate is not null)        sb.AppendLine($"2 DATE {GedDate(new(p.BirthDate.Value, p.BirthDatePrecision))}");
                 if (!string.IsNullOrWhiteSpace(p.BirthPlace)) sb.AppendLine($"2 PLAC {OneLine(p.BirthPlace)}");
             }
 
             if (p.DeathDate is not null || !string.IsNullOrWhiteSpace(p.DeathPlace))
             {
                 sb.AppendLine("1 DEAT");
-                if (p.DeathDate is not null)         sb.AppendLine($"2 DATE {GedDate(p.DeathDate.Value)}");
+                if (p.DeathDate is not null)         sb.AppendLine($"2 DATE {GedDate(new(p.DeathDate.Value, p.DeathDatePrecision))}");
                 if (!string.IsNullOrWhiteSpace(p.DeathPlace)) sb.AppendLine($"2 PLAC {OneLine(p.DeathPlace)}");
             }
 
@@ -236,10 +238,18 @@ public class GedcomExportService : IGedcomExportService
     private static string OneLine(string? value) =>
         (value ?? "").ReplaceLineEndings(" ");
 
-    private static string GedDate(DateOnly d)
+    // GEDCOM has its own words for a partly known date: "MAR 1920", "1920", "ABT 1920".
+    private static string GedDate(KnownDate known)
     {
+        var d = known.Date;
         string[] m = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-        return $"{d.Day:D2} {m[d.Month - 1]} {d.Year}";
+        return known.Kind switch
+        {
+            DatePrecision.Day => $"{d.Day:D2} {m[d.Month - 1]} {d.Year}",
+            DatePrecision.Month => $"{m[d.Month - 1]} {d.Year}",
+            DatePrecision.AboutYear => $"ABT {d.Year}",
+            _ => $"{d.Year}",
+        };
     }
 
     private static void AppendNote(StringBuilder sb, string text)
@@ -286,13 +296,13 @@ public class GedcomExportService : IGedcomExportService
 
     private sealed class FamRecord(
         string id, Guid personAId, Guid? personBId,
-        DateOnly? marriageDate, DateOnly? divorceDate, bool ended)
+        KnownDate? marriageDate, KnownDate? divorceDate, bool ended)
     {
         public string    Id           { get; } = id;
         public Guid      PersonAId    { get; } = personAId;
         public Guid?     PersonBId    { get; } = personBId;
-        public DateOnly? MarriageDate { get; } = marriageDate;
-        public DateOnly? DivorceDate  { get; } = divorceDate;
+        public KnownDate? MarriageDate { get; } = marriageDate;
+        public KnownDate? DivorceDate  { get; } = divorceDate;
         public bool      Ended        { get; } = ended;
         public HashSet<Guid> Children { get; } = [];
     }

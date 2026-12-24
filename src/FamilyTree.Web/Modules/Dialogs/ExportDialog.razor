@@ -284,9 +284,9 @@
                 Q(p.LastName),
                 Q(p.MaidenName),
                 Q(p.Gender?.ToString()),
-                Q(p.BirthDate?.ToString("yyyy-MM-dd")),
+                Q(p.Born?.ToExport()),
                 Q(p.BirthPlace),
-                Q(p.DeathDate?.ToString("yyyy-MM-dd")),
+                Q(p.Died?.ToExport()),
                 Q(p.DeathPlace),
                 // An export holds what was recorded, not the app's assumption.
                 Q(p.IsPresumedDeceased ? null : p.Age?.ToString()),
