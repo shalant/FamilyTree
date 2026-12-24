@@ -2,6 +2,20 @@
 
 ---
 
+## Immersion ideas, first two (2026-12-23)
+
+From the "ArborKin immersion ideas" mock-up: the aim is that a relative who is bad with computers
+finds their own family within one tap.
+
+- [x] Story marks (branch `feat/story-marks`): a gold bookmark on anyone with an approved story;
+      tapping it opens the drawer at the stories. Also fixed: the add-photo badge on the tree never
+      worked, because the canvas captured the click to pan.
+- [ ] The story text in the drawer is 12px, small for the reader this is for.
+- [ ] "How am I related?": tap a person, the line back to you lights up, with plain words. Plan the
+      path-to-words rules first (in-laws, former spouses, half-siblings).
+
+---
+
 ## UX/UI tidy-up from the 2026-12-22 re-score (branch `fix/uxui-86-to-88`)
 
 - [x] N4: About and FAQ say .NET 11 and C# 15; About's chips share one quiet style.

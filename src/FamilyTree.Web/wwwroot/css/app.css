@@ -40,6 +40,8 @@
     --ft-bird-body: #d9572b;
     --ft-bird-beak: #e0a93b;
     --ft-bird-ink: #2b2a26;
+    --ft-story-mark: #a8740f;
+    --ft-story-mark-ink: #fff8e6;
     /* Grays */
     --ft-gray-50: #f8f9fa;
     --ft-gray-100: #f1f3f5;
@@ -116,6 +118,8 @@
     --ft-reconnect-btn-bg: #8fd1ae;
     --ft-reconnect-btn-ink: #0f2a1c;
     --ft-bird-body: #f08a5d;
+    --ft-story-mark: #e0a93b;
+    --ft-story-mark-ink: #2a1d02;
     /* Grays — inverted */
     --ft-gray-50: #0d0f12;
     --ft-gray-100: #16191d;
@@ -851,6 +855,7 @@ html body #blazor-error-ui .dismiss {
    each person and their labels arrive one at a time, nearest the focus person first. --d is each
    one's delay (FamilyTreeCanvas spaces them so the last lands within 4s). Class comes off after. */
 .ft-leaf-intro .person-node,
+.ft-leaf-intro .person-story-mark,
 .ft-leaf-intro .person-label {
     animation: ft-grow-in 1.2s ease-out both;
     animation-delay: var(--d, 0s);
@@ -879,6 +884,7 @@ html body #blazor-error-ui .dismiss {
 
 @media (prefers-reduced-motion: reduce) {
     .ft-leaf-intro .person-node,
+    .ft-leaf-intro .person-story-mark,
     .ft-leaf-intro .person-label { animation: none; }
     .ft-loading-lines path,
     .ft-loading-nodes path,
@@ -2753,6 +2759,25 @@ body:has(.ft-person-form) { overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
     .person-node--leaf.ft-breeze-go { animation: none; }
 }
+
+/* The story mark: a gold bookmark over a person's shoulder. The button is wider than the ribbon
+   so a finger can find it. */
+.person-story-mark {
+    position: absolute;
+    z-index: 4;
+    width: 20px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: transform .18s ease;
+}
+.person-story-mark::after { content: ""; position: absolute; inset: -6px; }
+.person-story-mark svg { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+.person-story-mark__ribbon { fill: var(--ft-story-mark); }
+.person-story-mark__lines { stroke: var(--ft-story-mark-ink); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.person-story-mark:hover { transform: translateY(-2px); }
 
 /* The birthday bird: perched on a person's top edge, never in the way of a click. */
 .person-bird {

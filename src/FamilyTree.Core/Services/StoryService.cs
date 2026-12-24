@@ -88,6 +88,26 @@ public class StoryService(
         }
     }
 
+    // Same rule as GetByPersonAsync, so a mark never leads to an empty list.
+    public async Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            var ids = await ScopedStories(ctx)
+                .Where(s => s.PersonId != null && s.IsApproved && !s.IsHidden)
+                .Select(s => s.PersonId!.Value)
+                .Distinct()
+                .ToListAsync(ct);
+            return ServiceResponse<List<Guid>>.Ok(ids);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error loading which people have stories");
+            return ServiceResponse<List<Guid>>.Fail("An error occurred loading stories.");
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  CREATE
     // ─────────────────────────────────────────────────────────────
