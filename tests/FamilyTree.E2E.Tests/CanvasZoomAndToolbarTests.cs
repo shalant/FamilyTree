@@ -83,6 +83,18 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await Expect(backToMe).ToBeHiddenAsync();
         await Expect(page.Locator(".person-node--me")).ToBeInViewportAsync();
 
+        // "Show me on the tree" closes the panel and lights the line to the parent until Done.
+        await page.Locator($".person-node[aria-label^='Pat Zoomer']").ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Show me on the tree" }).ClickAsync();
+        await Expect(page.Locator(".ft-path-banner")).ToContainTextAsync("Pat is your parent");
+        await Expect(page.Locator(".ft-path")).ToHaveCountAsync(1);
+        await Expect(page.Locator(".person-node.ft-onpath")).ToHaveCountAsync(2);
+        await page.WaitForTimeoutAsync(800); // the panel slides away
+        if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } dir)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "show-path.png") });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Expect(page.Locator(".ft-path")).ToHaveCountAsync(0);
+
         await page.Mouse.MoveAsync(640, 360);
         start = await ZoomAsync();
 

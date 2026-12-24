@@ -141,7 +141,10 @@ else
                       OnPersonSelected="HandlePersonSelected"
                       StoryPersonIds="_storyPersonIds"
                       OnStorySelected="HandleStorySelected"
-                      OnBackToMe="BackToMe" />
+                      OnBackToMe="BackToMe"
+                      Path="_path"
+                      PathCaption="@_pathCaption"
+                      OnPathDone="ClearPath" />
 
     <FamilyFactsBanner People="_people" />
 
@@ -184,6 +187,7 @@ else
                     OnClose="() => _detailPerson = null"
                     StoriesRequest="_storiesRequest"
                     MeId="_anchorPersonId"
+                    OnShowPath="ShowPath"
                     OnStoriesChanged="LoadStoryMarksAsync"
                     OnEdit="@(p => Nav.NavigateTo($"/people/{p.Id}/edit"))"
                     OnFocusPerson="SetFocus"
@@ -203,6 +207,8 @@ else
     private PersonDto? _focusPerson;
     private PersonDto? _detailPerson;
     private HashSet<Guid> _storyPersonIds = [];
+    private IReadOnlyList<Guid> _path = [];
+    private string? _pathCaption;
     private int _storiesRequest;  // bumped by a story mark, so the drawer shows the stories
     private bool _loading = true;
     private bool _returning;  // the tree has already been shown in this visit
@@ -575,8 +581,24 @@ else
     }
 
 
-    private void HandlePersonSelected(PersonDto person) =>
+    private void HandlePersonSelected(PersonDto person)
+    {
+        _path = [];
         _detailPerson = person;
+    }
+
+    private async Task ShowPath(Kinship.Answer answer)
+    {
+        var name = _detailPerson?.FirstName;
+        _path = answer.Path;
+        // "Your mother's cousin" reads on as "Nora is your mother's cousin".
+        _pathCaption = $"{name} is {char.ToLowerInvariant(answer.Words[0])}{answer.Words[1..]}";
+        _detailPerson = null;
+        StateHasChanged(); // hand the canvas the line before it frames it
+        if (_canvas != null) await _canvas.FramePath();
+    }
+
+    private void ClearPath() => _path = [];
 
     private async Task BackToMe(PersonDto me)
     {
@@ -603,6 +625,7 @@ else
     {
         _focusPerson  = person;
         _detailPerson = null;
+        _path = [];
         TreeContext.SetContext(person, _people.Count, _couples.Count);
         await PersistFocusAsync(person.Id);
     }

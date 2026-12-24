@@ -40,8 +40,16 @@
                     {
                         <div class="ft-kinship" style="font-style:normal; font-family:var(--ft-font-body);
                             font-size:16px; font-weight:600; color:var(--ft-gray-700); margin-top:4px;">
-                            @_kinship
+                            @_kinship.Words
                         </div>
+                        @if (_kinship.Path.Count > 1)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                       Class="mt-2" StartIcon="@Icons.Material.Outlined.Timeline"
+                                       OnClick="() => OnShowPath.InvokeAsync(_kinship)">
+                                Show me on the tree
+                            </MudButton>
+                        }
                     }
                 </div>
                 <MudIconButton aria-label="Close" Icon="@Icons.Material.Filled.Close"
@@ -381,7 +389,9 @@
     /// <summary>The viewer's own person, to say how the one shown is related to them.</summary>
     [Parameter] public Guid? MeId { get; set; }
 
-    private string? _kinship;
+    [Parameter] public EventCallback<Kinship.Answer> OnShowPath { get; set; }
+
+    private Kinship.Answer? _kinship;
 
     private int _shownStoriesRequest;
 
@@ -405,7 +415,7 @@
         _related = [];
         _kinship = null;
         if (Person is null) return;
-        if (MeId is { } me) _kinship = Kinship.Describe(AllPeople, me, Person.Id);
+        if (MeId is { } me) _kinship = Kinship.Find(AllPeople, me, Person.Id);
 
         // Order: parents → spouses → children
         foreach (var id in Person.ParentIds ?? [])

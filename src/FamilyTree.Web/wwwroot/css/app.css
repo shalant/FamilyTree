@@ -1305,6 +1305,49 @@ html body #blazor-error-ui .dismiss {
 .ft-back-to-me--elsewhere,
 .ft-back-to-me[data-offscreen] { display: block; }
 
+/* "Show me on the tree": everyone off the line fades, and the line is drawn in gold. */
+.ft-viewport .ft-offpath { opacity: .22; }
+.ft-viewport--path .ft-svg > :not(.ft-path) { opacity: .18; }
+.ft-path {
+    fill: none;
+    stroke: var(--ft-story-mark);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.ft-viewport .person-node.ft-onpath { box-shadow: 0 0 0 4px var(--ft-story-mark); }
+/* The focus person's pulsing glow would replace the gold ring. */
+.ft-viewport .person-node--focus.ft-onpath { animation: none; }
+.ft-path-banner {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1150;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 10px 12px 10px 22px;
+    border-radius: 999px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: 600 17px/1.35 var(--ft-font-body);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.ft-path-banner button {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font: inherit;
+    cursor: pointer;
+}
+@media (max-width: 768px) { .ft-path-banner { bottom: 90px; } }
+
 /* ── Family Facts Banner ─────────────────────────────────────────────────── */
 .facts-banner {
     position: fixed;
