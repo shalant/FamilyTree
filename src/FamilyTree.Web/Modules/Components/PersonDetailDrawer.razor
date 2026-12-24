@@ -272,6 +272,10 @@
                                         @(story.AuthorDisplayName ?? story.AuthorName ?? "Unknown")
                                         · @story.CreatedAt.ToString("d MMM yyyy")
                                     </div>
+                                    @if (OthersIn(story) is { Length: > 0 } others)
+                                    {
+                                        <div style="font-size:13px; color:var(--ft-text-muted);">With @others</div>
+                                    }
                                 </div>
                             }
                         </div>
@@ -473,6 +477,13 @@
         var storiesResult = await StoryService.GetByPersonAsync(Person.Id);
         _stories = storiesResult.Success ? storiesResult.Data! : [];
     }
+
+    // Everyone else in the story than the person whose panel this is.
+    private string OthersIn(StoryDto story) => string.Join(", ",
+        story.AlsoAboutIds.Append(story.PersonId ?? Guid.Empty)
+            .Where(id => id != Person?.Id)
+            .Select(id => AllPeople.FirstOrDefault(p => p.Id == id)?.FullName)
+            .Where(name => name is not null));
 
     private async Task AddStory()
     {

@@ -1,0 +1,25 @@
+@using FamilyTree.Shared.DTOs.Person
+@using MudBlazor
+
+<MudSelect T="Guid" Label="Anyone else in this story? (optional)" MultiSelection="true"
+           SelectedValues="Selected" SelectedValuesChanged="Changed"
+           MultiSelectionTextFunc="@(_ => string.Join(", ", Selected.Select(Name)))"
+           Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+    @foreach (var p in People.Where(p => p.Id != MainPersonId).OrderBy(p => p.FullName, StringComparer.OrdinalIgnoreCase))
+    {
+        <MudSelectItem T="Guid" Value="p.Id">@p.FullName</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter, EditorRequired] public List<PersonDto> People { get; set; } = [];
+    [Parameter] public Guid? MainPersonId { get; set; }
+    [Parameter] public List<Guid> Value { get; set; } = [];
+    [Parameter] public EventCallback<List<Guid>> ValueChanged { get; set; }
+
+    private IReadOnlyCollection<Guid> Selected => Value;
+
+    private Task Changed(IReadOnlyCollection<Guid>? ids) => ValueChanged.InvokeAsync([.. ids ?? []]);
+
+    private string Name(Guid id) => People.FirstOrDefault(p => p.Id == id)?.FullName ?? "";
+}

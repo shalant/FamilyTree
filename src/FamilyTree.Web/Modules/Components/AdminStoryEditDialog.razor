@@ -1,4 +1,5 @@
 @using FamilyTree.Core.Services
+@using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Shared.DTOs.Story
 @using MudBlazor
 
@@ -7,6 +8,10 @@
 
 <MudDialog>
     <DialogContent>
+        @if (PersonId is not null)
+        {
+            <AlsoAboutPicker People="People" MainPersonId="PersonId" @bind-Value="_alsoAbout" />
+        }
         <MudTextField @bind-Value="_dto.Title"
                        Label="Title"
                        MaxLength="300"
@@ -44,6 +49,11 @@
     [Parameter] public Guid StoryId { get; set; }
     [Parameter] public string InitialTitle { get; set; } = "";
     [Parameter] public string InitialBody { get; set; } = "";
+    [Parameter] public Guid? PersonId { get; set; }
+    [Parameter] public List<PersonDto> People { get; set; } = [];
+    [Parameter] public List<Guid> InitialAlsoAbout { get; set; } = [];
+
+    private List<Guid> _alsoAbout = [];
 
     private readonly StoryUpsertDto _dto = new();
     private string? _error;
@@ -53,6 +63,7 @@
     {
         _dto.Title = InitialTitle;
         _dto.Body = InitialBody;
+        _alsoAbout = [.. InitialAlsoAbout];
     }
 
     private async Task Save()
@@ -64,6 +75,8 @@
             _error = "Title and story are both required.";
             return;
         }
+
+        _dto.AlsoAboutIds = PersonId is null ? null : _alsoAbout;
 
         _saving = true;
         var result = await StoryService.UpdateAsync(StoryId, _dto);

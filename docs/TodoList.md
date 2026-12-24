@@ -2,6 +2,25 @@
 
 ---
 
+## Approximate dates (asked 2026-12-24)
+
+- [ ] Type a date as it is known ("1920", "about 1920", "March 1920", or a full date) instead of only
+      picking one from the calendar. Store how exact it is beside the date, for births, deaths, marriages
+      and life events. Decide before building life events. Ask before reading existing 1 January dates as
+      year only.
+
+---
+
+## Stories with several people (2026-12-24, branch `feat/story-people`)
+
+- [x] A story can name others besides the person it is about. It shows on each one's panel, marks each on
+      the tree and lists them on the Stories page. Set when writing it, or by an admin editing it.
+- The new `StoryPeople` table holds only the others, so no existing story changed and who may see a story
+  is decided as before. A deleted main person still hides the story.
+- [ ] Story invites and responses still name one person.
+
+---
+
 ## On this day (2026-12-24, branch `feat/on-this-day`)
 
 - [x] Today's birthdays, and who died on this date, take over the line above the tree, on phones too;
@@ -9,6 +28,16 @@
 - [ ] Other life events (a move, a graduation, service): needs a new table and a form. Suggest Opus.
 - [ ] Wedding anniversaries: needs a marriage date field first, which no form asks for.
 - [ ] Maybe: "coming up this week", so the line has something most weeks.
+---
+
+## To think through: inviting someone who isn't a direct relative (2026-12-24)
+
+- [ ] Sign-up offers only parent, child, spouse or sibling, so a grandchild, cousin or in-law may pick a
+      wrong one and change the tree unchecked.
+      Workaround now: add them to the tree first, with the people in between, then invite with
+      "Who is this?" filled in, which skips every question.
+      Ideas: ask the inviter to place them before sending; or let the newcomer describe the link in their own
+      words, send it to the owner and write nothing to the tree. Story invites lead to the same questions.
 
 ---
 

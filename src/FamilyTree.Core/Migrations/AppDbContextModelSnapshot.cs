@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224182731_AddDeviceAddressAndLocation";
+    public override string LastMigrationId => "20261224202711_AddStoryPeople";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -689,6 +689,21 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("StoryInvites");
             });
 
+        modelBuilder.Entity("FamilyTree.Core.Models.StoryPerson", b =>
+            {
+                b.Property<Guid>("StoryId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("StoryId", "PersonId");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("StoryPeople");
+            });
+
         modelBuilder.Entity("FamilyTree.Core.Models.UserActivity", b =>
             {
                 b.Property<Guid>("Id")
@@ -1144,6 +1159,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("FamilyTree.Core.Models.StoryPerson", b =>
+            {
+                b.HasOne("FamilyTree.Core.Models.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("FamilyTree.Core.Models.Story", "Story")
+                    .WithMany("AlsoAbout")
+                    .HasForeignKey("StoryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Person");
+
+                b.Navigation("Story");
+            });
+
         modelBuilder.Entity("FamilyTree.Core.Models.UserActivity", b =>
             {
                 b.HasOne("FamilyTree.Core.Models.AppUser", "User")
@@ -1281,6 +1315,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("RelationshipPersonAs");
 
                 b.Navigation("RelationshipPersonBs");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.Story", b =>
+            {
+                b.Navigation("AlsoAbout");
             });
 #pragma warning restore 612, 618
     }
