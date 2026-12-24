@@ -114,7 +114,7 @@
                             <MudIcon Icon="@Icons.Material.Outlined.Cake"
                                      Style="font-size:16px; color:var(--ft-text-muted); margin-top:1px;" />
                             <span style="font-size:13px; color:var(--ft-gray-700); line-height:1.5;">
-                                Born @Person.BirthDate.Value.ToString("d MMM yyyy")
+                                Born @PersonDto.FormatDate(Person.BirthDate.Value)
                                 @if (!string.IsNullOrWhiteSpace(Person.BirthPlace))
                                 {
                                     <br /><span style="color:var(--ft-gray-400);">@Person.BirthPlace</span>
@@ -136,7 +136,7 @@
                             <MudIcon Icon="@Icons.Material.Outlined.EventBusy"
                                      Style="font-size:16px; color:var(--ft-text-muted); margin-top:1px;" />
                             <span style="font-size:13px; color:var(--ft-gray-700); line-height:1.5;">
-                                Died @Person.DeathDate.Value.ToString("d MMM yyyy")
+                                Died @PersonDto.FormatDate(Person.DeathDate.Value)
                                 @if (!string.IsNullOrWhiteSpace(Person.DeathPlace))
                                 {
                                     <br /><span style="color:var(--ft-gray-400);">@Person.DeathPlace</span>

@@ -2,6 +2,17 @@
 
 ---
 
+## Phone check after the immersion deploy (2026-12-24, branch `fix/phone-zoomed-out`)
+
+- [x] "Back to me" also appears when the tree is zoomed too small to read.
+- [x] The years down the left step aside instead of running through a person or their name.
+- [x] A 1 January birth or death date shows as just the year, in the person panel and on the People
+      page, since that is how year-only dates were typed in. Display only. A real 1 January birthday
+      loses its day until "just the year" dates exist, and the birthday bird still appears on 1
+      January for a living person stored that way.
+
+---
+
 ## Assumed lifespan (2026-12-23, branch `feat/assumed-lifespan`)
 
 - [x] Someone with no death date, born more than 100 years ago, shows as having died with an age of

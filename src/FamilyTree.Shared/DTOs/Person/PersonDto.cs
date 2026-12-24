@@ -33,6 +33,13 @@ public class PersonDto
 
     public bool IsDeceased => DeathDate.HasValue || IsPresumedDeceased;
 
+    /// <summary>A birth or death date as shown to a reader. 1 January is how a year-only date has
+    /// been typed in, so only the year is shown (2026-12-24). Someone really born that day loses
+    /// the day until dates can record their own precision. Display only.</summary>
+    public static string FormatDate(DateOnly date) => date is { Month: 1, Day: 1 }
+        ? date.ToString("yyyy")
+        : date.ToString("d MMM yyyy");
+
     public string? BiographyNotes { get; set; }
     public string? ProfilePhotoUrl { get; set; }
     public string? Email { get; set; }
