@@ -1,4 +1,5 @@
 using FamilyTree.Shared.DTOs.Person;
+using FamilyTree.Web.Modules.Components;
 using FamilyTree.Web.Services;
 using FluentAssertions;
 using Xunit;
@@ -35,6 +36,15 @@ public class OnThisDayTests
     public void AYearOnlyDate_IsNotABirthday()
     {
         OnThisDay.For([Born("Jan", 1950, 1, 1)], new DateOnly(2027, 1, 1)).Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void AYearOnlyDate_BringsNoBird_AndIsNotBornThisMonth()
+    {
+        Birthday.IsToday(new DateOnly(1950, 1, 1), new DateOnly(2027, 1, 1)).Should().BeFalse();
+        FamilyFactsBanner.BornInMonth([Born("Year", 1950, 1, 1), Born("Day", 1951, 1, 9)], 1)
+            .Should().ContainSingle().Which.FirstName.Should().Be("Day");
     }
 
     [Fact]

@@ -132,8 +132,8 @@ Found while mapping them; each needs a decision:
 - [x] The years down the left step aside instead of running through a person or their name.
 - [x] A 1 January birth or death date shows as just the year, in the person panel and on the People
       page, since that is how year-only dates were typed in. Display only. A real 1 January birthday
-      loses its day until "just the year" dates exist, and the birthday bird still appears on 1
-      January for a living person stored that way.
+      loses its day until "just the year" dates exist. (2026-12-24, `fix/first-of-january`: such a date
+      no longer brings the birthday bird on 1 January or a "Born this month" fact through January.)
 
 ---
 
