@@ -3156,3 +3156,45 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
     font-size: 12px;
     font-weight: 500;
 }
+
+/* ── Night on the tree (2026-12-22): dark mode's canvas is navy, with pale warm leaves and a
+   small moon in a corner. Same toggle as before; only colour changes, nothing moves. ───── */
+[data-theme="dark"] {
+    --ft-leaf-tint-0: #a9c99a;
+    --ft-leaf-tint-1: #d3e2a8;
+    --ft-leaf-tint-2: #f2d491;
+    --ft-leaf-tint-3: #a5cfc2;
+    --ft-leaf-tint-4: #ecbd94;
+    --ft-leaf-ink-0: #14240f;
+    --ft-leaf-ink-1: #1c2b12;
+    --ft-leaf-ink-2: #2e2205;
+    --ft-leaf-ink-3: #0c241c;
+    --ft-leaf-ink-4: #2b1608;
+}
+[data-theme="dark"] .ft-viewport,
+[data-theme="dark"] .ft-loading-surface,
+[data-theme="dark"] #ft-splash.ft-splash--tree {
+    background:
+        radial-gradient(ellipse at 15% 28%, rgba(86, 112, 190, 0.16) 0%, transparent 48%),
+        radial-gradient(ellipse at 85% 72%, rgba(60, 90, 160, 0.12) 0%, transparent 42%),
+        linear-gradient(to bottom, #0a1024 0%, #182544 100%);
+}
+[data-theme="dark"] .facts-banner {
+    background: linear-gradient(to bottom, rgba(12, 20, 44, 0.72) 0%, rgba(12, 20, 44, 0.72) 60%, rgba(12, 20, 44, 0.15) 100%);
+}
+/* A crescent, bottom right, clear of the toolbar and the hero card. Behind the tree. */
+[data-theme="dark"] .ft-viewport::before {
+    content: "";
+    position: absolute;
+    right: 44px;
+    bottom: 48px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    box-shadow: inset -13px 8px 0 0 #f1e6c4;
+    filter: drop-shadow(0 0 10px rgba(241, 230, 196, 0.35));
+    pointer-events: none;
+}
+
+/* The People search box was a pale filled field on the dark page. */
+[data-theme="dark"] .search-field { background: rgba(255, 255, 255, 0.04); }
