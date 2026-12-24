@@ -1007,6 +1007,7 @@ public class CrossTenantMatrixTests
         var ged = await GedcomSvc(w, w.As(c)).ExportAsync();
         ged.Should().Contain("Alice");
         ged.Should().NotContainAny(BNames);
+        ged.Should().NotContain("B family graduation");
     }
 
     [Fact]
@@ -1270,7 +1271,7 @@ public class CrossTenantMatrixTests
         (await StorySvc(w, u).GetAllApprovedAsync()).Data!.Select(s => s.Id).Should().Contain([w.StoryBLinked, w.StoryBUnlinked]);
         (await StorySvc(w, u).GetByPersonAsync(w.B1)).Data!.Select(s => s.Id).Should().Contain(w.StoryBLinked);
         (await StorySvc(w, u).GetPersonIdsWithStoriesAsync()).Data.Should().Contain(w.B1);
-        (await GedcomSvc(w, u).ExportAsync()).Should().Contain("Beatrix");
+        (await GedcomSvc(w, u).ExportAsync()).Should().Contain("Beatrix").And.Contain("B family graduation");
     }
 
     [Fact]

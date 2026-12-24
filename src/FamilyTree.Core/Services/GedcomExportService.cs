@@ -2,6 +2,7 @@ using System.Text;
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared.Dates;
+using FamilyTree.Shared.DTOs.LifeEvent;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,10 +40,17 @@ public class GedcomExportService : IGedcomExportService
             .AsNoTracking()
             .ToListAsync(ct);
 
-        return Build(people, rels);
+        var events = await ctx.LifeEvents
+            .Where(e => isSuperUser || (familyId != null && e.FamilyId == familyId))
+            .Include(e => e.People)
+            .AsNoTracking()
+            .OrderBy(e => e.Date ?? e.EndDate).ThenBy(e => e.CreatedAt)
+            .ToListAsync(ct);
+
+        return Build(people, rels, events);
     }
 
-    private static string Build(List<Person> people, List<Relationship> rels)
+    private static string Build(List<Person> people, List<Relationship> rels, List<LifeEvent> events)
     {
         var sb = new StringBuilder();
 
@@ -146,6 +154,9 @@ public class GedcomExportService : IGedcomExportService
         sb.AppendLine("2 VERS 5.5.1");
         sb.AppendLine("2 FORM LINEAGE-LINKED");
 
+        var names = people.ToDictionary(p => p.Id, p => OneLine($"{p.FirstName} {p.LastName}".Trim()));
+        var eventsOf = events.SelectMany(e => e.People, (e, t) => (t.PersonId, Event: e)).ToLookup(x => x.PersonId, x => x.Event);
+
         // ── INDI records ──────────────────────────────────────────────────────
         foreach (var p in people)
         {
@@ -178,8 +189,11 @@ public class GedcomExportService : IGedcomExportService
                 if (!string.IsNullOrWhiteSpace(p.DeathPlace)) sb.AppendLine($"2 PLAC {OneLine(p.DeathPlace)}");
             }
 
+            foreach (var e in eventsOf[p.Id])
+                AppendLifeEvent(sb, e, p, names);
+
             if (!string.IsNullOrWhiteSpace(p.BiographyNotes))
-                AppendNote(sb, p.BiographyNotes);
+                AppendNote(sb, 1, p.BiographyNotes);
 
             if (famsOf.TryGetValue(p.Id, out var myFams))
                 foreach (var f in myFams) sb.AppendLine($"1 FAMS {f.Id}");
@@ -252,26 +266,88 @@ public class GedcomExportService : IGedcomExportService
         };
     }
 
-    private static void AppendNote(StringBuilder sb, string text)
+    // Written on each person in it: GEDCOM 5.5.1 has no event shared by several people, so the others
+    // are named in the note. A move, service and work use the general EVEN tag, because the nearest
+    // standard ones say more than was recorded (IMMI: from abroad; OCCU: the name of a job).
+    private static void AppendLifeEvent(StringBuilder sb, LifeEvent e, Person p, Dictionary<Guid, string> names)
     {
-        var lines = text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
-        bool first = true;
-        foreach (var rawLine in lines)
+        var title = OneLine(e.Title).Trim();
+        var tag = (e.Type, p.Gender) switch
         {
-            var chunks = ChunkLine(rawLine);
-            foreach (var chunk in chunks)
+            (LifeEventType.Graduation, _) => "GRAD",
+            (LifeEventType.BarBatMitzvah, Gender.Male) => "BARM",
+            (LifeEventType.BarBatMitzvah, Gender.Female) => "BASM",
+            _ => null,
+        };
+        if (tag is not null)
+        {
+            sb.AppendLine($"1 {tag}");
+            if (title.Length > 0) sb.AppendLine($"2 TYPE {title}");
+        }
+        else if (e.Type == LifeEventType.Other || title.Length == 0)
+        {
+            sb.AppendLine("1 EVEN");
+            sb.AppendLine($"2 TYPE {LifeEventWords.Title(e.Type, title, p.Gender)}");
+        }
+        else
+        {
+            sb.AppendLine($"1 EVEN {title}");
+            sb.AppendLine($"2 TYPE {LifeEventWords.Title(e.Type, null, p.Gender)}");
+        }
+
+        var (from, to) = (KnownDate.Of(e.Date, e.DatePrecision), KnownDate.Of(e.EndDate, e.EndDatePrecision));
+        var date = (from, to) switch
+        {
+            ({ } a, { } b) => $"FROM {PeriodDate(a)} TO {PeriodDate(b)}",
+            ({ } a, null) => GedDate(a),
+            (null, { } b) => $"TO {PeriodDate(b)}",
+            _ => null,
+        };
+        if (date is not null) sb.AppendLine($"2 DATE {date}");
+        if (!string.IsNullOrWhiteSpace(e.Place)) sb.AppendLine($"2 PLAC {OneLine(e.Place)}");
+
+        var note = new List<string>();
+        if (!string.IsNullOrWhiteSpace(e.Notes)) note.Add(e.Notes);
+        var others = e.People.Where(t => t.PersonId != p.Id).Select(t => names.GetValueOrDefault(t.PersonId))
+            .Where(n => n is not null).Order(StringComparer.Ordinal).ToList();
+        if (others.Count > 0) note.Add($"With {string.Join(", ", others)}.");
+        if (to is not null && (from?.Kind == DatePrecision.AboutYear || to.Value.Kind == DatePrecision.AboutYear))
+            note.Add(from is { } f ? $"Dates as recorded: {f} to {to}." : $"Date as recorded: until {to}.");
+        if (note.Count > 0) AppendNote(sb, 2, string.Join("\n", note));
+    }
+
+    // ABT isn't allowed inside FROM/TO, so an "about" there is said in the note instead.
+    private static string PeriodDate(KnownDate d) =>
+        GedDate(d.Kind == DatePrecision.AboutYear ? new KnownDate(d.Date, DatePrecision.Year) : d);
+
+    private static void AppendNote(StringBuilder sb, int level, string text)
+    {
+        var tag = $"{level} NOTE";
+        foreach (var line in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            // CONT starts a new line in the note; CONC carries on the same one.
+            foreach (var chunk in ChunkLine(line))
             {
-                if (first) { sb.AppendLine($"1 NOTE {chunk}"); first = false; }
-                else        sb.AppendLine($"2 CONT {chunk}");
+                sb.AppendLine($"{tag} {chunk}");
+                tag = $"{level + 1} CONC";
             }
+            tag = $"{level + 1} CONT";
         }
     }
 
+    // Splits only between two characters that aren't spaces, since readers trim the ends of lines,
+    // and never inside an emoji.
     private static IEnumerable<string> ChunkLine(string line)
     {
-        if (line.Length <= 200) { yield return line; yield break; }
-        for (int i = 0; i < line.Length; i += 200)
-            yield return line.Substring(i, Math.Min(200, line.Length - i));
+        const int max = 200;
+        while (line.Length > max)
+        {
+            var at = max;
+            while (at > 1 && (char.IsWhiteSpace(line[at - 1]) || char.IsWhiteSpace(line[at]) || char.IsLowSurrogate(line[at]))) at--;
+            yield return line[..at];
+            line = line[at..];
+        }
+        yield return line;
     }
 
     private static string CoupleKey(Guid a, Guid b) =>
