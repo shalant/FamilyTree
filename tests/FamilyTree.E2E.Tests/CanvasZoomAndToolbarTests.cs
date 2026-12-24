@@ -39,6 +39,11 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
 
         await page.Mouse.MoveAsync(640, 360);
 
+        // A two-person family is framed with room to spare, and nobody is lost yet.
+        Assert.InRange(await ZoomAsync(), 0.3, 1.1001);
+        var backToMe = page.GetByRole(AriaRole.Button, new() { Name = "Back to me" });
+        await Expect(backToMe).ToBeHiddenAsync();
+
         // A trackpad's tiny scroll moves the zoom a little, not a whole step.
         var start = await ZoomAsync();
         await page.Mouse.WheelAsync(0, 4);
@@ -65,6 +70,19 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
                 """);
             Assert.True(onScreen > 0, $"Nobody on screen after dragging towards {toX},{toY}.");
         }
+        // Drag on until only the parent is in sight: "Back to me" appears and brings Zoe back.
+        for (var i = 0; i < 6; i++)
+        {
+            await page.Mouse.MoveAsync(100, 200);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(1200, 650, new() { Steps = 4 });
+            await page.Mouse.UpAsync();
+        }
+        await Expect(backToMe).ToBeVisibleAsync();
+        await backToMe.ClickAsync();
+        await Expect(backToMe).ToBeHiddenAsync();
+        await Expect(page.Locator(".person-node--me")).ToBeInViewportAsync();
+
         await page.Mouse.MoveAsync(640, 360);
         start = await ZoomAsync();
 

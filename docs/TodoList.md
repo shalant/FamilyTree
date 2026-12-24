@@ -15,7 +15,9 @@
 - [x] The tree can no longer be dragged to a blank screen: someone always stays in view.
 - [x] The facts banner is a pill; its full-width blur cut a strip through people behind it.
 - [x] Soft glow round the night moon.
-- [ ] Maybe: a labelled "Back to me" button when your own leaf is off screen.
+- [x] A "Back to me" button appears when your own leaf is off screen or the tree is centred on
+      someone else (branch `feat/back-to-me`). The opening view also sits a little farther out (at most
+      1.1x, more room above and below).
 
 ---
 
@@ -27,7 +29,7 @@ finds their own family within one tap.
 - [x] Story marks (branch `feat/story-marks`): a gold bookmark on anyone with an approved story;
       tapping it opens the drawer at the stories. Also fixed: the add-photo badge on the tree never
       worked, because the canvas captured the click to pan.
-- [ ] The story text in the drawer is 12px, small for the reader this is for.
+- [x] Story text in the drawer is 16px, was 12px (branch `feat/back-to-me`).
 - [ ] "How am I related?": tap a person, the line back to you lights up, with plain words. Plan the
       path-to-words rules first (in-laws, former spouses, half-siblings).
 

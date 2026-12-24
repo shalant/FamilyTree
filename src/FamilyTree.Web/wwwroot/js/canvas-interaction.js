@@ -70,7 +70,7 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
         // width is known, fit that across too: a tall narrow phone is limited by width, not height,
         // and fitting only the height zoomed in until the parents were cut off.
         const genHeight = genBotY - genTopY;
-        const padding = 80;
+        const padding = 140; // air above and below, so grandparents and grandchildren peek in
         const topInset = _appBarBottom(rect.width);
         const availH = Math.max(rect.height - topInset, 100);
         const zoomH = availH / (genHeight + padding * 2);
@@ -84,12 +84,14 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
 
         let zoomW = Infinity;
         if (genLeftX != null && genRightX != null && genRightX > genLeftX) {
-            zoomW = availW / (genRightX - genLeftX);
+            // A margin either side where there is room; a phone needs all its width.
+            const side = rect.width > MOBILE_MAX_WIDTH ? 80 : 0;
+            zoomW = availW / (genRightX - genLeftX + side * 2);
         }
 
-        // Capped at 1.5x (was 2.5x until 2026-12-21): a family of three or four filled the whole
-        // window with names the size of headlines.
-        const fit = Math.min(zoomH, 1.5);
+        // Capped at 1.1x (2.5x, then 1.5x until 2026-12-23): a small family filled the whole
+        // window, and nothing hinted that there was more tree above or below.
+        const fit = Math.min(zoomH, 1.1);
         const widthLimited = zoomW < fit;
         _zoom = Math.max(Math.min(fit, zoomW), 0.3);
 
@@ -298,32 +300,58 @@ function _clampPan() {
 }
 
 // A tree has big empty corners (old generations on one side, young on the other), so staying on
-// the canvas still let a viewer drag to a blank screen with no idea how to get back. At least one
-// person is always kept inside the window, clear of its edges and the bars across the top.
+// the canvas still let a viewer drag to a blank screen. The middle of the window is kept within
+// reach of the people level with it. Gaps between people stay crossable: an earlier rule that
+// pulled back to the nearest person trapped the view on whoever it was leaving.
 function _keepSomeoneInView(content, vw, vh) {
-    const side = Math.min(90, vw / 4);
-    const top = Math.min(150, vh / 3);
-    const bottom = vh - Math.min(110, vh / 4);
-    let dx = 0, dy = 0, nearest = Infinity;
-    for (const node of content.querySelectorAll('.person-node')) {
+    const people = [...content.querySelectorAll('.person-node')].map(node => {
         const half = parseFloat(node.style.width) / 2;
-        const x = (parseFloat(node.style.left) + half) * _zoom + _panX;
-        const y = (parseFloat(node.style.top) + half) * _zoom + _panY;
-        const ox = Math.min(Math.max(x, side), vw - side) - x;
-        const oy = Math.min(Math.max(y, top), bottom) - y;
-        const distance = Math.hypot(ox, oy);
-        if (distance === 0) return;
-        if (distance < nearest) { nearest = distance; dx = ox; dy = oy; }
+        return { x: parseFloat(node.style.left) + half, y: parseFloat(node.style.top) + half };
+    });
+    if (!people.length) return;
+
+    // How far from the middle of the window a person can be and still be clear of its edges and
+    // the bars across the top, in canvas units.
+    const sx = Math.max(0, vw / 2 - Math.min(90, vw / 4)) / _zoom;
+    const up = Math.max(0, vh / 2 - Math.min(150, vh / 3)) / _zoom;
+    const down = Math.max(0, vh / 2 - Math.min(110, vh / 4)) / _zoom;
+    const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
+
+    const ys = people.map(p => p.y);
+    const cy = clamp((vh / 2 - _panY) / _zoom, Math.min(...ys) - down, Math.max(...ys) + up);
+
+    // Sideways, people level with the window set the limits. Those above or below it count less
+    // the farther off they are, so the limits change smoothly while dragging up or down.
+    let left = Infinity, right = -Infinity;
+    for (const p of people) {
+        const off = Math.max(0, p.y - (cy + down), (cy - up) - p.y);
+        left = Math.min(left, p.x - sx + off * 3);
+        right = Math.max(right, p.x + sx - off * 3);
     }
-    if (nearest === Infinity) return;
-    _panX += dx;
-    _panY += dy;
+    const cx = clamp((vw / 2 - _panX) / _zoom, left, right);
+
+    _panX = vw / 2 - cx * _zoom;
+    _panY = vh / 2 - cy * _zoom;
 }
 
 function _applyTransform() {
     if (!_transform) return;
     _transform.style.transform = `translate(${_panX}px, ${_panY}px) scale(${_zoom})`;
     _syncTimeline();
+    _syncBackToMe();
+}
+
+// Offers "Back to me" once the viewer's own person has left the window. Blazor shows the button
+// too when the tree is centred on someone else; it never writes this attribute, so it survives.
+function _syncBackToMe() {
+    const button = document.getElementById('ft-back-to-me');
+    const me = _transform.querySelector('.person-node--me');
+    if (!button || !me || !_viewport) return;
+    const half = parseFloat(me.style.width) / 2;
+    const x = (parseFloat(me.style.left) + half) * _zoom + _panX;
+    const y = (parseFloat(me.style.top) + half) * _zoom + _panY;
+    const off = x < 40 || x > _viewport.clientWidth - 40 || y < 120 || y > _viewport.clientHeight - 60;
+    button.toggleAttribute('data-offscreen', off);
 }
 
 function _syncTimeline() {

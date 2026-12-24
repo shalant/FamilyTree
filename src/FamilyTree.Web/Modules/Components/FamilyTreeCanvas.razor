@@ -9,6 +9,15 @@
 @inject LayoutWatch Watch
 @inject NavigationManager Nav
 
+@* The way home: shown when the tree is centred on someone else, or (by canvas-interaction.js) when
+   the viewer's own person has been dragged out of sight. *@
+@if (_layout.Nodes.FirstOrDefault(n => n.Person.Id == AnchorPersonId) is { } me)
+{
+    <button type="button" id="ft-back-to-me"
+            class="ft-back-to-me @(FocusId == AnchorPersonId ? "" : "ft-back-to-me--elsewhere")"
+            @onclick="() => GoBackToMeAsync(me.Person)">Back to me</button>
+}
+
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
 <div id="ft-viewport" class="ft-viewport">
 
@@ -174,6 +183,7 @@
                             Size="@node.Size"
                             RelativeDepth="@(node.Depth - _layout.FocusDepth)"
                             IsFocus="@node.IsFocus"
+                            IsMe="node.Person.Id == AnchorPersonId"
                             Today="_today"
                             GrowDelay="@GrowDelayOf(node.Person.Id)"
                             BreezeDelay="@(_breezeDelays.GetValueOrDefault(node.Person.Id))"
@@ -204,6 +214,11 @@
     [Parameter] public EventCallback<PersonDto> OnPersonSelected { get; set; }
     [Parameter] public IReadOnlySet<Guid> StoryPersonIds { get; set; } = new HashSet<Guid>();
     [Parameter] public EventCallback<PersonDto> OnStorySelected { get; set; }
+    /// <summary>Asks the page to centre the tree on the viewer's own person again.</summary>
+    [Parameter] public EventCallback<PersonDto> OnBackToMe { get; set; }
+
+    private Task GoBackToMeAsync(PersonDto me) =>
+        FocusId == me.Id ? ResetView() : OnBackToMe.InvokeAsync(me);
 
     private FamilyTreeLayout _layout = FamilyTreeLayout.Empty;
     private List<HalfSiblingLinks.Link> _halfLinks = [];
@@ -274,7 +289,7 @@
         if (firstRender)
         {
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=8");
+                "import", "/js/canvas-interaction.js?v=9");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",
