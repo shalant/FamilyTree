@@ -51,6 +51,8 @@ public class StoriesPageTests : ComponentTestBase
     {
         public List<StoryDto> Approved { get; } = [];
 
+        public Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
+            => Task.FromResult(ServiceResponse<List<Guid>>.Ok([]));
         public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default)
             => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(Approved));
 

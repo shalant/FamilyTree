@@ -7,6 +7,7 @@
 @using FamilyTree.Web.Modules.Dialogs
 
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject IMediumService MediumService
 @inject IStoryService StoryService
 @inject IDialogService DialogService
@@ -202,7 +203,7 @@
                 }
 
                 @* ── Stories ──────────────────────────────────────────────── *@
-                <div style="margin-top:20px; padding-top:16px;
+                <div id="ft-drawer-stories" style="margin-top:20px; padding-top:16px;
                     border-top:0.5px solid var(--ft-line-border);">
                     <div style="display:flex; align-items:center;
                         justify-content:space-between; margin-bottom:10px;">
@@ -362,6 +363,11 @@
     [Parameter] public EventCallback<PersonDto> OnEdit { get; set; }
     [Parameter] public EventCallback<PersonDto> OnFocusPerson { get; set; }
     [Parameter] public EventCallback<PersonDto> OnDelete { get; set; }
+    /// <summary>A new number asks the drawer to scroll to the stories (a story mark was tapped).</summary>
+    [Parameter] public int StoriesRequest { get; set; }
+    [Parameter] public EventCallback OnStoriesChanged { get; set; }
+
+    private int _shownStoriesRequest;
 
     private record RelatedPerson(PersonDto Person, string Kind);
 
@@ -413,6 +419,13 @@
         await LoadStories();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (StoriesRequest == _shownStoriesRequest || Person is null || _stories.Count == 0) return;
+        _shownStoriesRequest = StoriesRequest;
+        await JS.InvokeVoidAsync("ftShowStories");
+    }
+
     private async Task OpenPreviewPhoto(string url)
     {
         var shown = _previewPhotos.Where(u => !IsBroken(u)).ToList();
@@ -450,7 +463,10 @@
         var result = await dialog.Result;
 
         if (result is { Canceled: false })
+        {
             await LoadStories();
+            await OnStoriesChanged.InvokeAsync();
+        }
     }
 
     private async Task InviteStory()

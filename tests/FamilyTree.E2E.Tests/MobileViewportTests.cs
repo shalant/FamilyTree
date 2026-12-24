@@ -182,6 +182,47 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         await Expect(page.Locator(".ft-mobile-nav")).Not.ToBeAttachedAsync(new() { Timeout = 2000 });
     }
 
+    // The canvas captures the pointer to pan, which sends a click meant for anything on a person
+    // to the viewport unless canvas-interaction.js lists it. Only a real browser shows that.
+    [Fact]
+    public async Task StoryMark_OpensThatPersonsStories()
+    {
+        var (page, personId) = await NewMobilePageAsync();
+        await Fixture.Seeder.CreateStoryAsync(personId, "The last tram", "The shop stayed open until it had gone.");
+        await page.GotoAsync(Fixture.BaseUrl);
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        var mark = page.Locator(".person-story-mark");
+        await Expect(mark).ToBeVisibleAsync();
+        await Screenshot(page, "story-mark-tree");
+        await mark.ClickAsync();
+
+        await Expect(page.GetByText("The last tram")).ToBeInViewportAsync();
+        await Screenshot(page, "story-mark-drawer");
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task AddPhotoBadge_GoesToThatPersonsPhotos()
+    {
+        var (page, personId) = await NewMobilePageAsync();
+        await page.GotoAsync(Fixture.BaseUrl);
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        await page.Locator(".person-add-photo").ClickAsync();
+
+        await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex($"/people/{personId}/media"));
+    }
+
+    private static async Task Screenshot(IPage page, string name)
+    {
+        if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } dir)
+        {
+            await Task.Delay(600);
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name + ".png") });
+        }
+    }
+
     [Fact]
     public async Task IdentityCaret_IsTappable_OnAFocusQueryStringUrl()
     {

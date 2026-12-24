@@ -255,6 +255,13 @@ window.ftBreezeStart = () => {
 };
 
 // True on a touch screen (a phone or tablet), where the tree zooms by pinching, not scrolling.
+// A story mark on the tree opens the person drawer at its stories. The drawer is still sliding
+// in, so scroll only the drawer's own box once it has had time to arrive.
+window.ftShowStories = () => setTimeout(() => {
+    const el = document.getElementById('ft-drawer-stories');
+    el?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}, 250);
+
 window.ftIsTouchScreen = () => window.matchMedia('(pointer: coarse)').matches;
 
 // Calls Home's OnTreeGesture once, on the first touch or click that lands on the tree canvas, so the
