@@ -1,4 +1,5 @@
 ﻿using FamilyTree.Core.Models;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.Enums;
 
@@ -144,7 +145,11 @@ public static class PersonMapper
             ChildIds = childIds,
             SpouseIds = spouseIds,
             FormerSpouseIds = formerSpouseIds,
-            SiblingIds = siblingIds
+            SiblingIds = siblingIds,
+            Marriages = [.. spouseRels.Select(r => new MarriageDto(
+                r.PersonAId == person.Id ? r.PersonBId : r.PersonAId,
+                KnownDate.Of(r.StartDate, r.StartDatePrecision),
+                r.IsEnded || r.EndDate != null))],
         };
     }
 }

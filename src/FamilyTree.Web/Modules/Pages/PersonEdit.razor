@@ -49,7 +49,8 @@ else
     <div class="ft-form-page">
         <MudContainer MaxWidth="MaxWidth.Medium">
             <div class="page-header">Edit @_person!.FullName</div>
-            <PersonForm Initial="_formModel"
+            <PersonForm @ref="_form" Initial="_formModel"
+                        Marriages="_person.Marriages"
                         EditingId="@Id"
                         LockRelationships="@(_access is not (PersonEditAccess.Full or PersonEditAccess.AllDetails))"
                         AllPeople="_allPeople"
@@ -77,6 +78,7 @@ else
 @code {
     [Parameter] public Guid Id { get; set; }
 
+    private PersonForm? _form;
     private PersonDto? _person;
     private PersonUpsertDto? _formModel;
     private List<PersonDto> _allPeople = [];
@@ -115,6 +117,9 @@ else
         var result = await PersonService.UpdateAsync(Id, dto);
         Toast.ShowResult(result, $"{_person!.FullName} saved.");
         if (!result.Success) return;
+
+        foreach (var failure in await _form!.SaveWeddingDatesAsync(Id))
+            Toast.Error($"Wedding date not saved. {failure}");
 
         // Surface captured questions in biography notes
         var questions = QuestionDetector.ExtractQuestions(dto.BiographyNotes);

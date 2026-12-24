@@ -1,3 +1,4 @@
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.Enums;
 using FamilyTree.Web.Modules.Components;
@@ -54,6 +55,29 @@ public class OnThisDayTests
         var p = Born("Jan", 1950, 1, 1);
         p.BirthDatePrecision = DatePrecision.Day;
         OnThisDay.For([p], new DateOnly(2027, 1, 1)).Should().ContainSingle().Which.Text.Should().Be("Jan Small turns 77 today.");
+    }
+
+    [Fact]
+    public void AWeddingAnniversary_IsSaidOnce_ForLivingCouplesStillMarried()
+    {
+        List<PersonDto> Couple(string a, string b, KnownDate on, bool ended = false, DateOnly? died = null)
+        {
+            var (x, y) = (Born(a, 1950, 3, 3), Born(b, 1951, 4, 4, died));
+            x.Marriages = [new(y.Id, on, ended)];
+            y.Marriages = [new(x.Id, on, ended)];
+            return [x, y];
+        }
+        var day = new KnownDate(new(1976, 12, 24), DatePrecision.Day);
+
+        var lines = OnThisDay.For(
+            [
+                .. Couple("Ann", "Art", day),
+                .. Couple("Bea", "Bob", day, ended: true),
+                .. Couple("Cat", "Cal", day, died: new(2001, 2, 3)),
+                .. Couple("Dee", "Dan", new(new(1976, 12, 24), DatePrecision.Month)),
+            ], Today);
+
+        lines.Should().ContainSingle().Which.Text.Should().Contain("Ann Small").And.Contain("Art Small").And.EndWith("were married 50 years ago today.");
     }
 
     [Fact]

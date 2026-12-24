@@ -66,6 +66,12 @@ public class PersonDto
     public List<Guid>? FormerSpouseIds { get; set; }
     public List<Guid>? SiblingIds { get; set; }
 
+    /// <summary>The same marriages as <see cref="SpouseIds"/> and <see cref="FormerSpouseIds"/>, with
+    /// their dates. Read only: a date is changed with IRelationshipService.SetMarriageDateAsync, so
+    /// saving a person can never wipe one.</summary>
+    [JsonIgnore]
+    public List<MarriageDto> Marriages { get; set; } = [];
+
     // Set at render time by FamilyTreeCanvas — not persisted
     [JsonIgnore]
     public int GenerationDepth { get; set; }

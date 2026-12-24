@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224205857_AddDatePrecision";
+    public override string LastMigrationId => "20261224211348_AddLifeEvents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -238,6 +238,97 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("ImportBatches");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.LifeEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier")
+                    .HasDefaultValueSql("newsequentialid()");
+
+                b.Property<DateTime>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2")
+                    .HasDefaultValueSql("GETUTCDATE()");
+
+                b.Property<Guid?>("CreatedBy")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date");
+
+                b.Property<string>("DatePrecision")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<Guid?>("DeletedBy")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly?>("EndDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("EndDatePrecision")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("Place")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("Title")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FamilyId");
+
+                b.ToTable("LifeEvents");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.LifeEventPerson", b =>
+            {
+                b.Property<Guid>("LifeEventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("LifeEventId", "PersonId");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("LifeEventPeople");
             });
 
         modelBuilder.Entity("FamilyTree.Core.Models.Medium", b =>
@@ -562,6 +653,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("StartDate")
                     .HasColumnType("date");
+
+                b.Property<string>("StartDatePrecision")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)")
+                    .HasDefaultValue("Unspecified");
 
                 b.Property<string>("Type")
                     .IsRequired()
@@ -1072,6 +1170,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("FamilyTree.Core.Models.LifeEvent", b =>
+            {
+                b.HasOne("FamilyTree.Core.Models.Family", "Family")
+                    .WithMany()
+                    .HasForeignKey("FamilyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.Navigation("Family");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.LifeEventPerson", b =>
+            {
+                b.HasOne("FamilyTree.Core.Models.LifeEvent", "LifeEvent")
+                    .WithMany("People")
+                    .HasForeignKey("LifeEventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FamilyTree.Core.Models.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.Navigation("LifeEvent");
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("FamilyTree.Core.Models.Medium", b =>
             {
                 b.HasOne("FamilyTree.Core.Models.Person", "Person")
@@ -1318,6 +1446,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("FamilyTree.Core.Models.Family", b =>
+            {
+                b.Navigation("People");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.LifeEvent", b =>
             {
                 b.Navigation("People");
             });

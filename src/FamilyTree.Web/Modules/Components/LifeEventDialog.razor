@@ -1,0 +1,150 @@
+@using FamilyTree.Core.Services
+@using FamilyTree.Shared.Dates
+@using FamilyTree.Shared.DTOs.LifeEvent
+@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Shared.Enums
+@using FamilyTree.Web.Modules.Dialogs
+@using MudBlazor
+
+@inject ILifeEventService LifeEvents
+@inject IDialogService DialogService
+
+<MudDialog>
+    <DialogContent>
+        <MudSelect T="LifeEventType" @bind-Value="_dto.Type" Label="What happened?"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+            @foreach (var type in Enum.GetValues<LifeEventType>())
+            {
+                <MudSelectItem T="LifeEventType" Value="type">@LifeEventWords.Label(type)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_dto.Title" Placeholder="@TitleExample" MaxLength="200" Immediate="true"
+                      Label="@(_dto.Type == LifeEventType.Other ? "In a few words" : "In a few words (optional)")"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+
+        <div class="ft-field-label">@(HasEnd ? "From" : "When")</div>
+        <KnownDateField @ref="_whenField" Label="Event date" @bind-Value="_dto.When" />
+        @if (HasEnd)
+        {
+            <div class="ft-field-label mt-2">Until (optional)</div>
+            <KnownDateField @ref="_untilField" Label="Event end date" @bind-Value="_dto.Until" />
+        }
+
+        <MudTextField @bind-Value="_dto.Place" Label="Where? (optional)" MaxLength="200"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3 mb-3" />
+        <AlsoAboutPicker People="People" MainPersonId="Person.Id" @bind-Value="_others" Label="Who else? (optional)" />
+        <MudTextField @bind-Value="_dto.Notes" Label="Notes (optional)" Lines="3" MaxLength="2000"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" />
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3" Dense="true">@_error</MudAlert>
+        }
+        @if (_warnings.Length > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-3" Dense="true">@_warnings Is that right?</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (Existing is not null)
+        {
+            <MudButton OnClick="Delete" Variant="Variant.Outlined" Color="Color.Error" Disabled="_saving">Delete</MudButton>
+            <MudSpacer />
+        }
+        <MudButton OnClick="() => MudDialog.Cancel()" Variant="Variant.Text">Cancel</MudButton>
+        <MudButton OnClick="Save" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving">
+            @(_warnings.Length > 0 ? "Save anyway" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Whose panel it was opened from. They are always in it.</summary>
+    [Parameter, EditorRequired] public PersonDto Person { get; set; } = null!;
+    [Parameter] public List<PersonDto> People { get; set; } = [];
+    /// <summary>The event to change, or null to add one.</summary>
+    [Parameter] public LifeEventDto? Existing { get; set; }
+
+    private readonly LifeEventUpsertDto _dto = new();
+    private List<Guid> _others = [];
+    private KnownDateField? _whenField;
+    private KnownDateField? _untilField;
+    private string? _error;
+    private string _warnings = "";
+    private bool _saving;
+
+    // Things that last. An end already recorded stays reachable whatever the kind.
+    private bool HasEnd => _dto.Type is LifeEventType.MilitaryService or LifeEventType.Work or LifeEventType.Other || _dto.Until is not null;
+
+    private string TitleExample => _dto.Type switch
+    {
+        LifeEventType.Move => "Came to America",
+        LifeEventType.MilitaryService => "Served in the Navy",
+        LifeEventType.Graduation => "Finished high school",
+        LifeEventType.Work => "Opened the bakery",
+        LifeEventType.BarBatMitzvah => "",
+        _ => "Won the chess prize",
+    };
+
+    protected override void OnInitialized()
+    {
+        if (Existing is not { } e) return;
+        (_dto.Type, _dto.Title, _dto.When, _dto.Until, _dto.Place, _dto.Notes) = (e.Type, e.Title, e.When, e.Until, e.Place, e.Notes);
+        _others = [.. e.PersonIds.Where(id => id != Person.Id)];
+    }
+
+    private async Task Save()
+    {
+        if (_saving) return;
+        _error = null;
+        // The box itself says what it couldn't read.
+        if (_whenField is { HasError: true } || (HasEnd && _untilField is { HasError: true })) return;
+        if (_dto.Type == LifeEventType.Other && string.IsNullOrWhiteSpace(_dto.Title))
+        {
+            _error = "Say what happened.";
+            return;
+        }
+
+        _dto.PersonIds = [Person.Id, .. _others];
+        var inIt = People.Append(Person).DistinctBy(p => p.Id).Where(p => _dto.PersonIds.Contains(p.Id));
+        var findings = PlausibilityRules.CheckLifeEvent(
+            inIt.Select(p => new LifeDates(p.FullName, p.Born, p.Died, p.Gender)),
+            _dto.When, _dto.Until, DateOnly.FromDateTime(DateTime.Today)).ToList();
+        if (findings.FirstOrDefault(f => f.Severity == PlausibilitySeverity.Error) is { } impossible)
+        {
+            _error = impossible.Message;
+            return;
+        }
+        // A second press on the same warnings saves; a change that raises new ones asks again.
+        var warnings = string.Join(" ", findings.Select(f => f.Message));
+        if (warnings != _warnings && warnings.Length > 0)
+        {
+            _warnings = warnings;
+            return;
+        }
+
+        _saving = true;
+        var result = Existing is null ? await LifeEvents.CreateAsync(_dto) : await LifeEvents.UpdateAsync(Existing.Id, _dto);
+        _saving = false;
+        if (result.Success) MudDialog.Close(DialogResult.Ok("Event saved."));
+        else _error = result.Message;
+    }
+
+    private async Task Delete()
+    {
+        var everyone = _others.Count > 0 ? " It goes from everyone in it." : "";
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete this event?", new DialogParameters<ConfirmDialog>
+        {
+            { d => d.Message, $"Delete \"{LifeEventWords.Title(Existing!.Type, Existing.Title, Person.Gender)}\"?{everyone}" },
+        });
+        if (await dialog.Result is not { Canceled: false }) return;
+
+        _saving = true;
+        var result = await LifeEvents.DeleteAsync(Existing.Id);
+        _saving = false;
+        if (result.Success) MudDialog.Close(DialogResult.Ok("Event deleted."));
+        else _error = result.Message;
+    }
+}

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Models;
+using FamilyTree.Shared.DTOs.LifeEvent;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,13 +32,14 @@ public static class AuditChanges
     {
         ctx.ChangeTracker.DetectChanges();
         var entries = ctx.ChangeTracker.Entries()
-            .Where(e => e.Entity is Person or Relationship
+            .Where(e => e.Entity is Person or Relationship or LifeEvent or LifeEventPerson
                      && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
         if (entries.Count == 0) return (null, null);
 
         var ids = entries.Select(e => e.Entity).OfType<Relationship>()
-            .SelectMany(r => new[] { r.PersonAId, r.PersonBId }).Distinct().ToList();
+            .SelectMany(r => new[] { r.PersonAId, r.PersonBId })
+            .Concat(entries.Select(e => e.Entity).OfType<LifeEventPerson>().Select(t => t.PersonId)).Distinct().ToList();
         var names = await ctx.People.IgnoreQueryFilters().AsNoTracking()
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.FirstName, p.LastName })
@@ -54,6 +56,9 @@ public static class AuditChanges
             newValues[key] = a;
         }
 
+        // Not through tag.LifeEvent, which is already null on someone just taken out.
+        string EventName(Guid id) => ctx.LifeEvents.Local.FirstOrDefault(x => x.Id == id) is { } x ? Describe(x) : "Event";
+
         foreach (var e in entries)
         {
             if (e.Entity is Relationship r)
@@ -67,6 +72,22 @@ public static class AuditChanges
                     foreach (var p in e.Properties.Where(p => p.IsModified && !Skipped.Contains(p.Metadata.Name)
                                                           && p.Metadata.Name != nameof(Relationship.DeletedAt)))
                         Add($"{link}: {p.Metadata.Name}", p.OriginalValue, p.CurrentValue);
+                continue;
+            }
+
+            if (e.Entity is LifeEventPerson tag)
+            {
+                var added = e.State == EntityState.Added;
+                Add($"{EventName(tag.LifeEventId)}: {Name(tag.PersonId)}", added ? null : "in it", added ? "in it" : null);
+                continue;
+            }
+            if (e.Entity is LifeEvent life)
+            {
+                if (e.State == EntityState.Added) Add(Describe(life), null, "added");
+                else if (e.Property(nameof(LifeEvent.DeletedAt)).IsModified) Add(Describe(life), "present", "deleted");
+                else
+                    foreach (var p in e.Properties.Where(p => p.IsModified && !Skipped.Contains(p.Metadata.Name)))
+                        Add($"{Describe(life)}: {p.Metadata.Name}", p.OriginalValue, p.CurrentValue);
                 continue;
             }
 
@@ -102,6 +123,8 @@ public static class AuditChanges
     }
 
     private static string Shown(string? value) => string.IsNullOrEmpty(value) ? "(none)" : value;
+
+    private static string Describe(LifeEvent e) => $"Event \"{LifeEventWords.Title(e.Type, e.Title)}\"";
 
     private static string Describe(Relationship r, Func<Guid, string> name) => r.Type switch
     {

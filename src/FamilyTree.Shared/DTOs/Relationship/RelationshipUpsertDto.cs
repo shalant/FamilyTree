@@ -15,6 +15,7 @@ public class RelationshipUpsertDto
     public RelationshipType Type { get; set; }
 
     public DateOnly? StartDate { get; set; }
+    public DatePrecision StartDatePrecision { get; set; }
     public DateOnly? EndDate { get; set; }
     public DatePrecision EndDatePrecision { get; set; }
 

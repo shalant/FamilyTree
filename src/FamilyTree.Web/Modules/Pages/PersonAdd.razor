@@ -114,6 +114,10 @@ else
                 }
             }
 
+            if (_form is not null)
+                foreach (var failure in await _form.SaveWeddingDatesAsync(newPerson.Id))
+                    Toast.Error($"Wedding date not saved. {failure}");
+
             // Offer to link missing sibling connections
             await OfferSiblingLinks(newPerson.Id, newPerson.FullName, dto);
 

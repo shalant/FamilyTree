@@ -1,4 +1,5 @@
 using FamilyTree.Core.Data;
+using FamilyTree.Core.Models;
 using FamilyTree.Shared.Enums;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -62,7 +63,60 @@ public class DateEntryTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         var saved = await db.People.AsNoTracking().SingleAsync(p => p.FirstName == first);
         (saved.BirthDate, saved.BirthDatePrecision).Should().Be((new DateOnly(1920, 1, 1), DatePrecision.AboutYear));
         (saved.DeathDate, saved.DeathDatePrecision).Should().Be((new DateOnly(1990, 3, 17), DatePrecision.Day));
+
+        await WeddingAndLifeEventAsync(page, db, saved);
         await context.CloseAsync();
+    }
+
+    // Same sign-in, because the sign-in limit counts every test's.
+    private async Task WeddingAndLifeEventAsync(IPage page, AppDbContext db, Person person)
+    {
+        var spouse = new Person { Id = Guid.NewGuid(), FirstName = "Sadie", LastName = "Calendar", FamilyId = person.FamilyId, CreatedAt = DateTime.UtcNow };
+        var (a, b) = person.Id < spouse.Id ? (person.Id, spouse.Id) : (spouse.Id, person.Id);
+        db.People.Add(spouse);
+        db.Relationships.Add(new Relationship { Id = Guid.NewGuid(), PersonAId = a, PersonBId = b, Type = RelationshipType.Spouse, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        // Family links are for editors (the claims refresh on the next request), and an account on the
+        // tree isn't asked to find its place.
+        await db.Users.Where(u => u.Id == person.CreatedBy).ExecuteUpdateAsync(
+            s => s.SetProperty(u => u.Role, UserRole.Editor).SetProperty(u => u.PersonId, spouse.Id));
+
+        await page.GotoAsync($"{Fixture.BaseUrl}/people/{person.Id}/edit");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        var wedding = page.GetByLabel("Wedding date with Sadie Calendar", new() { Exact = true });
+        await wedding.FillAsync("June 1945");
+        await wedding.PressAsync("Tab");
+        await Expect(wedding).ToHaveValueAsync("June 1945");
+        await wedding.ScrollIntoViewIfNeededAsync();
+        await ShotAsync(page, "life-1-wedding");
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Save") }).Last.ClickAsync();
+        await page.WaitForURLAsync(u => !u.Contains("/edit"));
+        var link = await db.Relationships.AsNoTracking().SingleAsync(r => r.PersonAId == a && r.PersonBId == b);
+        (link.StartDate, link.StartDatePrecision).Should().Be((new DateOnly(1945, 6, 1), DatePrecision.Month));
+
+        await page.GotoAsync($"{Fixture.BaseUrl}/?view={person.Id}");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add event" }).ClickAsync();
+        await page.GetByLabel("In a few words (optional)").FillAsync("Came to America");
+        var when = page.GetByLabel("Event date", new() { Exact = true });
+        await when.FillAsync("1938");
+        await when.PressAsync("Tab");
+        await page.GetByLabel("Where? (optional)").FillAsync("New York");
+        await ShotAsync(page, "life-2-dialog");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        var life = page.Locator(".ft-life-list");
+        await Expect(life).ToContainTextAsync("Came to America");
+        await life.ScrollIntoViewIfNeededAsync();
+        await ShotAsync(page, "life-3-panel");
+        (await life.Locator(".ft-life-title").AllInnerTextsAsync())
+            .Should().Equal("Born", "Came to America", "Married Sadie Calendar", "Died");
+
+        await page.GetByLabel("Edit Came to America").ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).Last.ClickAsync();
+        await Expect(page.GetByText("Delete this event?")).ToBeVisibleAsync();
+        await ShotAsync(page, "life-4-delete");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).Last.ClickAsync();
+        await Expect(life).Not.ToContainTextAsync("Came to America");
     }
 
     private static async Task ShotAsync(IPage page, string name)

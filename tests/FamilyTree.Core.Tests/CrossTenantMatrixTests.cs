@@ -5,8 +5,10 @@ using FamilyTree.Core.Tests.Helpers;
 using FamilyTree.Shared.DTOs.Medium;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
+using FamilyTree.Shared.DTOs.LifeEvent;
 using FamilyTree.Shared.DTOs.Story;
 using FamilyTree.Shared.DTOs.StoryInvite;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
@@ -51,6 +53,7 @@ public class CrossTenantMatrixTests
         public Guid MediumB;
         public Guid StoryBLinked, StoryBUnlinked, StoryBPending, StoryBHidden, StoryAUnlinked;
         public Guid StoryInviteB;
+        public Guid LifeEventB;
         public string StoryInviteBToken = "";
         public Guid UserInviteB, ResetRequestB, AuditB;
         public Guid MessageB = Guid.NewGuid();
@@ -149,6 +152,15 @@ public class CrossTenantMatrixTests
         w.StoryBLinked = sLinked.Id; w.StoryBUnlinked = sUnlinked.Id; w.StoryBPending = sPending.Id;
         w.StoryBHidden = sHidden.Id; w.StoryAUnlinked = sAUnlinked.Id;
 
+        var lifeB = new LifeEvent
+        {
+            Id = Guid.NewGuid(), FamilyId = w.FamilyB, Type = LifeEventType.Graduation, Title = "B family graduation", CreatedAt = now,
+            CreatedBy = w.UserB, Date = new DateOnly(1950, 6, 1), DatePrecision = DatePrecision.Day,
+            People = { new LifeEventPerson { PersonId = w.B1 } },
+        };
+        ctx.LifeEvents.Add(lifeB);
+        w.LifeEventB = lifeB.Id;
+
         var userInviteB = new UserInvite
         {
             Id = Guid.NewGuid(), Email = "newbie@b.test", FamilyId = w.FamilyB, RoleToGrant = "Member",
@@ -179,6 +191,11 @@ public class CrossTenantMatrixTests
 
     private static RelationshipService RelSvc(World w, ICurrentUserService u) =>
         new(w.Db, NullLogger<RelationshipService>.Instance, new FakeAuditLogService(), u);
+
+    private static LifeEventService LifeSvc(World w, ICurrentUserService u) =>
+        new(w.Db, NullLogger<LifeEventService>.Instance, new FakeAuditLogService(), u);
+
+    private static LifeEventUpsertDto Event(params Guid[] people) => new() { Type = LifeEventType.Move, PersonIds = [.. people] };
 
     private static MediumService MediumSvc(World w, ICurrentUserService u, FakeBlobStorageService? blob = null) =>
         new(w.Db, blob ?? new FakeBlobStorageService(), NullLogger<MediumService>.Instance, new FakeAuditLogService(), u);
@@ -455,6 +472,30 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Relationship_SetMarriageDateAsync_FamilyBMarriage_FailsLikeAMissingOne(Caller c)
+    {
+        var w = await SeedAsync();
+        var (lo, hi) = w.B2 < w.BDeleted ? (w.B2, w.BDeleted) : (w.BDeleted, w.B2);
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            (await ctx.People.IgnoreQueryFilters().SingleAsync(p => p.Id == w.BDeleted)).DeletedAt = null;
+            ctx.Relationships.Add(new Relationship { Id = Guid.NewGuid(), PersonAId = lo, PersonBId = hi, Type = RelationshipType.Spouse, CreatedAt = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+        var date = new KnownDate(new DateOnly(1985, 5, 5), DatePrecision.Day);
+
+        var foreign = await RelSvc(w, w.As(c)).SetMarriageDateAsync(lo, hi, date);
+        var missing = await RelSvc(w, w.As(c)).SetMarriageDateAsync(w.A1, w.A2, date);
+
+        foreign.Success.Should().BeFalse();
+        foreign.Message.Should().Be(missing.Message);
+        (await Read(w, ctx => ctx.Relationships.SingleAsync(r => r.Type == RelationshipType.Spouse))).StartDate.Should().BeNull();
+        (await RelSvc(w, w.MemberB).SetMarriageDateAsync(lo, hi, date)).Success.Should().BeFalse("a Member didn't make this link");
+        (await RelSvc(w, w.AdminBUser).SetMarriageDateAsync(hi, lo, date)).Success.Should().BeTrue();
+        (await RelSvc(w, w.SuperUser).SetMarriageDateAsync(lo, hi, null)).Success.Should().BeTrue();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_DeleteAsync_FamilyBRelationship_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -684,6 +725,71 @@ public class CrossTenantMatrixTests
         var admin = new FakeCurrentUserService { UserId = w.AdminB, FamilyId = w.FamilyB, IsAdmin = true };
         (await MediumSvc(w, admin).SetPeopleAsync(w.MediumB, [w.B1, w.B2])).Success.Should().BeTrue();
         (await MediumSvc(w, w.SuperUser).SetPeopleAsync(w.MediumB, [w.B2])).Success.Should().BeTrue();
+    }
+
+    // ── LifeEventService ────────────────────────────────────────────────────────
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_Reads_ReturnNothingOfFamilyB(Caller c)
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.As(c)).GetForPersonAsync(w.B1)).Data.Should().BeNullOrEmpty();
+        (await LifeSvc(w, w.As(c)).GetAnniversariesAsync()).Data.Should().BeNullOrEmpty();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_CreateAsync_NamingAFamilyBPerson_FailsLikeAMissingOne(Caller c)
+    {
+        var w = await SeedAsync();
+        var svc = LifeSvc(w, w.As(c));
+        var missing = await svc.CreateAsync(Event(w.A1, Guid.NewGuid()));
+        foreach (var dto in new[] { Event(w.B1), Event(w.A1, w.B1), Event(w.B1, w.A1) })
+        {
+            var r = await svc.CreateAsync(dto);
+            r.Success.Should().BeFalse();
+            r.Message.Should().Be(missing.Message);
+        }
+        (await Read(w, ctx => ctx.LifeEvents.CountAsync())).Should().Be(1);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_UpdateAsync_FamilyBEvent_FailsAndLeavesItUnchanged(Caller c)
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.As(c)).UpdateAsync(w.LifeEventB, Event(w.A1))).Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.LifeEvents.SingleAsync(e => e.Id == w.LifeEventB))).Title.Should().Be("B family graduation");
+        (await Read(w, ctx => ctx.LifeEventPeople.SingleAsync())).PersonId.Should().Be(w.B1);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_DeleteAsync_FamilyBEvent_Fails(Caller c)
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.As(c)).DeleteAsync(w.LifeEventB)).Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.LifeEvents.AnyAsync(e => e.Id == w.LifeEventB))).Should().BeTrue();
+    }
+
+    // The super-user sees every family, so scope alone wouldn't stop an event spanning two.
+    [Fact]
+    public async Task LifeEvent_CanNeverSpanTwoFamilies_EvenForTheSuperUser()
+    {
+        var w = await SeedAsync();
+        var su = LifeSvc(w, w.SuperUser);
+        (await su.CreateAsync(Event(w.A1, w.B1))).Success.Should().BeFalse();
+        (await su.UpdateAsync(w.LifeEventB, Event(w.A1))).Success.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LifeEvent_PositiveControl_FamilyBAndSuperUser()
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.MemberB).GetForPersonAsync(w.B1)).Data!.Select(e => e.Id).Should().Equal(w.LifeEventB);
+        (await LifeSvc(w, w.MemberB).GetAnniversariesAsync()).Data!.Select(e => e.Id).Should().Equal(w.LifeEventB);
+        (await LifeSvc(w, w.MemberB).CreateAsync(Event(w.B1, w.B2))).Success.Should().BeTrue();
+        (await LifeSvc(w, w.SuperUser).CreateAsync(Event(w.B2))).Success.Should().BeTrue();
+        (await Read(w, ctx => ctx.LifeEvents.CountAsync(e => e.FamilyId == w.FamilyB))).Should().Be(3);
+        (await LifeSvc(w, w.AdminBUser).UpdateAsync(w.LifeEventB, Event(w.B2))).Success.Should().BeTrue();
+        (await LifeSvc(w, w.SuperUser).DeleteAsync(w.LifeEventB)).Success.Should().BeTrue();
     }
 
     // ── StoryService ────────────────────────────────────────────────────────────

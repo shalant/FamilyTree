@@ -1,5 +1,6 @@
 using FamilyTree.Core.Models;
 using FamilyTree.Shared.Dates;
+using FamilyTree.Shared.DTOs.LifeEvent;
 using FamilyTree.Shared.Enums;
 
 namespace FamilyTree.Core.Services;
@@ -14,6 +15,8 @@ public enum DataCheckRule
     Ancestor,
     /// <summary>A marriage's dates (<see cref="PlausibilityRules.CheckMarriage"/>).</summary>
     Marriage,
+    /// <summary>A life event's dates (<see cref="PlausibilityRules.CheckLifeEvent"/>).</summary>
+    LifeEvent,
     /// <summary>Recorded siblings born generations apart (<see cref="PlausibilityRules.CheckSiblings"/>).</summary>
     Siblings,
     /// <summary>Two people recorded as related in two ways that can't both be true.</summary>
@@ -55,7 +58,8 @@ public static class DataCheckRules
     private const int SurnameTwoLetterMinLength = 8;
 
     public static List<DataCheckFinding> Find(
-        IReadOnlyCollection<Person> people, IReadOnlyCollection<Relationship> relationships, DateOnly today)
+        IReadOnlyCollection<Person> people, IReadOnlyCollection<Relationship> relationships, DateOnly today,
+        IReadOnlyCollection<LifeEvent>? events = null)
     {
         var byId = people.ToDictionary(p => p.Id);
         var links = relationships
@@ -68,6 +72,7 @@ public static class DataCheckRules
         findings.AddRange(ParentChild(tree));
         findings.AddRange(Ancestors(tree));
         findings.AddRange(Marriages(tree));
+        findings.AddRange(LifeEvents(tree, events ?? [], today));
         findings.AddRange(Siblings(tree));
         findings.AddRange(RoleClashes(tree));
         findings.AddRange(EntryDays(tree));
@@ -190,8 +195,20 @@ public static class DataCheckRules
     private static IEnumerable<DataCheckFinding> Marriages(Tree t) =>
         t.Links.Where(r => r.Type == RelationshipType.Spouse)
             .SelectMany(r => PlausibilityRules.CheckMarriage(t.Dates(r.PersonAId), t.Dates(r.PersonBId),
-                    KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision))
+                    KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision))
                 .Select(f => From(DataCheckRule.Marriage, f, r.PersonAId, r.PersonBId)));
+
+    private static IEnumerable<DataCheckFinding> LifeEvents(Tree t, IEnumerable<LifeEvent> events, DateOnly today)
+    {
+        foreach (var e in events)
+        {
+            var ids = e.People.Select(p => p.PersonId).Where(t.People.ContainsKey).ToArray();
+            foreach (var f in PlausibilityRules.CheckLifeEvent(ids.Select(t.Dates),
+                         KnownDate.Of(e.Date, e.DatePrecision), KnownDate.Of(e.EndDate, e.EndDatePrecision), today))
+                yield return new(DataCheckRule.LifeEvent, f.Severity == PlausibilitySeverity.Error,
+                    $"\"{LifeEventWords.Title(e.Type, e.Title)}\": {f.Message}", ids);
+        }
+    }
 
     private static IEnumerable<DataCheckFinding> Siblings(Tree t) =>
         t.Links.Where(r => r.Type == RelationshipType.Sibling)
@@ -248,7 +265,7 @@ public static class DataCheckRules
         foreach (var r in t.Links.Where(r => r.Type == RelationshipType.Spouse))
         {
             var couple = $"{t.Name(r.PersonAId)} and {t.Name(r.PersonBId)}";
-            var (start, end) = (KnownDate.Of(r.StartDate, default), KnownDate.Of(r.EndDate, r.EndDatePrecision));
+            var (start, end) = (KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision));
             if (OnEntryDay(start, r.CreatedAt))
                 yield return EntryDay(r.PersonAId, $"The start of {couple}'s marriage ({start})", r.PersonBId);
             if (OnEntryDay(end, r.CreatedAt))
