@@ -167,7 +167,7 @@
     {
         var born = p.BirthDate?.Year;
         var died = p.DeathDate?.Year;
-        if (died is null) return born?.ToString() ?? "";
+        if (died is null) return born is null ? "" : p.HasDied ? $"{born}–?" : born.ToString()!;
         return born is null ? $"d. {died}" : $"{born}–{died}";
     }
 

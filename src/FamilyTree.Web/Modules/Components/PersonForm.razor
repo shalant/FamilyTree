@@ -69,6 +69,11 @@
             <MudItem xs="12" sm="5">
                 <div class="ft-field-label">Date of death</div>
                 <KnownDateField @ref="_deathField" @bind-Value="_deathDate" Label="Date of death" />
+                @if (_deathDate is null)
+                {
+                    <MudCheckBox T="bool" Color="Color.Primary" Dense="true" @bind-Value="_hasDied"
+                                 Label="Has died, date not known" />
+                }
             </MudItem>
             <MudItem xs="12" sm="7">
                 <div class="ft-field-label">Place of death</div>
@@ -520,6 +525,7 @@
     private string _email = "";
     private KnownDate? _birthDate;
     private KnownDate? _deathDate;
+    private bool _hasDied;
     private KnownDateField? _birthField;
     private KnownDateField? _deathField;
     private PersonUpsertDto? _loadedFrom;
@@ -618,6 +624,7 @@
         _photoUrl = Initial.ProfilePhotoUrl ?? "";
         _birthDate = Initial.Born();
         _deathDate = Initial.Died();
+        _hasDied = Initial.HasDied;
         _birthPlace = Initial.BirthPlace ?? "";
         _deathPlace = Initial.DeathPlace ?? "";
         _email = Initial.Email ?? "";
@@ -997,6 +1004,7 @@
             BirthDatePrecision = _birthDate?.Precision ?? default,
             DeathDate = _deathDate?.Date,
             DeathDatePrecision = _deathDate?.Precision ?? default,
+            HasDied = _deathDate is null && _hasDied,
             BirthPlace = string.IsNullOrWhiteSpace(_birthPlace) ? null : _birthPlace.Trim(),
             DeathPlace = string.IsNullOrWhiteSpace(_deathPlace) ? null : _deathPlace.Trim(),
             BiographyNotes = _notes.Trim(),

@@ -135,6 +135,7 @@ public class AdminUserService(
                 BirthDatePrecision = p.BirthDatePrecision,
                 DeathDate = p.DeathDate,
                 DeathDatePrecision = p.DeathDatePrecision,
+                HasDied = p.HasDied,
                 Gender = p.Gender,
                 BiographyNotes = p.BiographyNotes,
                 ProfilePhotoUrl = MediaPaths.ToAppPath(p.ProfilePhotoUrl),

@@ -28,6 +28,7 @@ public class PersonUpsertDto
 
     public DateOnly? DeathDate { get; set; }
     public DatePrecision DeathDatePrecision { get; set; }
+    public bool HasDied { get; set; }
 
     [StringLength(200, ErrorMessage = "Death place cannot exceed 200 characters.")]
     public string? DeathPlace { get; set; }

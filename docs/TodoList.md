@@ -2,6 +2,26 @@
 
 ---
 
+## Form boxes and story people (asked 2026-12-25, next)
+
+- [ ] No more outlined boxes with the label set into a broken border. Every box, dropdowns too, has its title
+      above a complete rectangle, with a placeholder inside: use `ft-field-label` + `Placeholder` (keep an
+      `aria-label`), never MudBlazor's `Label`, across the app, with a test that keeps it so. Add the rule to
+      `career-development/docs/UI_CONVENTIONS.md`.
+- [ ] Edit story cannot add people when the story is about someone not on the tree (a typed name, no
+      `PersonId`): `AlsoAboutPicker` and "Tag people" are hidden then. Let the editor choose who the story is
+      about (`StoryService.LinkToPersonAsync` checks who may) and then tag others.
+
+---
+
+## Has died, date not known (2026-12-25, branch `feat/died-date-unknown`)
+
+- [x] A tick box on Add and Edit person marks someone as died without a date (migration `AddPersonHasDied`).
+      They stop counting as living and no age is shown. This was the review's last High finding (B1).
+- [ ] After deploying: tick it for the undated ancestors. Nothing is ticked automatically.
+
+---
+
 ## Loading screen jitter (2026-12-25, branch `fix/loading-screen-continuity`)
 
 - [x] Fixed leaves and hills jumping when the second loading screen replaced the first: it restarted the

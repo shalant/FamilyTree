@@ -16,6 +16,8 @@ public partial class Person
     public string? BirthPlace { get; set; }
     public DateOnly? DeathDate { get; set; }
     public DatePrecision DeathDatePrecision { get; set; }
+    // Known to have died, date unknown. Without it they counted as living.
+    public bool HasDied { get; set; }
     public string? DeathPlace { get; set; }
 
     public string? BiographyNotes { get; set; }

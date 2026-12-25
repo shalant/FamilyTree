@@ -122,7 +122,7 @@
                 <MudTd DataLabel="Birthplace" Style="color:var(--ft-gray-500); font-size:13px;">
                     @person.BirthPlace
                 </MudTd>
-                <MudTd DataLabel="Died">@person.Died</MudTd>
+                <MudTd DataLabel="Died">@(person.Died?.ToString() ?? (person.HasDied ? "Date not known" : ""))</MudTd>
                 <MudTd DataLabel="Age">
                     @person.AgeText@if (person.IsPresumedDeceased){<span title="@PersonDto.AssumedLifespanNote">*</span>}
                 </MudTd>

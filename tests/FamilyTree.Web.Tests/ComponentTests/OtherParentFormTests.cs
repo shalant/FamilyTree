@@ -52,7 +52,7 @@ public class OtherParentFormTests : ComponentTestBase
         var noah = new PersonDto { Id = Guid.NewGuid(), FirstName = "Noah", LastName = "Bloom" };
         var cut = await WithChildAsync(noah);
 
-        await cut.InvokeAsync(() => cut.FindComponent<MudCheckBox<bool>>().Instance.ValueChanged.InvokeAsync(true));
+        await cut.InvokeAsync(() => OtherParentBoxes(cut).Single().Instance.ValueChanged.InvokeAsync(true));
         await cut.InvokeAsync(() => cut.Instance.SaveOtherParentsAsync());
 
         _links.Created.Should().ContainSingle().Which.Should().Match<RelationshipUpsertDto>(
@@ -64,7 +64,7 @@ public class OtherParentFormTests : ComponentTestBase
     {
         var cut = await WithChildAsync(new() { Id = Guid.NewGuid(), FirstName = "Ida", LastName = "Bloom", ParentIds = [Guid.NewGuid()] });
 
-        cut.FindComponents<MudCheckBox<bool>>().Should().BeEmpty();
+        OtherParentBoxes(cut).Should().BeEmpty();
     }
 
     private sealed class Recorder : IRelationshipService
@@ -83,4 +83,8 @@ public class OtherParentFormTests : ComponentTestBase
         public Task<ServiceResponse<RelationshipDto>> UpdateAsync(Guid id, RelationshipUpsertDto request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     }
+
+    // Not the "Has died" box, which the form also has.
+    private static IEnumerable<IRenderedComponent<MudCheckBox<bool>>> OtherParentBoxes(IRenderedFragment cut) =>
+        cut.FindComponents<MudCheckBox<bool>>().Where(b => b.Instance.Label?.Contains("is also") == true);
 }

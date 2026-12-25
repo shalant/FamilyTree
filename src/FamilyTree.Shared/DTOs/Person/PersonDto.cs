@@ -20,6 +20,8 @@ public class PersonDto
     public DateOnly? DeathDate { get; set; }
     public DatePrecision DeathDatePrecision { get; set; }
     public string? DeathPlace { get; set; }
+    /// <summary>Known to have died, date unknown (2026-12-25). Ask <see cref="IsDeceased"/>.</summary>
+    public bool HasDied { get; set; }
 
     /// <summary>Someone with no death date, born longer ago than this, is taken to have died and
     /// their age stops here (2026-12-23). Display only: no death date is ever stored.</summary>
@@ -32,9 +34,10 @@ public class PersonDto
 
     public int? Age => BirthDate is not { } birth ? null
         : IsPresumedDeceased ? AssumedLifespan
+        : HasDied && DeathDate is null ? null
         : CalculateAge(birth, DeathDate);
 
-    public bool IsDeceased => DeathDate.HasValue || IsPresumedDeceased;
+    public bool IsDeceased => DeathDate.HasValue || HasDied || IsPresumedDeceased;
 
     /// <summary>The dates with how exactly they are known. Show and compare these, never
     /// <see cref="BirthDate"/> itself, except for its year.</summary>

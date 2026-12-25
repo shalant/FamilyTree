@@ -29,6 +29,7 @@ public static class PersonMapper
         BirthPlace = person.BirthPlace,
         DeathDate = person.DeathDate,
         DeathDatePrecision = person.DeathDatePrecision,
+        HasDied = person.HasDied,
         DeathPlace = person.DeathPlace,
         BiographyNotes = person.BiographyNotes,
         ProfilePhotoUrl = person.ProfilePhotoUrl,
@@ -130,6 +131,7 @@ public static class PersonMapper
             BirthPlace = person.BirthPlace,
             DeathDate = person.DeathDate,
             DeathDatePrecision = person.DeathDatePrecision,
+            HasDied = person.HasDied,
             DeathPlace = person.DeathPlace,
 
             BiographyNotes = person.BiographyNotes,
