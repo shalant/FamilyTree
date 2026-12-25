@@ -28,9 +28,12 @@
 
 - [x] Fixed leaves and hills jumping when the second loading screen replaced the first: it restarted the
       animations, and now carries on from where the first had got to.
-- [ ] Faster loads (measured by eye on the live site under v5: 10 s the first time after a deploy, 3 s after).
+- [x] Faster loads (measured by eye on the live site under v5: 10 s the first time after a deploy, 3 s after).
       Done 2026-12-25 (branch `perf/share-layout-search`): one search is shared by everyone signed in.
-      Still open: search in the background after a restart or a change.
+- [x] Done 2026-12-25 (branch `perf/background-layout-search`): the site works the layout out when it starts
+      and 3 seconds after people or relationships are saved (`LayoutWarmer`). The search took 1.9 s for the
+      live tree on the dev machine against 8 ms remembered; the live server is slower.
+- [ ] After deploying: time the first load again, and look for "Tree layout worked out ahead of time" in the logs.
 
 ---
 
