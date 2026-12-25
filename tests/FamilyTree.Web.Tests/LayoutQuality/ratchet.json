@@ -3,14 +3,14 @@
     "familiesWithLooseCouple": 107,
     "partnerGapWorst": 1600,
     "partnerGapMean": 220,
-    "crossings": 600,
-    "linesThroughNodes": 180,
+    "crossings": 573,
+    "linesThroughNodes": 171,
     "nodeOverlaps": 0,
-    "familyOffCentreMean": 186,
-    "widthMean": 1181,
-    "connectorLengthMean": 2507,
-    "mergedLines": 475,
-    "linesThroughNames": 187
+    "familyOffCentreMean": 188,
+    "widthMean": 1180,
+    "connectorLengthMean": 2498,
+    "mergedLines": 469,
+    "linesThroughNames": 185
   },
   "fixture two-bridges (2026-10-16 screenshot)": {
     "partnerGapMax": 200,
@@ -19,7 +19,7 @@
     "nodeOverlaps": 0,
     "familyOffCentreMax": 97,
     "width": 1060,
-    "connectorLength": 2912,
+    "connectorLength": 2922,
     "mergedLines": 0,
     "linesThroughNames": 0
   },
@@ -28,9 +28,9 @@
     "crossings": 1,
     "linesThroughNodes": 0,
     "nodeOverlaps": 0,
-    "familyOffCentreMax": 92,
+    "familyOffCentreMax": 90,
     "width": 1240,
-    "connectorLength": 5409,
+    "connectorLength": 5358,
     "mergedLines": 0,
     "linesThroughNames": 0
   },
@@ -41,7 +41,7 @@
     "nodeOverlaps": 0,
     "familyOffCentreMax": 220,
     "width": 2660,
-    "connectorLength": 5329,
+    "connectorLength": 5364,
     "mergedLines": 0,
     "linesThroughNames": 0
   },
@@ -54,18 +54,18 @@
     "mergedLines": 0,
     "familyOffCentreMax": 60,
     "width": 660,
-    "connectorLength": 4584
+    "connectorLength": 4614
   },
   "fixture extreme": {
     "partnerGapMax": 600,
-    "crossings": 2,
-    "linesThroughNodes": 3,
-    "linesThroughNames": 2,
+    "crossings": 5,
+    "linesThroughNodes": 2,
+    "linesThroughNames": 3,
     "nodeOverlaps": 0,
-    "mergedLines": 8,
-    "familyOffCentreMax": 920,
-    "width": 4580,
-    "connectorLength": 13753
+    "mergedLines": 5,
+    "familyOffCentreMax": 600,
+    "width": 4140,
+    "connectorLength": 11937
   },
   "fixture realistic-descendants": {
     "partnerGapMax": 200,
@@ -76,7 +76,7 @@
     "mergedLines": 0,
     "familyOffCentreMax": 499,
     "width": 4280,
-    "connectorLength": 12452
+    "connectorLength": 12462
   },
   "fixture realistic-ego-centred": {
     "partnerGapMax": 200,
@@ -85,9 +85,9 @@
     "linesThroughNames": 0,
     "nodeOverlaps": 0,
     "mergedLines": 0,
-    "familyOffCentreMax": 155,
-    "width": 1617,
-    "connectorLength": 6140
+    "familyOffCentreMax": 254,
+    "width": 1660,
+    "connectorLength": 6151
   },
   "fixture realistic-two-families": {
     "partnerGapMax": 200,
@@ -96,9 +96,9 @@
     "linesThroughNames": 0,
     "nodeOverlaps": 0,
     "mergedLines": 0,
-    "familyOffCentreMax": 160,
-    "width": 2080,
-    "connectorLength": 6172
+    "familyOffCentreMax": 146,
+    "width": 2086,
+    "connectorLength": 6200
   },
   "fixture vanilla-four-generations": {
     "partnerGapMax": 200,
@@ -109,7 +109,7 @@
     "mergedLines": 0,
     "familyOffCentreMax": 120,
     "width": 2463,
-    "connectorLength": 7545
+    "connectorLength": 7560
   },
   "fixture rules-both-parents-prior-marriages": {
     "partnerGapMax": 200,
@@ -131,7 +131,7 @@
     "mergedLines": 0,
     "familyOffCentreMax": 0,
     "width": 1040,
-    "connectorLength": 1819
+    "connectorLength": 1829
   },
   "fixture rules-four-siblings-two-married": {
     "partnerGapMax": 200,
@@ -208,7 +208,7 @@
     "mergedLines": 0,
     "familyOffCentreMax": 174,
     "width": 1961,
-    "connectorLength": 8506
+    "connectorLength": 8556
   },
   "fixture live-2026-12-18": {
     "partnerGapMax": 200,
@@ -219,7 +219,7 @@
     "mergedLines": 0,
     "familyOffCentreMax": 175,
     "width": 2033,
-    "connectorLength": 9895
+    "connectorLength": 9960
   },
   "fixture trial-1-today": {
     "partnerGapMax": 200,
@@ -228,20 +228,20 @@
     "linesThroughNames": 0,
     "nodeOverlaps": 0,
     "mergedLines": 0,
-    "familyOffCentreMax": 92,
+    "familyOffCentreMax": 90,
     "width": 1240,
-    "connectorLength": 5409
+    "connectorLength": 5358
   },
   "fixture trial-2-william-daughter": {
     "partnerGapMax": 200,
-    "crossings": 2,
+    "crossings": 1,
     "linesThroughNodes": 0,
     "linesThroughNames": 0,
     "nodeOverlaps": 0,
     "mergedLines": 0,
-    "familyOffCentreMax": 293,
-    "width": 1240,
-    "connectorLength": 5751
+    "familyOffCentreMax": 189,
+    "width": 1387,
+    "connectorLength": 5894
   },
   "fixture trial-3-daughter-and-brother": {
     "partnerGapMax": 200,
@@ -250,8 +250,19 @@
     "linesThroughNames": 0,
     "nodeOverlaps": 0,
     "mergedLines": 0,
-    "familyOffCentreMax": 212,
-    "width": 1436,
-    "connectorLength": 5913
+    "familyOffCentreMax": 180,
+    "width": 1452,
+    "connectorLength": 5843
+  },
+  "fixture live-2026-12-24": {
+    "partnerGapMax": 200,
+    "crossings": 1,
+    "linesThroughNodes": 0,
+    "linesThroughNames": 0,
+    "nodeOverlaps": 0,
+    "mergedLines": 0,
+    "familyOffCentreMax": 399,
+    "width": 2320,
+    "connectorLength": 11407
   }
 }

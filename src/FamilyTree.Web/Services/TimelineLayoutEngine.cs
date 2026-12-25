@@ -41,11 +41,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // The last version cut from this code (docs/Testing/layout-versions.md). Anything changed
     // since is unreleased; the picker shows this engine as "Newest". Set by
     // scripts/cut-layout-version.ps1, never by hand.
-    public const string Version = "v4";
+    public const string Version = "v5";
 
     // The day that version was cut, shown beside it in the picker so a screenshot says which
     // code drew it. Set by the same script.
-    public const string VersionDate = "18-dec-26";
+    public const string VersionDate = "25-dec-26";
 
     // Same values as FamilyTreeLayoutEngine, so the two can be compared like for like.
     private const int NodeSpacingX = 120;
@@ -64,8 +64,9 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int VerticalMargin = 10;    // extra clearance when deciding two blocks overlap in height
 
     private const int OrderingIterations = 6;
-    private const int SearchTries = 1500;  // drawings scored per family tree, at most
+    private const int SearchTries = 1500;  // drawings scored per starting order, at most
     private const double MinGain = 5;      // a change must make the drawing at least this much better
+    private const double ClearlyBetter = 50; // how much the second starting order must win by
     private const int RelaxIterations = 60;
     private const int PolishIterations = 150;
 
@@ -123,7 +124,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         double? previousEnd = null;
         foreach (var comp in components)
         {
-            var local = PlaceComponent(g, comp, layer, years, y, size, side, $"{key}/{componentOf[comp[0]]}");
+            var local = PlaceComponent(g, comp, layer, years, y, side, $"{key}/{componentOf[comp[0]]}");
             var minX = comp.Min(i => local[i]);
             if (previousEnd is { } end)
                 dividers.Add(new ComponentDivider((end + cursor) / 2, 0, canvasHeight));
@@ -136,9 +137,18 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         for (var i = 0; i < g.N; i++)
             nodeMap[g.People[i].Id] = new LayoutNode(g.People[i], (int)Math.Round(x[i]), y[i], depth[i], i == focus, size[i]);
 
-        var connectors = RouteChildBars(AttachCoupleLines(BuildConnectors(people, g.Couples, nodeMap, clearLabels: true), g.Couples, nodeMap), nodeMap.Values);
-        var drawn = connectors.SelectMany(LinesOf).ToList();
-        var siblingLinks = RouteSiblingLinks(g, nodeMap, drawn);
+        // Bars get their heights with everyone the same size, as in the drawing the search scored.
+        // With the real sizes, which depend on who is focused, a bar's usual place moved 5 and that
+        // could swap which of two bars went on top: on the live tree (2026-12-24) an arrangement
+        // scored with 2 crossings was drawn with 9.
+        var even = nodeMap.ToDictionary(kv => kv.Key, kv => kv.Value with { Size = Gen1Size });
+        var evenLines = RouteChildBars(Connect(even), even.Values);
+        var connectors = Connect(nodeMap).Select((f, u) => f.Span is { } span && evenLines[u].Span is { } bar
+            ? f with { Stem = f.Stem with { BotY = bar.Y }, Span = span with { Y = bar.Y } } : f).ToList();
+        var siblingLinks = RouteSiblingLinks(g, even, [.. evenLines.SelectMany(LinesOf)]);
+
+        List<FamilyUnit> Connect(Dictionary<Guid, LayoutNode> nodes) =>
+            AttachCoupleLines(BuildConnectors(people, g.Couples, nodes, clearLabels: true), g.Couples, nodes);
 
         var bandHeight = Math.Max((int)(PxPerYear * 10), 80);
         var bands = new List<GenerationBand>();
@@ -995,7 +1005,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
 
     private sealed record Family(List<int> Parents, List<int> Children);
 
-    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] size, int[] side, string key)
+    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] side, string key)
     {
         var inComp = new HashSet<int>(comp);
 
@@ -1011,53 +1021,53 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             .Select(gr => new Family(g.Parents[gr.First()], [.. gr]))
             .ToList();
 
-        // Heights depend on the sizes of the circles, and those on who is focused.
-        void Measure(int[] sizes)
+        // Everyone counts as the same size, so where people stand never depends on who is focused
+        // and the drawing the search scores is the one drawn. VerticalMargin has room for the
+        // focused person's larger circle.
+        var sizes = new int[g.N];
+        Array.Fill(sizes, Gen1Size);
+        foreach (var bl in blocks)
         {
-            foreach (var bl in blocks)
-            {
-                bl.Top = bl.Members.Min(m => y[m] - sizes[m] / 2.0) - VerticalMargin / 2.0;
-                bl.Bottom = bl.NodeBottom = bl.Members.Max(m => y[m] + sizes[m] / 2.0 + LabelHeight) + VerticalMargin / 2.0;
-            }
-            // A family's line runs from its parents straight down to just above the highest child
-            // (the connector builder's span sits 18 above the child's circle). The parents' block
-            // counts as reaching down that far when deciding which blocks overlap in height, so
-            // nobody from another family is packed into the path of that line.
-            foreach (var f in families)
-            {
-                var spanY = f.Children.Min(c => y[c] - sizes[c] / 2.0) - 18;
-                foreach (var b in f.Parents.Where(inComp.Contains).Select(p => blockOf[p]).Distinct())
-                    blocks[b].Bottom = Math.Max(blocks[b].Bottom, spanY);
-            }
+            bl.Top = bl.Members.Min(m => y[m] - sizes[m] / 2.0) - VerticalMargin / 2.0;
+            bl.Bottom = bl.NodeBottom = bl.Members.Max(m => y[m] + sizes[m] / 2.0 + LabelHeight) + VerticalMargin / 2.0;
         }
+        // A family's line runs from its parents straight down to just above the highest child
+        // (the connector builder's span sits 18 above the child's circle). The parents' block
+        // counts as reaching down that far when deciding which blocks overlap in height, so
+        // nobody from another family is packed into the path of that line.
+        foreach (var f in families)
+        {
+            var spanY = f.Children.Min(c => y[c] - sizes[c] / 2.0) - 18;
+            foreach (var b in f.Parents.Where(inComp.Contains).Select(p => blockOf[p]).Distinct())
+                blocks[b].Bottom = Math.Max(blocks[b].Bottom, spanY);
+        }
+        var solver = new XSolver(g, blocks, blockOf, families);
 
-        // The arrangement (who stands left of whom) is chosen with everyone the same size, so
-        // clicking someone never moves anyone past anyone else. It's also remembered: the canvas
-        // asks for the layout on every render, and the search takes far longer than the rest.
+        // The arrangement (who stands left of whom) is remembered: the canvas asks for the layout
+        // on every render, and the search takes far longer than the rest.
         Dictionary<int, List<int>> rows;
+        bool mirrored;
         if (Arrangements.TryGetValue(key, out var known))
         {
             rows = known.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
             for (var b = 0; b < blocks.Count; b++) blocks[b].Members = [.. known.Members[b]];
+            mirrored = known.Mirrored;
         }
         else
         {
-            var same = new int[g.N];
-            Array.Fill(same, Gen1Size);
-            Measure(same);
-            var searching = new XSolver(g, blocks, blockOf, families);
-            var judge = new DrawingJudge(g, comp, y, same);
-            rows = OrderLayers(g, comp, blocks, blockOf, years, side, r => judge.Cost(searching.Solve(r)));
+            var judge = new DrawingJudge(g, comp, y, sizes);
+            (rows, mirrored) = OrderLayers(g, comp, blocks, blockOf, years, side, r => judge.Cost(solver.Solve(r)));
             if (Arrangements.Count >= ArrangementsKept) Arrangements.Clear();
-            Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
+            Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())], mirrored);
         }
 
-        Measure(size);
-        var solver = new XSolver(g, blocks, blockOf, families);
-        return solver.Solve(rows, straighten: true);
+        // The finished positions are mirrored, not the rows: solving the mirrored rows gave a
+        // different drawing from the one that was scored.
+        var x = solver.Solve(rows, straighten: true);
+        return mirrored ? [.. x.Select(v => -v)] : x;
     }
 
-    private sealed record Arrangement(Dictionary<int, int[]> Rows, int[][] Members);
+    private sealed record Arrangement(Dictionary<int, int[]> Rows, int[][] Members, bool Mirrored);
 
     // Shared by every viewer (the engine is created per circuit). Holds positions in a list, no
     // names; emptied when full, since recomputing is only slow, never wrong.
@@ -1111,8 +1121,8 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // the oldest families (keeps each family's descendants together), alternate barycentre
     // sweeps down and up, turning couples so each partner faces their own parents, then try
     // small changes one at a time. `cost` scores the drawing each order would give; the
-    // cheapest wins.
-    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, int[] side, Func<Dictionary<int, List<int>>, double> cost)
+    // cheapest wins. Also says whether the finished drawing should be mirrored.
+    private static (Dictionary<int, List<int>> Rows, bool Mirrored) OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, int[] side, Func<Dictionary<int, List<int>>, double> cost)
     {
         var inComp = new HashSet<int>(comp);
         var rows = blocks.Select(b => b.Layer).Distinct().ToDictionary(l => l, _ => new List<int>());
@@ -1333,7 +1343,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         var best = Snapshot(double.MaxValue);
         var tries = SearchTries;
         // Different moves often land on the same arrangement, so each is drawn only once.
-        var seen = new HashSet<ulong>();
+        var scores = new Dictionary<ulong, double>();
         ulong Arrangement()
         {
             var hash = 14695981039346656037UL;
@@ -1347,9 +1357,12 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         }
         bool Keep()
         {
-            if (!seen.Add(Arrangement())) return false;
-            tries--;
-            var score = cost(rows);
+            var arrangement = Arrangement();
+            if (!scores.TryGetValue(arrangement, out var score))
+            {
+                tries--;
+                scores[arrangement] = score = cost(rows);
+            }
             if (score >= best.Score - MinGain) return false;
             best = Snapshot(score);
             return true;
@@ -1360,9 +1373,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             Reindex();
         }
 
+        var swept = new List<(double Score, Dictionary<int, List<int>> Rows, List<List<int>> Members)>();
         foreach (var gather in new[] { false, true })
         {
             gathering = gather;
+            best.Score = double.MaxValue;
             Load(start);
             GlueAll();
             Orient();
@@ -1379,10 +1394,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 GlueAll();
                 Keep();
             }
+            if (best.Score < double.MaxValue) swept.Add(best);
         }
         gathering = false;
 
-        // Then small changes to the best so far, each kept only if the drawing gets better:
+        // Then small changes to the best order from each start, each kept only if the drawing gets better:
         // turn a couple round, or move a block along its row. One move often needs the rows
         // below or above to follow, so each is tried as it is and with those re-sorted.
         bool Try(Action move, int layer)
@@ -1400,34 +1416,44 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             }
             return false;
         }
-        for (var improved = true; improved && tries > 0;)
+        void Improve()
         {
-            improved = false;
-            for (var b = 0; b < blocks.Count; b++)
+            for (var improved = true; improved && tries > 0;)
             {
-                var (block, layer) = (b, blocks[b].Layer);
-                if (blocks[b].Members.Count > 1) improved |= Try(() => blocks[block].Members.Reverse(), layer);
-                if (leader[b] >= 0 && best.Rows[layer].Contains(leader[b])) continue; // moves with its leader
-                for (var to = 0; to < best.Rows[layer].Count; to++)
+                improved = false;
+                for (var b = 0; b < blocks.Count; b++)
                 {
-                    if (best.Rows[layer].IndexOf(b) == to) continue;
-                    var target = to;
-                    improved |= Try(() => { rows[layer].Remove(block); rows[layer].Insert(target, block); }, layer);
+                    var (block, layer) = (b, blocks[b].Layer);
+                    if (blocks[b].Members.Count > 1) improved |= Try(() => blocks[block].Members.Reverse(), layer);
+                    if (leader[b] >= 0 && best.Rows[layer].Contains(leader[b])) continue; // moves with its leader
+                    for (var to = 0; to < best.Rows[layer].Count; to++)
+                    {
+                        if (best.Rows[layer].IndexOf(b) == to) continue;
+                        var target = to;
+                        improved |= Try(() => { rows[layer].Remove(block); rows[layer].Insert(target, block); }, layer);
+                    }
                 }
             }
         }
-        Load(best);
+        // Both starts are improved, not just the better one: small changes can't always get from
+        // one to the other, and on the live tree (2026-12-24) the worse start ended up better. It
+        // has to win clearly, though: many trees have two arrangements about as good, and adding
+        // one child must not flip the tree from one to the other.
+        var chosen = Snapshot(double.MaxValue);
+        foreach (var from in swept.OrderBy(s => s.Score).ToList())
+        {
+            best = from;
+            tries = SearchTries;
+            Improve();
+            if (best.Score < chosen.Score - ClearlyBetter) chosen = best;
+        }
+        Load(chosen);
 
         // The anchor's first parent's side goes on the left, as in the archived engine
-        // (Doug's mother's family left, his father's right). Mirroring keeps every crossing.
+        // (Doug's mother's family left, his father's right).
         Reindex();
         var lean = comp.Where(m => side[m] != 0).Sum(m => side[m] * (MPos(m) - 0.5));
-        if (lean < -1e-9)
-        {
-            foreach (var row in rows.Values) row.Reverse();
-            foreach (var bl in blocks) bl.Members.Reverse();
-        }
-        return rows;
+        return (rows, lean < -1e-9);
     }
 
     // Which side of the anchor's family each person belongs to: -1 nearer the anchor's first
