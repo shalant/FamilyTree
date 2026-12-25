@@ -8,7 +8,7 @@
    tree arrives (2026-12-21). Resumed: the second use (Home, after the splash) skips the grow-in so
    the swap does not replay it; the sway starts and ends at rest, so it carries on unseen. *@
 
-<div class="ft-loading-surface @(Resumed ? "ft-loading-surface--resumed" : "") @(Quiet ? "ft-loading-surface--quiet" : "")" role="status">
+<div class="ft-loading-surface @(Resumed ? "ft-loading-surface--resumed" : "") @(Quiet ? "ft-loading-surface--quiet" : "") @(Leaving ? "ft-loading-surface--leaving" : "")" role="status">
     @* The same three ridges as the canvas's hills-day/night.svg, drawn here so each can rise into
        place (2026-12-24). They end exactly where the tree's own hills are. *@
     <svg class="ft-loading-hills" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -50,6 +50,9 @@
     /// <summary>True on a return to the tree: only the green shows, and the sketch appears only if the
     /// wait is long enough to need explaining.</summary>
     [Parameter] public bool Quiet { get; set; }
+
+    /// <summary>The tree is in place underneath: fade away.</summary>
+    [Parameter] public bool Leaving { get; set; }
 
     private static readonly (int Cx, int Cy, int R)[] Leaves =
     [

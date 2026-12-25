@@ -11,23 +11,20 @@
 
 @inject ThemeService Theme
 
-@* Lock scroll at the layout level — no JS dependency, applies from first SSR render.
-   Prevents body whitespace from MudBlazor in-flow providers showing below the fixed canvas. *@
-<HeadContent>
-    <style>
-        html, body {
-            overflow: hidden !important;
-            height: 100dvh !important;
-            max-height: 100dvh !important;
-        }
-        /* The canvas fades in from opacity 0 once its JS is up, and the loading surface is
-           gone by then: this keeps the page the canvas's green (minus the soft glows) so
-           the hand-off never flashes white. */
-        body {
-            background: linear-gradient(to bottom, var(--ft-green-50) 0%, var(--ft-green-200) 100%) fixed;
-        }
-    </style>
-</HeadContent>
+@* Lock scroll at the layout level: no JS dependency. Prevents body whitespace from MudBlazor
+   in-flow providers showing below the fixed canvas. A plain <style> here, not <HeadContent>: only one
+   HeadContent is ever shown, so Home's (its share tags) replaced this one as the tree appeared, and
+   the page flashed white (found live 2026-12-24). *@
+<style>
+    html, body {
+        overflow: hidden !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+    }
+    body {
+        background: linear-gradient(to bottom, var(--ft-green-50) 0%, var(--ft-green-200) 100%) fixed;
+    }
+</style>
 
 <MudThemeProvider Theme="_mudTheme" @bind-IsDarkMode="_isDark" />
 <MudDialogProvider />

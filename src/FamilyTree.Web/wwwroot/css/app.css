@@ -753,6 +753,14 @@ html body #blazor-error-ui .dismiss {
         linear-gradient(to bottom, var(--ft-green-50) 0%, var(--ft-green-200) 100%);
 }
 
+/* Once the canvas is placed beneath it, the loading surface fades off. It waits for the canvas's own
+   0.25s fade first, so the page behind never shows through. */
+.ft-loading-surface--leaving { animation: ft-loading-leave 0.4s ease 0.15s forwards; pointer-events: none; }
+@keyframes ft-loading-leave { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+    .ft-loading-surface--leaving { animation-duration: 0s; }
+}
+
 /* The canvas paints its hills as a background; the loading screens draw theirs (below) so they can
    move, and must not paint them twice. */
 .ft-viewport { --ft-hills: url("/images/hills-day.svg"); }

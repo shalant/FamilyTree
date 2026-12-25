@@ -26,6 +26,16 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await Fixture.Seeder.CreateLinkedUserAsync(email, password, focus, familyId, isAdmin: true);
 
         var page = await NewPageAsync();
+        // Notes how solid the canvas was at the moment the loading surface left the page.
+        await page.AddInitScriptAsync("""
+            new MutationObserver((changes) => {
+                for (const c of changes) for (const n of c.removedNodes) {
+                    const tree = document.getElementById('ft-viewport');
+                    if (n.classList?.contains('ft-loading-surface') && tree)
+                        window.ftOpacityAtUncover = getComputedStyle(tree).opacity;
+                }
+            }).observe(document, { childList: true, subtree: true });
+            """);
         await page.GotoAsync(Fixture.BaseUrl);
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.GetByPlaceholder("your@email.com").FillAsync(email);
@@ -35,6 +45,11 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Expect(page.Locator("#ft-viewport")).ToHaveCSSAsync("opacity", "1");
+
+        // Loading screen straight to tree, no white in between (found live 2026-12-24).
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+        Assert.Equal("1", await page.EvaluateAsync<string>("() => window.ftOpacityAtUncover"));
+        Assert.Contains("gradient", await page.EvaluateAsync<string>("() => getComputedStyle(document.body).backgroundImage"));
 
         // Today's birthday is above the tree, and shows on a phone as well. 1 January reads as year-only.
         if (now is not { Month: 1, Day: 1 })

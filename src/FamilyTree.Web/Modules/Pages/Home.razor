@@ -59,11 +59,16 @@
     </NotAuthorized>
 </AuthorizeView>
 
-@if (!_authStateResolved || _loading || !_ready)
+@* Auth state still resolving (prevents LoginOverlay flashing on logout), then people and focus
+   loading. The same surface as App.razor's pre-circuit splash, so it reads as one wait. It stays on
+   top while the canvas, still invisible, is set up behind it, then fades away over it. *@
+@if (TreePending || (_people.Any() && _focusPerson != null && !_coverGone))
 {
-    @* Auth state still resolving (prevents LoginOverlay flashing on logout), then people and
-       focus loading. The same surface as App.razor's pre-circuit splash, so it reads as one wait. *@
-    <TreeLoadingSurface Resumed="true" Quiet="_returning" />
+    <TreeLoadingSurface Resumed="true" Quiet="_returning" Leaving="_canvasShown" />
+}
+
+@if (TreePending)
+{
 }
 else if (!_people.Any())
 {
@@ -125,7 +130,8 @@ else
                       OnBackToMe="BackToMe"
                       Path="_path"
                       PathCaption="@_pathCaption"
-                      OnPathDone="ClearPath" />
+                      OnPathDone="ClearPath"
+                      OnShown="UncoverTreeAsync" />
 
     <FamilyFactsBanner People="_people"
                        OnPersonSelected="@(id => { if (_people.FirstOrDefault(p => p.Id == id) is { } p) HandlePersonSelected(p); })" />
@@ -203,6 +209,18 @@ else
     private IReadOnlyList<Guid> _path = [];
     private string? _pathCaption;
     private int _storiesRequest;  // bumped by a story mark, so the drawer shows the stories
+    private bool _canvasShown;   // the canvas has placed itself and is fading in
+    private bool _coverGone;     // the loading surface has finished fading off it
+    private bool TreePending => !_authStateResolved || _loading || !_ready;
+
+    private async Task UncoverTreeAsync()
+    {
+        _canvasShown = true;
+        StateHasChanged();
+        await Task.Delay(600); // as long as .ft-loading-surface--leaving takes
+        _coverGone = true;
+    }
+
     private bool _loading = true;
     private bool _returning;  // the tree has already been shown in this visit
     private bool _ready   = false;  // true once JS-dependent focus init is done

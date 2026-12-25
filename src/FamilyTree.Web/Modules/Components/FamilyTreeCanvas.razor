@@ -236,6 +236,8 @@
     [Parameter] public IReadOnlyList<Guid> Path { get; set; } = [];
     [Parameter] public string? PathCaption { get; set; }
     [Parameter] public EventCallback OnPathDone { get; set; }
+    /// <summary>The first view is in place and the canvas is showing.</summary>
+    [Parameter] public EventCallback OnShown { get; set; }
 
     // One elbow per step: along the row for a couple or linked siblings, else down, across and down.
     private IEnumerable<string> PathSteps()
@@ -341,6 +343,7 @@
                 v.FocusX, v.FocusY, v.TopY, v.BotY, v.LeftX, v.RightX);
             _prevFocusId = FocusId;
             _shownLayout = _layout;
+            await OnShown.InvokeAsync();
 
             // Starts the 4.5s countdown after which the once-a-day grow-in class comes off <html>.
             try { await JS.InvokeVoidAsync("ftBreezeStart"); }
