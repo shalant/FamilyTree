@@ -43,9 +43,10 @@ public class PersonDto
     [JsonIgnore]
     public KnownDate? Died => KnownDate.Of(DeathDate, DeathDatePrecision);
 
-    /// <summary>"78", or "about 78" when a date it is worked out from isn't known to the day.</summary>
+    /// <summary>"78", "less than a year" for someone who died as a baby, or "about 78" when a date it is worked out from isn't known to the day.</summary>
     [JsonIgnore]
     public string AgeText => Age is not { } age ? ""
+        : age == 0 && Died is { } died ? (died.IsExact && Born == died ? "less than a day" : "less than a year")
         : !IsPresumedDeceased && (Born is { IsExact: false } || Died is { IsExact: false }) ? $"about {age}"
         : age.ToString();
 

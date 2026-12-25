@@ -29,6 +29,20 @@ public class PersonDateDisplayTests
         new PersonDto().AgeText.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("1920-03-04", DatePrecision.Day, "less than a day")]
+    [InlineData("1920-09-04", DatePrecision.Day, "less than a year")]
+    [InlineData("1920-03-04", DatePrecision.Year, "less than a year")]
+    public void SomeoneWhoDiedAsABaby_IsNotSaidToHaveLivedNought(string died, DatePrecision precision, string expected)
+    {
+        var born = new DateOnly(1920, 3, 4);
+        new PersonDto
+        {
+            BirthDate = born, BirthDatePrecision = DatePrecision.Day,
+            DeathDate = DateOnly.Parse(died, System.Globalization.CultureInfo.InvariantCulture), DeathDatePrecision = precision,
+        }.AgeText.Should().Be(expected);
+    }
+
     // Formatting BirthDate itself puts an invented "1 Jan" on screen for a date known only to the
     // year. Only the year may be taken straight from it; anything else goes through Born and Died.
     [Fact]

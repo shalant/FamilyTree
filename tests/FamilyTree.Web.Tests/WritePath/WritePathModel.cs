@@ -132,8 +132,8 @@ internal sealed class Tree
                 problems.Add($"[date-range] {label(id)} has a date in the future");
             if (p.Birth?.Latest < new DateOnly(1800, 1, 1))
                 problems.Add($"[date-range] {label(id)} was born before 1800");
-            if (p.Birth?.Earliest >= p.Death?.Latest)
-                problems.Add($"[date-range] {label(id)} died on or before their birth");
+            if (p.Birth?.Earliest > p.Death?.Latest)
+                problems.Add($"[date-range] {label(id)} died before their birth");
         }
 
         var graph = new ParentGraph(ParentLinks);

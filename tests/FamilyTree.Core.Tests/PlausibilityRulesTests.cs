@@ -30,6 +30,16 @@ public class PlausibilityRulesTests
         Check(Parent(ChildBorn)).Should().ContainSingle(f => f.Severity == PlausibilitySeverity.Error);
     }
 
+    // A baby who died on the day they were born was refused when both dates were exact (2026-12-24).
+    [Theory]
+    [Trait("Category", "Regression")]
+    [InlineData("March 4, 1920", "March 4, 1920", true)]
+    [InlineData("December 31, 1920", "1920", true)]
+    [InlineData("March 4, 1920", "March 3, 1920", false)]
+    public void Death_MayBeOnTheDayOfBirth_ButNotBeforeIt(string born, string died, bool allowed) =>
+        PlausibilityRules.CheckRecordedDates(Known(born), Known(died), new DateOnly(2026, 1, 1))
+            .Should().HaveCount(allowed ? 0 : 1);
+
     [Theory]
     [InlineData(11, true)]
     [InlineData(12, false)]
