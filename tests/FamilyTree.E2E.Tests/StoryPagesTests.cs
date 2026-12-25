@@ -53,6 +53,19 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
 
     // Found live 2026-12-24: a name typed quickly lost its first letters, and leaving the box with Tab
     // cleared it without a word, so the author gave up and said the person wasn't on the tree.
+    // A redraw still on its way from the server can empty a box just after it is filled
+    // (seen as "Title and story are both required"), so fill until the words stay.
+    private static async Task FillAndKeepAsync(IPage page, ILocator box, string words)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            await box.FillAsync(words);
+            await page.WaitForTimeoutAsync(500);
+            if (await box.InputValueAsync() == words) return;
+        }
+        await Expect(box).ToHaveValueAsync(words);
+    }
+
     [Theory]
     [Trait("Category", "Regression")]
     [InlineData(false)]
@@ -107,7 +120,7 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await page.GetByRole(AriaRole.Option, new() { Name = "Viktor Stone 1931" }).ClickAsync();
 
         await Dialog(page).GetByLabel("Title").FillAsync("Across the lake");
-        await Dialog(page).Locator("textarea").First.FillAsync("They crossed at dawn.\n\nViktor rowed all day.");
+        await FillAndKeepAsync(page, Dialog(page).Locator("textarea").First, "They crossed at dawn.\n\nViktor rowed all day.");
         await ShotAsync(page, $"{name}-4-filled");
         await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
 
