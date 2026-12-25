@@ -38,7 +38,11 @@ Found live 2026-12-24 while a story was being written.
   after a mother's death; elsewhere it counts as that year, since a parent "about" their child's age is wrong.
 - [x] Fixed on the way: a refused save no longer clears what had been typed into the person form, and a baby
       who was born and died in the same year can be saved with the years alone.
-- [ ] A baby who died on the day they were born is still refused when both dates are exact.
+- [x] A baby who died on the day they were born can be saved with both exact dates (branch
+      `fix/born-and-died-same-day`, 2026-12-24). Only a death before the birth is refused. Someone who died
+      before their first birthday reads "Lived less than a year" (or "a day") rather than "Lived 0".
+- [ ] Flaky test: `DeletedTabTests.RestoringOneRow_...` failed twice (2026-12-24) when other suites ran at
+      the same time; it passes alone.
 - [x] Marriages (branch `feat/marriage-dates`): each spouse and former partner on the person form has a
       "When did they marry?" box. The person panel says when, and the GEDCOM export carries it.
 - [x] Life events (branch `feat/life-events`): see below.

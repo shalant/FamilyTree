@@ -54,8 +54,9 @@ public static class PlausibilityRules
         if (birth?.Earliest > today) yield return Error("Birth date cannot be in the future.");
         if (birth?.Latest < EarliestBirth) yield return Error("Birth date cannot be before 1800.");
         if (death?.Earliest > today) yield return Error("Death date cannot be in the future.");
-        if (birth?.Earliest >= death?.Latest)
-            yield return Error("Birth date must be before death date.");
+        // The same day is allowed: a baby can die on the day they are born.
+        if (birth?.Earliest > death?.Latest)
+            yield return Error("Birth date can't be after the death date.");
     }
 
     public static IEnumerable<PlausibilityFinding> CheckPerson(LifeDates person, DateOnly today)
