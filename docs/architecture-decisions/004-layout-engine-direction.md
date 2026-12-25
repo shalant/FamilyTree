@@ -543,6 +543,47 @@ attaching couple lines (crossings 797, merged lines 669).
 Known gaps: someone with three or more partners still has one couple line running along another;
 a child of two people not recorded as a couple gets two lines that meet above them.
 
+## Drawing what was scored (2026-12-25, v5)
+
+Seen on the live tree under v4 the day six people were added: lines crossing all over the middle.
+The search had scored its arrangement at 2 crossings, but 9 were drawn. How many depended on who was
+focused: 1 to 8 on the same 60 people. Three steps after the search didn't use what it had scored:
+
+- **Bar heights** were chosen again with the real circle sizes, which depend on focus. A bar's
+  usual place moved by 5, and that could swap which of two bars went on top. This was the whole of the
+  live fault: fixing it alone takes that tree from 8 crossings to 1.
+- **Spacing** was solved again with those sizes, so blocks could collide that hadn't in the search.
+- **Mirroring** (the anchor's side on the left) reversed the rows and solved again, but the solver
+  isn't symmetrical, so the mirror image was a different drawing.
+
+Now everything but the circles themselves uses one size, and finished positions are mirrored. So
+clicking someone moves nobody and no line, and two relatives see the same tree or its mirror image
+(`DrawnAsScoredTests`; both fail on v4).
+
+**Both starting orders are now improved**, not only the better one, since single moves can't always
+get from one to the other. The second must win by 50 (`ClearlyBetter`): without that, adding one
+child flipped a tree between two arrangements about as good
+(`ChildlessHalfBrotherGainsAChild_NobodyIsRearranged`).
+
+| | v4 | v5 |
+|---|---|---|
+| Live tree, crossings (over all 60 people as focus) | 1 to 8 | 1 |
+| Live tree with each person left out in turn, mean crossings (measured just before the final tuning) | 5.1 | 1.2 |
+| Live tree, worst family off-centre | 780 | 399 |
+| 500 generated families, crossings | 600 | 573 |
+| lines through people / names | 180 / 187 | 171 / 185 |
+
+Cost: the search takes about twice as long, once per change to the family (Release build, 60 people:
+about 0.2 s to 0.6 s warm, 1.4 s to 2.0 s in a fresh process). After that the arrangement is remembered.
+
+Ratchet limits loosened by hand: v4's scores were for a drawing the search hadn't chosen, so some
+fixtures came out better by luck. `extreme` has 5 crossings (was 2) but 5 merged lines (8), 2 lines
+through people (3) and its worst family 600 off-centre (920); `realistic-ego-centred` has a family
+254 off-centre (155). Most of the rest is bars sitting 5 higher.
+
+Tried and dropped: shuffled starting orders (4 to 10 times the time, no fewer crossings on the live
+tree) and moving whole branches at once (a 1% better score on the generated families, nothing on the live tree).
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the
