@@ -75,6 +75,9 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int RelaxIterations = 60;
     private const int PolishIterations = 150;
 
+    // How many arrangements this instance has had to search for; the rest it remembered.
+    internal int Searches { get; private set; }
+
     public FamilyTreeLayout ComputeLayout(
         List<PersonDto> people,
         List<CoupleDto> couples,
@@ -120,7 +123,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
                 : DefaultSize;
 
         var side = LineageSides(g, anchorPersonId);
-        var key = ArrangementKey(g, layer, years, side);
+        var key = ArrangementKey(g, layer, years);
 
         // Each family tree is solved on its own, then they sit side by side.
         var x = new double[g.N];
@@ -129,7 +132,8 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
         double? previousEnd = null;
         foreach (var comp in components)
         {
-            var local = PlaceComponent(g, comp, layer, years, y, side, $"{key}/{componentOf[comp[0]]}");
+            var local = PlaceComponent(g, comp, layer, years, y, side, $"{key}/{componentOf[comp[0]]}", out var searched);
+            if (searched) Searches++;
             var minX = comp.Min(i => local[i]);
             if (previousEnd is { } end)
                 dividers.Add(new ComponentDivider((end + cursor) / 2, 0, canvasHeight));
@@ -1010,7 +1014,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
 
     private sealed record Family(List<int> Parents, List<int> Children);
 
-    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] side, string key)
+    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] side, string key, out bool searched)
     {
         var inComp = new HashSet<int>(comp);
 
@@ -1051,43 +1055,56 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
         // The arrangement (who stands left of whom) is remembered: the canvas asks for the layout
         // on every render, and the search takes far longer than the rest.
         Dictionary<int, List<int>> rows;
-        bool mirrored;
-        if (Arrangements.TryGetValue(key, out var known))
+        searched = !Arrangements.TryGetValue(key, out var known);
+        if (!searched)
         {
-            rows = known.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+            rows = known!.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
             for (var b = 0; b < blocks.Count; b++) blocks[b].Members = [.. known.Members[b]];
-            mirrored = known.Mirrored;
         }
         else
         {
             var judge = new DrawingJudge(g, comp, y, sizes);
-            (rows, mirrored) = OrderLayers(g, comp, blocks, blockOf, years, side, r => judge.Cost(solver.Solve(r)));
+            rows = OrderLayers(g, comp, blocks, blockOf, years, r => judge.Cost(solver.Solve(r)));
             if (Arrangements.Count >= ArrangementsKept) Arrangements.Clear();
-            Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())], mirrored);
+            Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
         }
 
         // The finished positions are mirrored, not the rows: solving the mirrored rows gave a
         // different drawing from the one that was scored.
         var x = solver.Solve(rows, straighten: true);
-        return mirrored ? [.. x.Select(v => -v)] : x;
+        return Mirrored(comp, rows, blocks, blockOf, side) ? [.. x.Select(v => -v)] : x;
     }
 
-    private sealed record Arrangement(Dictionary<int, int[]> Rows, int[][] Members, bool Mirrored);
+    private sealed record Arrangement(Dictionary<int, int[]> Rows, int[][] Members);
+
+    // The anchor's first parent's side goes on the left, as in the archived engine (Doug's
+    // mother's family left, his father's right). Worked out from the arrangement and not
+    // stored with it, so everyone signed in shares one search.
+    private static bool Mirrored(List<int> comp, Dictionary<int, List<int>> rows, List<Block> blocks, Dictionary<int, int> blockOf, int[] side)
+    {
+        double Pos(int m)
+        {
+            var bl = blocks[blockOf[m]];
+            var row = rows[bl.Layer];
+            return (row.IndexOf(blockOf[m]) + 0.5) / row.Count + (bl.Members.IndexOf(m) - (bl.Members.Count - 1) / 2.0) * 0.001;
+        }
+        return comp.Where(m => side[m] != 0).Sum(m => side[m] * (Pos(m) - 0.5)) < -1e-9;
+    }
 
     // Shared by every viewer (the engine is created per circuit). Holds positions in a list, no
     // names; emptied when full, since recomputing is only slow, never wrong.
     private const int ArrangementsKept = 200;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Arrangement> Arrangements = new();
 
-    // Everything the search reads, hashed: who is there (in canonical order), their layer, year,
-    // side and name width, and every link.
-    private static string ArrangementKey(Graph g, int[] layer, int[] years, int[] side)
+    // Everything the search reads, hashed: who is there (in canonical order), their layer, year
+    // and name width, and every link. Not who is focused or signed in: neither changes it.
+    private static string ArrangementKey(Graph g, int[] layer, int[] years)
     {
         var sb = new System.Text.StringBuilder();
         for (var i = 0; i < g.N; i++)
         {
             var p = g.People[i];
-            sb.Append(p.Id.ToString("N")).Append(' ').Append(layer[i]).Append(' ').Append(years[i]).Append(' ').Append(side[i])
+            sb.Append(p.Id.ToString("N")).Append(' ').Append(layer[i]).Append(' ').Append(years[i])
               .Append(' ').Append(p.FirstName.Length).Append(p.BirthDate is null ? 'u' : 'd');
             foreach (var list in new[] { g.Parents[i], g.Partners[i], g.Siblings[i] }) sb.Append('|').AppendJoin(',', list);
             sb.Append(';');
@@ -1126,8 +1143,8 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
     // the oldest families (keeps each family's descendants together), alternate barycentre
     // sweeps down and up, turning couples so each partner faces their own parents, then try
     // small changes one at a time. `cost` scores the drawing each order would give; the
-    // cheapest wins. Also says whether the finished drawing should be mirrored.
-    private static (Dictionary<int, List<int>> Rows, bool Mirrored) OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, int[] side, Func<Dictionary<int, List<int>>, double> cost)
+    // cheapest wins.
+    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, Func<Dictionary<int, List<int>>, double> cost)
     {
         var inComp = new HashSet<int>(comp);
         var rows = blocks.Select(b => b.Layer).Distinct().ToDictionary(l => l, _ => new List<int>());
@@ -1453,12 +1470,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
             if (best.Score < chosen.Score - ClearlyBetter) chosen = best;
         }
         Load(chosen);
-
-        // The anchor's first parent's side goes on the left, as in the archived engine
-        // (Doug's mother's family left, his father's right).
-        Reindex();
-        var lean = comp.Where(m => side[m] != 0).Sum(m => side[m] * (MPos(m) - 0.5));
-        return (rows, lean < -1e-9);
+        return rows;
     }
 
     // Which side of the anchor's family each person belongs to: -1 nearer the anchor's first

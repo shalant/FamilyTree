@@ -7,7 +7,8 @@
 - [x] Fixed leaves and hills jumping when the second loading screen replaced the first: it restarted the
       animations, and now carries on from where the first had got to.
 - [ ] Faster loads (measured by eye on the live site under v5: 10 s the first time after a deploy, 3 s after).
-      Ideas: share one layout search across everyone signed in; search in the background after a change.
+      Done 2026-12-25 (branch `perf/share-layout-search`): one search is shared by everyone signed in.
+      Still open: search in the background after a restart or a change.
 
 ---
 
