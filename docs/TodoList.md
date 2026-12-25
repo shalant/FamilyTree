@@ -43,6 +43,8 @@ Found live 2026-12-24 while a story was being written.
       before their first birthday reads "Lived less than a year" (or "a day") rather than "Lived 0".
 - [ ] Flaky test: `DeletedTabTests.RestoringOneRow_...` failed twice (2026-12-24) when other suites ran at
       the same time; it passes alone.
+- [ ] Flaky browser test: `ANewMothersChildren_...` (phone) timed out once on GitHub (2026-12-24, PR #219)
+      waiting for "Add … as someone new" after typing the second child. 16 of 16 local runs passed.
 - [x] Marriages (branch `feat/marriage-dates`): each spouse and former partner on the person form has a
       "When did they marry?" box. The person panel says when, and the GEDCOM export carries it.
 - [x] Life events (branch `feat/life-events`): see below.
