@@ -325,7 +325,8 @@ internal sealed class CasualUserSession
             < 74 => PlanEdit(tree, p, "changes gender", (dto, _) => { dto.Gender = TypedGender(s.Arg(1)); return $"to {dto.Gender?.ToString() ?? "blank"}"; }),
             < 81 => PlanDelete(tree, p),
             < 88 => deleted.Count == 0 ? null : PlanRestore(world, tree, deleted[s.Arg(1) % deleted.Count]),
-            < 93 => PlanLinkSibling(tree, live, p, s.Arg(1)),
+            < 90 => PlanLinkSibling(tree, live, p, s.Arg(1)),
+            < 93 => PlanLinkParent(tree, live, p, s.Arg(1)),
             < 96 => PlanWedding(s, tree, p),
             < 97 => PlanAddBetween(s, tree, live),
             < 98 => PlanWrongChild(tree, live, p),
@@ -516,6 +517,23 @@ internal sealed class CasualUserSession
                 return new Outcome(r.Success, r.Message);
             },
             already ? "[duplicate] already siblings" : null);
+    }
+
+    // The person form's "is also …'s child" tick: a parent link made on its own.
+    private Attempt PlanLinkParent(Tree tree, List<Guid> live, Guid p, int pick)
+    {
+        var others = live.Where(id => id != p).ToList();
+        if (others.Count == 0) return PlanEdit(tree, p, "saves without changing anything", (_, _) => "");
+        var child = others[pick % others.Count];
+        var already = tree.ParentLinks.Contains((p, child));
+        return new Attempt("link-parent", $"says {Label(child)} is also {Label(p)}'s child",
+            _ => { var t = tree.Clone(); t.ParentLinks.Add((p, child)); return t; },
+            async () =>
+            {
+                var r = await _relationships.CreateAsync(new RelationshipUpsertDto { PersonAId = p, PersonBId = child, Type = RelationshipType.Parent });
+                return new Outcome(r.Success, r.Message);
+            },
+            already ? "[duplicate] already their parent" : null);
     }
 
     // The person form's wedding date, set, changed or cleared on its own.
