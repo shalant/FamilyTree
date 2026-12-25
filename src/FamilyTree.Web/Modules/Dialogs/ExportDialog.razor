@@ -18,50 +18,66 @@
         <div style="display:flex; flex-direction:column; gap:20px; padding-top:4px;">
 
             @* ── Format ── *@
-            <MudSelect T="string" Label="Format" @bind-Value="_format"
-                       Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
-                <MudSelectItem Value="@("svg")">Visual (SVG) — scalable tree image</MudSelectItem>
-                <MudSelectItem Value="@("png")">Image (PNG) — easy to share snapshot</MudSelectItem>
-                <MudSelectItem Value="@("json")">JSON — structured data, all fields</MudSelectItem>
-                <MudSelectItem Value="@("csv")">CSV — spreadsheet-friendly</MudSelectItem>
-            </MudSelect>
+            <div>
+                <div class="ft-field-label">Format</div>
+                <MudSelect T="string" @bind-Value="_format"
+                           Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                           aria-label="Format">
+                    <MudSelectItem Value="@("svg")">Visual (SVG) — scalable tree image</MudSelectItem>
+                    <MudSelectItem Value="@("png")">Image (PNG) — easy to share snapshot</MudSelectItem>
+                    <MudSelectItem Value="@("json")">JSON — structured data, all fields</MudSelectItem>
+                    <MudSelectItem Value="@("csv")">CSV — spreadsheet-friendly</MudSelectItem>
+                </MudSelect>
+            </div>
 
             @* ── Visual style & theme (svg/png only) ── *@
             @if (_format is "svg" or "png")
             {
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-                    <MudSelect T="SvgStyle" Label="Style" @bind-Value="_style"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
-                        <MudSelectItem Value="SvgStyle.Classic">Classic</MudSelectItem>
-                        <MudSelectItem Value="SvgStyle.Minimal">Minimal</MudSelectItem>
-                        <MudSelectItem Value="SvgStyle.Dark">Dark</MudSelectItem>
-                    </MudSelect>
-                    <MudSelect T="SvgColorTheme" Label="Color theme" @bind-Value="_theme"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
-                        <MudSelectItem Value="SvgColorTheme.Forest">Forest</MudSelectItem>
-                        <MudSelectItem Value="SvgColorTheme.Ocean">Ocean</MudSelectItem>
-                        <MudSelectItem Value="SvgColorTheme.Sepia">Sepia</MudSelectItem>
-                        <MudSelectItem Value="SvgColorTheme.Mono">Mono</MudSelectItem>
-                    </MudSelect>
+                    <div>
+                        <div class="ft-field-label">Style</div>
+                        <MudSelect T="SvgStyle" @bind-Value="_style"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                   aria-label="Style">
+                            <MudSelectItem Value="SvgStyle.Classic">Classic</MudSelectItem>
+                            <MudSelectItem Value="SvgStyle.Minimal">Minimal</MudSelectItem>
+                            <MudSelectItem Value="SvgStyle.Dark">Dark</MudSelectItem>
+                        </MudSelect>
+                    </div>
+                    <div>
+                        <div class="ft-field-label">Color theme</div>
+                        <MudSelect T="SvgColorTheme" @bind-Value="_theme"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                   aria-label="Color theme">
+                            <MudSelectItem Value="SvgColorTheme.Forest">Forest</MudSelectItem>
+                            <MudSelectItem Value="SvgColorTheme.Ocean">Ocean</MudSelectItem>
+                            <MudSelectItem Value="SvgColorTheme.Sepia">Sepia</MudSelectItem>
+                            <MudSelectItem Value="SvgColorTheme.Mono">Mono</MudSelectItem>
+                        </MudSelect>
+                    </div>
                 </div>
             }
 
             @* ── Scope ── *@
-            <MudSelect T="string" Label="Scope" @bind-Value="_scope"
-                       Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
-                <MudSelectItem Value="@("all")">
-                    Full tree — @People.Count @(People.Count == 1 ? "person" : "people")
-                </MudSelectItem>
-                <MudSelectItem Value="@("immediate")" Disabled="@(FocusPerson == null)">
-                    @(FocusPerson != null ? $"{FocusPerson.FirstName}'s immediate family" : "Immediate family (no focus set)")
-                </MudSelectItem>
-                <MudSelectItem Value="@("ancestors")" Disabled="@(FocusPerson == null)">
-                    @(FocusPerson != null ? $"Ancestors of {FocusPerson.FirstName}" : "Ancestors (no focus set)")
-                </MudSelectItem>
-                <MudSelectItem Value="@("descendants")" Disabled="@(FocusPerson == null)">
-                    @(FocusPerson != null ? $"Descendants of {FocusPerson.FirstName}" : "Descendants (no focus set)")
-                </MudSelectItem>
-            </MudSelect>
+            <div>
+                <div class="ft-field-label">Scope</div>
+                <MudSelect T="string" @bind-Value="_scope"
+                           Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                           aria-label="Scope">
+                    <MudSelectItem Value="@("all")">
+                        Full tree — @People.Count @(People.Count == 1 ? "person" : "people")
+                    </MudSelectItem>
+                    <MudSelectItem Value="@("immediate")" Disabled="@(FocusPerson == null)">
+                        @(FocusPerson != null ? $"{FocusPerson.FirstName}'s immediate family" : "Immediate family (no focus set)")
+                    </MudSelectItem>
+                    <MudSelectItem Value="@("ancestors")" Disabled="@(FocusPerson == null)">
+                        @(FocusPerson != null ? $"Ancestors of {FocusPerson.FirstName}" : "Ancestors (no focus set)")
+                    </MudSelectItem>
+                    <MudSelectItem Value="@("descendants")" Disabled="@(FocusPerson == null)">
+                        @(FocusPerson != null ? $"Descendants of {FocusPerson.FirstName}" : "Descendants (no focus set)")
+                    </MudSelectItem>
+                </MudSelect>
+            </div>
 
             @* ── Degrees of separation (only when focus person is set) ── *@
             @if (FocusPerson != null)

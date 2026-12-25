@@ -2,15 +2,17 @@
 
 ---
 
-## Form boxes and story people (asked 2026-12-25, next)
+## Form boxes and story people (2026-12-25, branch `feat/field-titles-story-people`)
 
-- [ ] No more outlined boxes with the label set into a broken border. Every box, dropdowns too, has its title
-      above a complete rectangle, with a placeholder inside: use `ft-field-label` + `Placeholder` (keep an
-      `aria-label`), never MudBlazor's `Label`, across the app, with a test that keeps it so. Add the rule to
-      `career-development/docs/UI_CONVENTIONS.md`.
-- [ ] Edit story cannot add people when the story is about someone not on the tree (a typed name, no
-      `PersonId`): `AlsoAboutPicker` and "Tag people" are hidden then. Let the editor choose who the story is
-      about (`StoryService.LinkToPersonAsync` checks who may) and then tag others.
+- [x] Every box, dropdowns too, is a complete rectangle with its title above it and an example inside. None
+      uses MudBlazor's `Label`, which sits in a gap cut in the border. `FieldTitleTests` keeps it so, and every
+      box now has a name for screen readers.
+- [x] Edit story can say who a story about a typed name is about, and tag others in the same save. "Tag people"
+      on the story's page does it too. A story already about someone can't be moved to someone else.
+- [x] Fixed on the way: the "Drag to explore the tree" hint sat on top of dialogs, and on a phone covered the
+      life event form's Save.
+- [x] Fixed on the way: the Records tab listed the document groups ("Vital records", "Immigration"…) on the page
+      under the dropdown.
 
 ---
 

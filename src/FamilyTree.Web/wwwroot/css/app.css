@@ -2780,7 +2780,7 @@ img.ft-photo { color: transparent; font-size: 0; }
     left: 50%;
     bottom: 5.5rem;
     transform: translateX(-50%);
-    z-index: 9000;
+    z-index: 1300; /* above the toolbar and hero card, below dialogs (1400): at 9000 it covered a form's Save on a phone */
     display: flex;
     align-items: center;
     gap: 12px;

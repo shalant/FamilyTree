@@ -34,12 +34,15 @@
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="ft-people-actions">
             <MudTextField @bind-Value="_search"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
                           Placeholder="Search by name or place…"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
                           Immediate="true"
                           Style="min-width:220px;"
-                          Class="search-field" />
+                          Class="search-field"
+                          aria-label="Search by name or place" />
             <MudToggleGroup T="string" @bind-Value="_statusFilter"
                             SelectionMode="SelectionMode.SingleSelection"
                             Style="height:36px;">

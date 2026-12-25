@@ -62,7 +62,7 @@
                     else if (_stage == Stage.PickSubjectPerson)
                     {
                         <MudSelect T="Guid?" Placeholder="Select a person…" Variant="Variant.Outlined"
-                                   @bind-Value="_subjectPersonId" Dense="true">
+                                   @bind-Value="_subjectPersonId" Dense="true" aria-label="@CurrentQuestion">
                             @foreach (var p in _treePersons.OrderBy(x => x.FullName))
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
@@ -80,7 +80,7 @@
                     else if (_stage == Stage.PickSubjectConnection)
                     {
                         <MudSelect T="Guid?" Placeholder="Select a person…" Variant="Variant.Outlined"
-                                   @bind-Value="_connectionPersonId" Dense="true">
+                                   @bind-Value="_connectionPersonId" Dense="true" aria-label="@CurrentQuestion">
                             @foreach (var p in _treePersons.OrderBy(x => x.FullName))
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
@@ -90,7 +90,7 @@
                     else if (_stage == Stage.SubjectRelationToConnection)
                     {
                         <MudSelect T="string" Placeholder="Select a relationship…" Variant="Variant.Outlined"
-                                   @bind-Value="_subjectRelationToken" Dense="true">
+                                   @bind-Value="_subjectRelationToken" Dense="true" aria-label="@CurrentQuestion">
                             <MudSelectItem Value="@("ParentOfConnected")">@($"{StorySubjectName} is their parent")</MudSelectItem>
                             <MudSelectItem Value="@("ChildOfConnected")">@($"{StorySubjectName} is their child")</MudSelectItem>
                             <MudSelectItem Value="@("Spouse")">They're spouses</MudSelectItem>
@@ -101,7 +101,7 @@
                     else if (_stage == Stage.ConfirmSubjectDuplicate)
                     {
                         <MudSelect T="Guid?" Placeholder="Select…" Variant="Variant.Outlined"
-                                   @bind-Value="_duplicateChoice" Dense="true">
+                                   @bind-Value="_duplicateChoice" Dense="true" aria-label="@CurrentQuestion">
                             @foreach (var p in _duplicateMatches)
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName@(p.BirthDate.HasValue ? $" (b. {p.BirthDate.Value.Year})" : "")</MudSelectItem>
@@ -112,7 +112,7 @@
                     else if (_stage == Stage.UserRelationToSubject)
                     {
                         <MudSelect T="string" Placeholder="Select a relationship…" Variant="Variant.Outlined"
-                                   @bind-Value="_userRelationToken" Dense="true">
+                                   @bind-Value="_userRelationToken" Dense="true" aria-label="@CurrentQuestion">
                             <MudSelectItem Value="@("ChildOfConnected")">@($"{StorySubjectName} is my parent")</MudSelectItem>
                             <MudSelectItem Value="@("ParentOfConnected")">I'm their parent</MudSelectItem>
                             <MudSelectItem Value="@("Spouse")">We're spouses</MudSelectItem>
@@ -159,7 +159,7 @@
                         @* Only people who could be signing up: not someone else's account, and not
                            someone who has died, since the choice gives the right to edit that record. *@
                         <MudSelect T="Guid?" Placeholder="Select a person…" Variant="Variant.Outlined"
-                                   @bind-Value="_selectedPerson" Dense="true">
+                                   @bind-Value="_selectedPerson" Dense="true" aria-label="@CurrentQuestion">
                             @foreach (var p in CouldBeMe.OrderBy(x => x.FullName))
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
@@ -178,7 +178,7 @@
                     else if (_stage == Stage.PickUserConnection)
                     {
                         <MudSelect T="Guid?" Placeholder="Select a person…" Variant="Variant.Outlined"
-                                   @bind-Value="_connectionPersonId" Dense="true">
+                                   @bind-Value="_connectionPersonId" Dense="true" aria-label="@CurrentQuestion">
                             @foreach (var p in _treePersons.OrderBy(x => x.FullName))
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
@@ -188,7 +188,7 @@
                     else if (_stage == Stage.UserRelationToConnection)
                     {
                         <MudSelect T="string" Placeholder="Select a relationship…" Variant="Variant.Outlined"
-                                   @bind-Value="_userRelationToken" Dense="true">
+                                   @bind-Value="_userRelationToken" Dense="true" aria-label="@CurrentQuestion">
                             <MudSelectItem Value="@("ChildOfConnected")">They're my parent</MudSelectItem>
                             <MudSelectItem Value="@("ParentOfConnected")">I'm their parent</MudSelectItem>
                             <MudSelectItem Value="@("Spouse")">They're my spouse</MudSelectItem>
@@ -199,7 +199,7 @@
                     else if (_stage == Stage.ConfirmUserDuplicate)
                     {
                         <MudSelect T="Guid?" Placeholder="Select…" Variant="Variant.Outlined"
-                                   @bind-Value="_duplicateChoice" Dense="true">
+                                   @bind-Value="_duplicateChoice" Dense="true" aria-label="@CurrentQuestion">
                             @foreach (var p in _duplicateMatches)
                             {
                                 <MudSelectItem Value="@((Guid?)p.Id)">@p.FullName@(p.BirthDate.HasValue ? $" (b. {p.BirthDate.Value.Year})" : "")</MudSelectItem>

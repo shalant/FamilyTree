@@ -7,10 +7,10 @@
 <MudDialog>
     <DialogContent>
         <div class="ft-field-label">First name <span class="ft-required">*</span></div>
-        <MudTextField @bind-Value="_first" @bind-Value:after="Changed" Immediate="true" AutoFocus="true" MaxLength="100"
+        <MudTextField @bind-Value="_first" Placeholder="e.g. Margaret" @bind-Value:after="Changed" Immediate="true" AutoFocus="true" MaxLength="100"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" aria-label="First name" />
         <div class="ft-field-label">Last name <span class="ft-required">*</span></div>
-        <MudTextField @bind-Value="_last" @bind-Value:after="Changed" Immediate="true" MaxLength="100"
+        <MudTextField @bind-Value="_last" Placeholder="e.g. Rosenberg" @bind-Value:after="Changed" Immediate="true" MaxLength="100"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" aria-label="Last name" />
         <div class="ft-field-label">Born (optional)</div>
         <KnownDateField @ref="_bornField" Label="Date of birth" @bind-Value="_born" />
@@ -25,8 +25,9 @@
             else
             {
                 <PersonChip Person="_relative" OnRemove="@(() => _relative = null)" />
+                <div class="ft-field-label mt-2">How are they related?</div>
                 <MudSelect T="Relation?" @bind-Value="_relation" @bind-Value:after="@(() => _error = null)" Placeholder="Choose how"
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" aria-label="How they are related">
+                           Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="How are they related?">
                     @foreach (var (value, words) in Relations)
                     {
                         <MudSelectItem T="Relation?" Value="value">@words @_relative.FirstName</MudSelectItem>

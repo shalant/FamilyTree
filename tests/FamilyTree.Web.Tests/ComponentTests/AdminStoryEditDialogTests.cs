@@ -1,6 +1,7 @@
 using Bunit;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared;
+using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Story;
 using FamilyTree.Web.Modules.Components;
 using FluentAssertions;
@@ -23,7 +24,7 @@ public class AdminStoryEditDialogTests : ComponentTestBase
         Services.AddSingleton<IStoryService>(_stories);
     }
 
-    private async Task<(IRenderedComponent<MudDialogProvider> Provider, Task<DialogResult?> Result)> OpenAsync()
+    private async Task<(IRenderedComponent<MudDialogProvider> Provider, Task<DialogResult?> Result)> OpenAsync(List<PersonDto>? people = null)
     {
         var provider = RenderComponent<MudDialogProvider>();
         RenderComponent<MudPopoverProvider>();
@@ -33,6 +34,8 @@ public class AdminStoryEditDialogTests : ComponentTestBase
             { d => d.StoryId, StoryId },
             { d => d.InitialTitle, "A title" },
             { d => d.InitialBody, "A memory" },
+            { d => d.TypedName, "Jacob" },
+            { d => d.People, people ?? [] },
         };
         var reference = await provider.InvokeAsync(() => dialogs.ShowAsync<AdminStoryEditDialog>("Edit story", parameters));
         return (provider, reference.Result);
@@ -71,6 +74,25 @@ public class AdminStoryEditDialogTests : ComponentTestBase
         _stories.Deleted.Should().BeEmpty();
     }
 
+    // Found live 2026-12-25: a story about a typed name offered no way to add anyone.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task StoryAboutATypedName_CanBePutOnSomeone_AndThenOthersAdded()
+    {
+        var jacob = new PersonDto { Id = Guid.NewGuid(), FirstName = "Jacob", LastName = "Stone" };
+        var rose = new PersonDto { Id = Guid.NewGuid(), FirstName = "Rose", LastName = "Garden" };
+        var (provider, _) = await OpenAsync([jacob, rose]);
+        provider.Markup.Should().Contain("Jacob isn't linked to anyone on the tree");
+        provider.FindComponents<AlsoAboutPicker>().Should().BeEmpty("nobody else can be tagged until it is about someone");
+
+        await provider.InvokeAsync(() => provider.FindComponent<PersonPicker>().Instance.OnPicked.InvokeAsync(jacob));
+        await provider.InvokeAsync(() => provider.FindComponent<AlsoAboutPicker>().FindComponent<PersonPicker>().Instance.OnPicked.InvokeAsync(rose));
+        await ClickAsync(provider.FindAll("button").First(b => b.TextContent.Trim() == "Save"));
+
+        _stories.Updated!.PersonId.Should().Be(jacob.Id);
+        _stories.Updated.AlsoAboutIds.Should().Equal(rose.Id);
+    }
+
     private sealed class RecordingStoryService : IStoryService
     {
         public List<Guid> Deleted { get; } = [];
@@ -88,7 +110,13 @@ public class AdminStoryEditDialogTests : ComponentTestBase
         public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<StoryDto>> CreateAsync(StoryUpsertDto dto, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default) => throw new NotImplementedException();
+        public StoryUpsertDto? Updated { get; private set; }
+
+        public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default)
+        {
+            Updated = dto;
+            return Task.FromResult(ServiceResponse<StoryDto>.Ok(new StoryDto { Id = id }));
+        }
         public Task<ServiceResponse<List<StoryDto>>> GetUnlinkedAsync(CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<List<StoryDto>>> GetByAuthorEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<StoryDto?>> GetPendingLinkingSubjectAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();

@@ -63,14 +63,16 @@
                       InputType="InputType.Email"
                       Variant="Variant.Outlined"
                       Margin="Margin.Dense"
-                      Class="mb-3" />
+                      Class="mb-3"
+                      aria-label="Their email address" />
 
         <div class="ft-field-label">Personal note <span style="opacity:0.6;">(optional)</span></div>
         <MudTextField @bind-Value="_note"
                       Placeholder="A line or two about why you're asking..."
                       Variant="Variant.Outlined"
                       Lines="3"
-                      MaxLength="1000" />
+                      MaxLength="1000"
+                      aria-label="Personal note (optional)" />
 
         @if (!string.IsNullOrWhiteSpace(_error))
         {

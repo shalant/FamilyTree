@@ -45,10 +45,17 @@
             </div>
             <div class="ft-story-body">@Body(people)</div>
         </article>
-        @if (CanEdit && _story.PersonId is not null)
+        @if (CanEdit)
         {
             <div class="ft-story-tags">
-                @if (_tagging)
+                @if (_tagging && _story.PersonId is null)
+                {
+                    <div class="ft-field-label">Who is this story about?</div>
+                    <PersonPicker Label="Who is this story about?" Drafts="_drafts" AskRelation="true"
+                                  People="_people.Values.ToList()" Everyone="_people.Values.ToList()" OnPicked="@(p => SaveAsync(p.Id))" />
+                    <div class="ft-draft-note">@StoryWords.NotOnTheTree(_story) isn't linked to anyone on the tree. Choose them first, then tag others.</div>
+                }
+                else if (_tagging)
                 {
                     <AlsoAboutPicker Label="Who else is in this story?" People="_people.Values.ToList()" Drafts="_drafts"
                                      MainPersonId="_story.PersonId" Value="_story.AlsoAboutIds" ValueChanged="SaveTags" />
@@ -98,17 +105,24 @@
         }
     };
 
-    // Each tag is saved as it is made: there is no form here to press Save on.
-    private async Task SaveTags(List<Guid> ids)
+    private Task SaveTags(List<Guid> ids)
     {
         _story!.AlsoAboutIds = ids;   // so a second pick made while this one saves adds to it
+        return SaveAsync(null);
+    }
+
+    // Each choice is saved as it is made: there is no form here to press Save on. about is who the story
+    // is about, for one that wasn't about anyone on the tree.
+    private async Task SaveAsync(Guid? about)
+    {
         await _saving.WaitAsync();
         try
         {
-            var wanted = _story.AlsoAboutIds.ToList();
-            var failure = await _drafts.SaveAsync(PersonService, wanted, (draft, saved) =>
+            var wanted = _story!.AlsoAboutIds.ToList();
+            var failure = await _drafts.SaveAsync(PersonService, about is { } a ? [a, .. wanted] : wanted, (draft, saved) =>
             {
-                wanted[wanted.IndexOf(draft)] = saved;
+                if (about == draft) about = saved;
+                if (wanted.IndexOf(draft) is >= 0 and var i) wanted[i] = saved;
                 _story.AlsoAboutIds = [.. _story.AlsoAboutIds.Select(id => id == draft ? saved : id)];
             });
             if (failure is null)
@@ -118,6 +132,7 @@
                 var result = latest.Success
                     ? await StoryService.UpdateAsync(Id, new StoryUpsertDto
                     {
+                        PersonId = about,
                         Title = latest.Data!.Title,
                         Body = latest.Data.Body,
                         EventId = latest.Data.EventId,
@@ -127,7 +142,7 @@
                 if (!result.Success) failure = result.Message;
             }
 
-            if (failure is null) Toast.Success("Tags saved");
+            if (failure is null) Toast.Success(about is null ? "Tags saved" : "Saved who the story is about");
             else Toast.Error(failure);
 
             var people = await PersonService.GetAllAsync();
@@ -171,6 +186,7 @@
             { d => d.InitialTitle, _story.Title },
             { d => d.InitialBody, _story.Body },
             { d => d.PersonId, _story.PersonId },
+            { d => d.TypedName, StoryWords.NotOnTheTree(_story) },
             { d => d.People, _people.Values.ToList() },
             { d => d.InitialAlsoAbout, _story.AlsoAboutIds },
         }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });

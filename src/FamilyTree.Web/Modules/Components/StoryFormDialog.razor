@@ -30,7 +30,8 @@
                               Placeholder="Type their name"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              Class="mb-3" />
+                              Class="mb-3"
+                              aria-label="Their name" />
             }
             else
             {
@@ -56,21 +57,23 @@
             <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@UntaggableMessage</MudAlert>
         }
 
+        <div class="ft-field-label">Title</div>
         <MudTextField @bind-Value="_dto.Title"
-                       Label="Title"
                        Placeholder="Her years in Cleveland"
                        MaxLength="300"
                        Immediate="true"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
-                       Class="mb-3" />
+                       Class="mb-3"
+                       aria-label="Title" />
+        <div class="ft-field-label">Story</div>
         <MudTextField @bind-Value="_dto.Body"
-                       Label="Story"
                        Placeholder="Share what you remember..."
                        Lines="8"
                        MaxLength="10000"
                        Variant="Variant.Outlined"
-                       Immediate="true" />
+                       Immediate="true"
+                       aria-label="Story" />
         @if (!string.IsNullOrWhiteSpace(_error))
         {
             <MudAlert Severity="Severity.Error" Class="mt-3" Dense="true">@_error</MudAlert>

@@ -912,6 +912,9 @@ public class CrossTenantMatrixTests
             var r = await svc.UpdateAsync(id, new StoryUpsertDto { Title = "pwned", Body = "pwned" });
             r.Success.Should().BeFalse($"story {id} belongs to family B");
         }
+        // Choosing who a typed-name story is about must not reach across either (2026-12-25).
+        (await svc.UpdateAsync(w.StoryBUnlinked, new StoryUpsertDto { PersonId = w.A1, Title = "pwned", Body = "pwned" })).Success.Should().BeFalse();
+        (await svc.UpdateAsync(w.StoryAUnlinked, new StoryUpsertDto { PersonId = w.B1, Title = "pwned", Body = "pwned" })).Success.Should().BeFalse();
         (await Read(w, ctx => ctx.Stories.AnyAsync(s => s.Title == "pwned"))).Should().BeFalse();
     }
 

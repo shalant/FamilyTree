@@ -82,7 +82,8 @@
                           InputType="InputType.Email"
                           Margin="Margin.Dense"
                           Immediate="true"
-                          Class="mb-3" />
+                          Class="mb-3"
+                          aria-label="Email" />
 
             <div class="ft-field-label">Password</div>
             <MudTextField @bind-Value="_password"
@@ -90,7 +91,8 @@
                           Variant="Variant.Outlined"
                           InputType="InputType.Password"
                           Margin="Margin.Dense"
-                          Immediate="true" />
+                          Immediate="true"
+                          aria-label="Password" />
 
             <div class="auth-forgot">
                 <a href="/forgot-password">Forgot password?</a>

@@ -145,6 +145,20 @@ public sealed class TestDataSeeder(string connectionString)
         return user.Id;
     }
 
+    // Written about a typed name, so it isn't linked to anyone on the tree.
+    public async Task<Guid> CreateUnlinkedStoryAsync(Guid authorId, string typedName, string title, string body)
+    {
+        await using var db = NewContext();
+        var story = new Story
+        {
+            Id = Guid.NewGuid(), AuthorId = authorId, UnlinkedPersonName = typedName,
+            Title = title, Body = body, IsApproved = true, CreatedAt = DateTime.UtcNow,
+        };
+        db.Stories.Add(story);
+        await db.SaveChangesAsync();
+        return story.Id;
+    }
+
     public async Task CreateStoryAsync(Guid personId, string title, string body)
     {
         await using var db = NewContext();

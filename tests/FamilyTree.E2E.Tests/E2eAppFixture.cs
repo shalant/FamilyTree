@@ -23,7 +23,9 @@ public class E2eAppFixture : IAsyncLifetime
     /// </summary>
     protected virtual string RegistrationMode => "Open";
 
-    private const int Port = 44777;
+    // E2E_Port, with E2E_ConnectionString naming another database, lets several collections run at once
+    // in processes of their own; within one process they still take turns.
+    private static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("E2E_Port"), out var port) ? port : 44777;
     public string BaseUrl { get; } = $"https://localhost:{Port}";
     public string ConnectionString { get; private set; } = "";
 
