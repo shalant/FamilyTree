@@ -5,6 +5,7 @@ using FamilyTree.Shared.Enums;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -19,9 +20,9 @@ namespace FamilyTree.Core.Tests;
 public class AuthServiceTreeLinkingTests
 {
     private static (AuthService service, TestDbContextFactory factory, UserManager<AppUser> userManager) CreateSut(
-        string? registrationMode = "Open")
+        string? registrationMode = "Open", TestDbContextFactory? database = null)
     {
-        var factory = new TestDbContextFactory();
+        var factory = database ?? new TestDbContextFactory();
         var userManager = TestUserManagerFactory.Create(factory);
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -55,6 +56,66 @@ public class AuthServiceTreeLinkingTests
         await using var ctx = factory.CreateDbContext();
         ctx.UserFamilies.Add(new UserFamily { UserId = userId, FamilyId = familyId ?? TestFamilyId, Role = "Member", JoinedAt = DateTime.UtcNow });
         await ctx.SaveChangesAsync();
+    }
+
+    // Until 2026-12-25 these were saved one after another, so a failure partway left someone
+    // on the tree with no link to anyone, and the account pointing at them.
+    [Theory]
+    [Trait("Category", "Regression")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddingSomeoneAtSignUp_WhenTheLinkCannotBeSaved_AddsNobody(bool forTheAccount)
+    {
+        var database = new TestDbContextFactory(new RefuseRelationships());
+        var (service, factory, userManager) = CreateSut(database: database);
+        var user = await CreateExistingUserAsync(userManager, "willa@example.com");
+        await PutInFamilyAsync(factory, user.Id);
+        var relative = new Person { Id = Guid.NewGuid(), FirstName = "Ada", LastName = "Stone", FamilyId = TestFamilyId };
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.People.Add(relative);
+            await ctx.SaveChangesAsync();
+        }
+
+        var succeeded = forTheAccount
+            ? (await service.LinkUserToTreeAsync(user.Id, null, "Willa", "Stone", relative.Id, "ChildOfConnected")).Success
+            : (await service.CreateUnlinkedPersonAsync("Bill", "Stone", relative.Id, "ChildOfConnected", user.Id)).Success;
+
+        succeeded.Should().BeFalse();
+        await using var after = factory.CreateDbContext();
+        after.People.Select(p => p.FirstName).Should().Equal("Ada");
+        after.Users.Single().PersonId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AddingYourselfAtSignUp_IsRecordedInTheAuditLog_ByName()
+    {
+        var (service, factory, userManager) = CreateSut();
+        var user = await CreateExistingUserAsync(userManager, "willa@example.com");
+        await PutInFamilyAsync(factory, user.Id);
+        var relative = new Person { Id = Guid.NewGuid(), FirstName = "Ada", LastName = "Stone", FamilyId = TestFamilyId };
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.People.Add(relative);
+            await ctx.SaveChangesAsync();
+        }
+
+        var result = await service.LinkUserToTreeAsync(user.Id, null, "Willa", "Stone", relative.Id, "ChildOfConnected");
+
+        result.Success.Should().BeTrue(result.Message);
+        await using var after = factory.CreateDbContext();
+        var entry = after.AuditLogs.Single();
+        AuditChanges.Lines(entry.OldValue, entry.NewValue)
+            .Should().Contain("Ada Stone parent of Willa Stone: (none) → added");
+    }
+
+    private sealed class RefuseRelationships : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData data, InterceptionResult<int> result, CancellationToken ct = default) =>
+            data.Context!.ChangeTracker.Entries<Relationship>().Any(e => e.State == EntityState.Added)
+                ? throw new DbUpdateException("The link could not be saved.")
+                : base.SavingChangesAsync(data, result, ct);
     }
 
     [Fact]

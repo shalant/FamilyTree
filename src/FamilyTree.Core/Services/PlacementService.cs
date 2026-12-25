@@ -132,6 +132,5 @@ public class PlacementService(
         foreach (var r in await ctx.PlacementRequests.IgnoreQueryFilters()
                      .Where(r => r.UserId == userId && r.ResolvedAt == null && r.SubjectName == null).ToListAsync())
             r.ResolvedAt = DateTime.UtcNow;
-        await ctx.SaveChangesAsync();
     }
 }

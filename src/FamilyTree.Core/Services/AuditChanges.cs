@@ -44,6 +44,8 @@ public static class AuditChanges
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.FirstName, p.LastName })
             .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}".Trim(), ct);
+        // Someone added in this same save isn't in the database yet.
+        foreach (var p in ctx.People.Local) names.TryAdd(p.Id, $"{p.FirstName} {p.LastName}".Trim());
         string Name(Guid id) => names.TryGetValue(id, out var n) ? n : id.ToString()[..8];
 
         var oldValues = new SortedDictionary<string, string>(StringComparer.Ordinal);

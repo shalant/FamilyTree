@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared;
@@ -267,6 +268,7 @@ public class AuthService(
             {
                 await using var ctx = await dbFactory.CreateDbContextAsync();
                 await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+                await ctx.SaveChangesAsync();
             }
             return ServiceResponse.Ok();
         }
@@ -842,10 +844,10 @@ public class AuthService(
                     return ServiceResponse<Guid?>.Fail(
                         $"{existingPerson.FirstName} {existingPerson.LastName} is already linked to another account.");
 
-                user.PersonId = personId.Value;
-                var result = await userManager.UpdateAsync(user);
-                if (!result.Succeeded) return ServiceResponse<Guid?>.Fail(result.Errors.First().Description);
-                await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+                await LinkAccountAsync(ctx, user, personId.Value);
+                Audit(ctx, "Update", "User", userId, userId, newValue: JsonSerializer.Serialize(new Dictionary<string, string>
+                    { ["Account linked to"] = $"{existingPerson.FirstName} {existingPerson.LastName}".Trim() }));
+                await ctx.SaveChangesAsync();
                 return ServiceResponse<Guid?>.Ok(personId.Value);
             }
 
@@ -872,13 +874,9 @@ public class AuthService(
                 CreatedBy = userId,
             };
 
+            // The person, the link to them and the account are saved together, so a failure
+            // can't leave someone on the tree with no link.
             ctx.People.Add(newPerson);
-            await ctx.SaveChangesAsync();
-
-            user.PersonId = newPerson.Id;
-            var updateResult = await userManager.UpdateAsync(user);
-            if (!updateResult.Succeeded)
-                return ServiceResponse<Guid?>.Fail(updateResult.Errors.First().Description);
 
             var (personAId, personBId, finalType) =
                 ResolveRelationshipDirection(newPerson.Id, connectedPersonId.Value, relationshipType);
@@ -892,8 +890,8 @@ public class AuthService(
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = userId,
             });
-            await ctx.SaveChangesAsync();
-            await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+            await LinkAccountAsync(ctx, user, newPerson.Id);
+            await SaveNewPersonAsync(ctx, newPerson.Id, userId);
             TellOwnerAdded(newPerson, connectedPerson, relationshipType, "signed up and was added");
 
             return ServiceResponse<Guid?>.Ok(newPerson.Id);
@@ -961,7 +959,6 @@ public class AuthService(
             };
 
             ctx.People.Add(newPerson);
-            await ctx.SaveChangesAsync();
 
             var (personAId, personBId, finalType) =
                 ResolveRelationshipDirection(newPerson.Id, connectedPersonId, relationshipType);
@@ -975,7 +972,7 @@ public class AuthService(
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = createdByUserId,
             });
-            await ctx.SaveChangesAsync();
+            await SaveNewPersonAsync(ctx, newPerson.Id, createdByUserId);
             TellOwnerAdded(newPerson, connectedPerson, relationshipType, "was added by someone signing up,");
 
             return ServiceResponse<Guid>.Ok(newPerson.Id);
@@ -986,6 +983,37 @@ public class AuthService(
             return ServiceResponse<Guid>.Fail("Failed to create unlinked person.");
         }
     }
+
+    // Changes the account through the caller's context, so it is saved with everything else.
+    // The caller saves.
+    private static async Task LinkAccountAsync(AppDbContext ctx, AppUser user, Guid personId)
+    {
+        var account = await ctx.Users.FirstAsync(u => u.Id == user.Id);
+        account.PersonId = personId;
+        // UserManager keeps its own copy of the account; a later save from it must not undo the link.
+        user.PersonId = personId;
+        await PlacementService.ResolveForLinkedUserAsync(ctx, user.Id);
+    }
+
+    private static async Task SaveNewPersonAsync(AppDbContext ctx, Guid personId, Guid userId)
+    {
+        var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx);
+        Audit(ctx, "Create", "Person", personId, userId, oldValue, newValue);
+        await ctx.SaveChangesAsync();
+    }
+
+    private static void Audit(AppDbContext ctx, string action, string entityType, Guid entityId, Guid userId,
+        string? oldValue = null, string? newValue = null) =>
+        ctx.AuditLogs.Add(new AuditLog
+        {
+            Action = action,
+            EntityType = entityType,
+            EntityId = entityId,
+            UserId = userId,
+            OldValue = oldValue,
+            NewValue = newValue,
+            Timestamp = DateTime.UtcNow,
+        });
 
     // One current marriage at a time, as PersonService and RelationshipService keep. Checked before
     // anyone is created. Until 2026-12-24 sign-up skipped it and could give someone a second spouse.
