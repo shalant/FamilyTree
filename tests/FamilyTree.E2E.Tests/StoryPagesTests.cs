@@ -3,7 +3,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace FamilyTree.E2E.Tests;
 
-// Four sign-ins, of the five one app process allows: a fifth test here is the last that fits.
+// Five sign-ins, all that one app process allows: another test here needs its own collection.
 [Collection("E2E-Stories")]
 public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture)
 {
@@ -97,9 +97,9 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         // Someone else in it, who is new to the tree.
         await boxes.First.ClickAsync();
         await page.GetByText("Add someone new", new() { Exact = true }).ClickAsync();
-        await Expect(page.GetByLabel("First name")).ToBeVisibleAsync();
-        await page.GetByLabel("First name").FillAsync("Nina");
-        await page.GetByLabel("Last name").FillAsync("Stone");
+        await Expect(Dialog(page).GetByLabel("First name")).ToBeVisibleAsync();
+        await Dialog(page).GetByLabel("First name").FillAsync("Nina");
+        await Dialog(page).GetByLabel("Last name").FillAsync("Stone");
         await Dialog(page).GetByPlaceholder("Search by name…").ClickAsync();
         await page.Keyboard.TypeAsync("Viktor");
         await page.GetByRole(AriaRole.Option, new() { Name = "Viktor Stone 1931" }).ClickAsync();
@@ -119,7 +119,7 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await page.Keyboard.TypeAsync("Viktor Stone");
         await page.GetByRole(AriaRole.Option, new() { Name = "Viktor Stone 1931" }).ClickAsync();
 
-        await Dialog(page).GetByLabel("Title").FillAsync("Across the lake");
+        await FillAndKeepAsync(page, Dialog(page).GetByLabel("Title"), "Across the lake");
         await FillAndKeepAsync(page, Dialog(page).Locator("textarea").First, "They crossed at dawn.\n\nViktor rowed all day.");
         await ShotAsync(page, $"{name}-4-filled");
         await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
@@ -134,7 +134,7 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
 
         // The author can put a mistake right.
         await page.GetByRole(AriaRole.Button, new() { Name = "Edit story" }).ClickAsync();
-        await Dialog(page).GetByLabel("Title").FillAsync("Across the lake by boat");
+        await FillAndKeepAsync(page, Dialog(page).GetByLabel("Title"), "Across the lake by boat");
         await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Across the lake by boat" })).ToBeVisibleAsync();
 
@@ -156,6 +156,37 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Edit story" })).ToHaveCountAsync(0);
         var wide = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - innerWidth");
         Assert.True(wide <= 0, $"The story page is {wide}px wider than the screen.");
+    }
+
+    // Found live 2026-12-25: a story about a typed name had no way to add anyone.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task AStoryAboutATypedName_IsPutOnSomeone_AndOthersTagged()
+    {
+        var family = await Fixture.Seeder.CreateFamilyAsync();
+        var rose = await Fixture.Seeder.CreatePersonAsync("Rose", "Garden", family, new DateOnly(1930, 1, 1));
+        await Fixture.Seeder.CreatePersonAsync("Jacob", "Stone", family, new DateOnly(1901, 1, 1));
+        var email = $"author-{Guid.NewGuid():N}@example.com";
+        var author = await Fixture.Seeder.CreateLinkedUserAsync(email, Password, rose, family);
+        var story = await Fixture.Seeder.CreateUnlinkedStoryAsync(author, "Jacob", "The bakery", "Jacob opened it with Rose.");
+        var page = await SignInAsync(email, phone: false);
+        await page.GotoAsync($"{Fixture.BaseUrl}/stories/{story}");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Edit story" }).ClickAsync();
+        await ShotAsync(page, "desktop-9-typed-name");
+        await Dialog(page).GetByRole(AriaRole.Textbox, new() { Name = "Who is this story about?" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Jacob");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Jacob Stone 1901" }).ClickAsync();
+        await Expect(Dialog(page).Locator(".ft-person-chip")).ToHaveCountAsync(1);   // the first box has gone
+        await Dialog(page).GetByRole(AriaRole.Textbox, new() { Name = "Anyone else in this story?" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Rose");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Rose Garden 1930" }).ClickAsync();
+        await Expect(Dialog(page).Locator(".ft-person-chip")).ToHaveCountAsync(2);
+        await ShotAsync(page, "desktop-10-chosen");
+        await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+        await Expect(page.Locator(".ft-story-meta")).ToContainTextAsync("Jacob Stone, Rose Garden");
     }
 
     // Asked for 2026-12-24: a new wife and her children in one go.
@@ -186,8 +217,8 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
             }
             await page.Keyboard.TypeAsync(child);
             await page.GetByText($"Add “{child}” as someone new").ClickAsync();
-            await Expect(page.GetByLabel("First name")).ToHaveValueAsync(child);
-            await Expect(page.GetByLabel("Last name")).ToHaveValueAsync("Bloom");
+            await Expect(Dialog(page).GetByLabel("First name")).ToHaveValueAsync(child);
+            await Expect(Dialog(page).GetByLabel("Last name")).ToHaveValueAsync("Bloom");
             await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
             await Expect(page.Locator(".ft-person-chip").Filter(new() { HasText = $"{child} Bloom" })).ToBeVisibleAsync();
             await Expect(page.Locator(".mud-dialog")).ToHaveCountAsync(0);

@@ -147,7 +147,8 @@ else
                                           Placeholder="Search by name…"
                                           Variant="Variant.Outlined"
                                           Margin="Margin.Dense"
-                                          Dense="true">
+                                          Dense="true"
+                                          aria-label="@($"Link {context.Title} to a person")">
                             <ItemTemplate Context="p">
                                 @if (p.Id == Guid.Empty)
                                 {
@@ -352,6 +353,7 @@ else
             { d => d.InitialTitle, story.Title },
             { d => d.InitialBody,  story.Body },
             { d => d.PersonId,     story.PersonId },
+            { d => d.TypedName,    StoryWords.NotOnTheTree(story) },
             { d => d.People,       _people },
             { d => d.InitialAlsoAbout, story.AlsoAboutIds },
         };
@@ -366,6 +368,12 @@ else
             story.Title = updated.Title;
             story.Body = updated.Body;
             story.AlsoAboutIds = updated.AlsoAboutIds;
+            story.PersonId = updated.PersonId;
+            story.UnlinkedPersonName = updated.UnlinkedPersonName;
+            if (updated.PersonId is not null) _unlinkedStories.RemoveAll(s => s.Id == story.Id);
+            // They may have been added to the tree in that dialog.
+            var people = await PersonService.GetAllAsync();
+            if (people.Success) _people = people.Data!;
             Toast.Success("Story updated");
         }
         else if (result is { Canceled: false, Data: Guid deletedId })

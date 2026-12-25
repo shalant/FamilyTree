@@ -167,7 +167,8 @@
                                   Margin="Margin.Dense"
                                   Disabled="_loading"
                                   Error="@(!string.IsNullOrEmpty(_firstNameError))"
-                                  ErrorText="@_firstNameError" />
+                                  ErrorText="@_firstNameError"
+                                  aria-label="First name" />
                 </div>
                 <div>
                     <div class="ft-field-label">Last name</div>
@@ -177,7 +178,8 @@
                                   Margin="Margin.Dense"
                                   Disabled="_loading"
                                   Error="@(!string.IsNullOrEmpty(_lastNameError))"
-                                  ErrorText="@_lastNameError" />
+                                  ErrorText="@_lastNameError"
+                                  aria-label="Last name" />
                 </div>
             </div>
 
@@ -190,7 +192,8 @@
                           Margin="Margin.Dense"
                           Disabled="@(_loading || _invite != null)"
                           Error="@(!string.IsNullOrEmpty(_emailError))"
-                          ErrorText="@_emailError" />
+                          ErrorText="@_emailError"
+                          aria-label="Email address" />
 
             @* ── Password ──────────────────────────────────────────────────── *@
             <div class="ft-field-label" style="margin-top:12px;">Password</div>
@@ -205,7 +208,8 @@
                                                                                      : Icons.Material.Outlined.Visibility)"
                           OnAdornmentClick="() => _showPassword = !_showPassword"
                           Error="@(!string.IsNullOrEmpty(_passwordError))"
-                          ErrorText="@_passwordError" />
+                          ErrorText="@_passwordError"
+                          aria-label="Password" />
 
             @* ── Confirm password ──────────────────────────────────────────── *@
             <div class="ft-field-label" style="margin-top:12px;">Confirm password</div>
@@ -220,7 +224,8 @@
                                                                                     : Icons.Material.Outlined.Visibility)"
                           OnAdornmentClick="() => _showConfirm = !_showConfirm"
                           Error="@(!string.IsNullOrEmpty(_confirmError))"
-                          ErrorText="@_confirmError" />
+                          ErrorText="@_confirmError"
+                          aria-label="Confirm password" />
             }
 
             @if (_registered)

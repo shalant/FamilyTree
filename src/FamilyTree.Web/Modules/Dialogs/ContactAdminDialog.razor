@@ -17,7 +17,8 @@
                               Placeholder="What's this about?"
                               Variant="Variant.Outlined"
                               Counter="120"
-                              MaxLength="120" />
+                              MaxLength="120"
+                              aria-label="Subject" />
 
                 <div class="ft-field-label">Message</div>
                 <MudTextField @bind-Value="_body"
@@ -25,7 +26,8 @@
                               Lines="5"
                               Variant="Variant.Outlined"
                               Counter="2000"
-                              MaxLength="2000" />
+                              MaxLength="2000"
+                              aria-label="Message" />
 
                 <div class="ft-field-label">Your email (optional)</div>
                 <MudTextField @bind-Value="_email"
@@ -33,7 +35,8 @@
                               InputType="InputType.Email"
                               Variant="Variant.Outlined"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Outlined.Email" />
+                              AdornmentIcon="@Icons.Material.Outlined.Email"
+                              aria-label="Your email (optional)" />
             </MudStack>
 
             @if (_error is not null)

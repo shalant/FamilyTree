@@ -9,23 +9,44 @@
 
 <MudDialog>
     <DialogContent>
-        @if (PersonId is not null)
+        @if (PersonId is null)
         {
-            <AlsoAboutPicker People="People" MainPersonId="PersonId" @bind-Value="_alsoAbout" Drafts="_drafts" />
+            @* Written about a typed name. Until 2026-12-25 nobody could be added to such a story here. *@
+            <div class="ft-field-label">Who is this story about?</div>
+            <div class="mb-3">
+                @if (_about is null)
+                {
+                    <PersonPicker Label="Who is this story about?" People="Everyone" Everyone="Everyone" Drafts="_drafts"
+                                  AskRelation="true" OnPicked="SelectAbout" />
+                    <div class="ft-draft-note">@TypedName isn't linked to anyone on the tree. Choose them here to tag others too.</div>
+                }
+                else
+                {
+                    <PersonChip Person="_about" New="_drafts.IsUnsaved(_about.Id)" OnRemove="@(() => _about = null)" />
+                }
+            </div>
         }
+        @if (AboutId is not null || _alsoAbout.Count > 0)
+        {
+            <AlsoAboutPicker People="People" MainPersonId="AboutId" @bind-Value="_alsoAbout" Drafts="_drafts" />
+        }
+        <div class="ft-field-label">Title</div>
         <MudTextField @bind-Value="_dto.Title"
-                       Label="Title"
+                       Placeholder="Her years in Cleveland"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
                        MaxLength="300"
                        Immediate="true"
-                       Class="mb-3" />
+                       Class="mb-3"
+                       aria-label="Title" />
+        <div class="ft-field-label">Story</div>
         <MudTextField @bind-Value="_dto.Body"
-                       Label="Story"
+                       Placeholder="Share what you remember..."
                        Lines="8"
                        Variant="Variant.Outlined"
                        MaxLength="10000"
-                       Immediate="true" />
+                       Immediate="true"
+                       aria-label="Story" />
         @if (!string.IsNullOrWhiteSpace(_error))
         {
             <MudAlert Severity="Severity.Error" Class="mt-3" Dense="true">@_error</MudAlert>
@@ -54,11 +75,29 @@
     [Parameter] public string InitialTitle { get; set; } = "";
     [Parameter] public string InitialBody { get; set; } = "";
     [Parameter] public Guid? PersonId { get; set; }
+    /// <summary>The name typed for a story that isn't about anyone on the tree.</summary>
+    [Parameter] public string TypedName { get; set; } = "This person";
     [Parameter] public List<PersonDto> People { get; set; } = [];
     [Parameter] public List<Guid> InitialAlsoAbout { get; set; } = [];
 
     private List<Guid> _alsoAbout = [];
     private readonly PersonDrafts _drafts = new();
+    private PersonDto? _about;
+    private Guid? AboutId => PersonId ?? _about?.Id;
+    private List<PersonDto> Everyone => [.. People, .. _drafts.People];
+
+    private void SelectAbout(PersonDto person)
+    {
+        _error = null;
+        _about = person;
+        _alsoAbout.Remove(person.Id);
+    }
+
+    private void ReplaceDraft(Guid draft, Guid saved)
+    {
+        if (_about?.Id == draft) _about = _drafts.People.First(p => p.Id == saved);
+        if (_alsoAbout.IndexOf(draft) is >= 0 and var i) _alsoAbout[i] = saved;
+    }
 
     private readonly StoryUpsertDto _dto = new();
     private string? _error;
@@ -81,10 +120,21 @@
             return;
         }
 
+        // Before anyone new is put on the tree for a story that would then be refused.
+        if (AboutId is null && _alsoAbout.Count > 0)
+        {
+            _error = "Choose who the story is about, or take the other names off.";
+            return;
+        }
+
         _saving = true;
-        _error = await _drafts.SaveAsync(PersonService, _alsoAbout, (draft, saved) => _alsoAbout[_alsoAbout.IndexOf(draft)] = saved);
-        if (_error is not null) { _saving = false; return; }
-        _dto.AlsoAboutIds = PersonId is null ? null : _alsoAbout;
+        if (AboutId is { } about)
+        {
+            _error = await _drafts.SaveAsync(PersonService, [about, .. _alsoAbout], ReplaceDraft);
+            if (_error is not null) { _saving = false; return; }
+        }
+        _dto.PersonId = AboutId;
+        _dto.AlsoAboutIds = AboutId is null ? null : _alsoAbout;
         var result = await StoryService.UpdateAsync(StoryId, _dto);
         _saving = false;
 

@@ -58,6 +58,16 @@ public class StoryService(
             .OrderBy(uf => uf.JoinedAt).Select(uf => (Guid?)uf.FamilyId).FirstOrDefaultAsync(ct);
     }
 
+    // Whether the story can be about this person: someone the caller can see, in the story's own family,
+    // so a story can't be moved into, or attached to, another family (finding S4).
+    private async Task<bool> CanBeAboutAsync(
+        AppDbContext ctx, Story story, Guid personId, IQueryable<Person> people, CancellationToken ct)
+    {
+        var familyId = await StoryFamilyIdAsync(ctx, story, ct);
+        return await people.AnyAsync(p => p.Id == personId &&
+            (familyId == null ? currentUser.IsSuperUser : p.FamilyId == familyId), ct);
+    }
+
     // Who else may be named in a story about ownerId: living entries of the same family. For the
     // super-user too, whose own scope is every family.
     private async Task<(List<Guid> Ids, string? Refused)> CheckAlsoAboutAsync(
@@ -209,6 +219,16 @@ public class StoryService(
                 return ServiceResponse<StoryDto>.Fail($"Story {id} not found.");
             if (!IsAdmin && story.AuthorId != currentUser.UserId)
                 return ServiceResponse<StoryDto>.Fail("You can only edit stories you wrote.");
+
+            // A story about a typed name can be put on someone here, in the same save as its tags.
+            // One already about someone keeps them, whatever is sent.
+            if (story.PersonId is null && dto.PersonId is { } about)
+            {
+                if (!await CanBeAboutAsync(ctx, story, about, ScopedPeople(ctx), ct))
+                    return ServiceResponse<StoryDto>.Fail("The person you chose wasn't found on this family's tree.");
+                story.PersonId = about;
+                story.UnlinkedPersonName = null;
+            }
 
             if (dto.AlsoAboutIds is not null)
             {
@@ -523,19 +543,13 @@ public class StoryService(
 
             // Two callers: Admin > Stories (an Admin linking any story in their family) and
             // the post-signup LinkToTreeModal, which runs before the new user is signed in.
-            // Either way the person must sit in the story's own family, so a story can't
-            // be moved into, or attached to, another family (finding S4).
             var story = IsAdmin
                 ? await ScopedStories(ctx).Include(s => s.AlsoAbout).FirstOrDefaultAsync(s => s.Id == storyId, ct)
                 : await ctx.Stories.FirstOrDefaultAsync(s => s.Id == storyId && s.PersonId == null, ct);
             if (story is null)
                 return ServiceResponse<StoryDto>.Fail($"Story {storyId} not found.");
 
-            var storyFamilyId = await StoryFamilyIdAsync(ctx, story, ct);
-            var people = IsAdmin ? ScopedPeople(ctx) : ctx.People;
-            var personExists = await people.AnyAsync(p => p.Id == personId &&
-                (storyFamilyId == null ? currentUser.IsSuperUser : p.FamilyId == storyFamilyId), ct);
-            if (!personExists)
+            if (!await CanBeAboutAsync(ctx, story, personId, IsAdmin ? ScopedPeople(ctx) : ctx.People, ct))
                 return ServiceResponse<StoryDto>.Fail($"Person {personId} not found.");
 
             story.PersonId = personId;

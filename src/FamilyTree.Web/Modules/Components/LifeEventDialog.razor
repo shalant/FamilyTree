@@ -12,16 +12,19 @@
 
 <MudDialog>
     <DialogContent>
-        <MudSelect T="LifeEventType" @bind-Value="_dto.Type" Label="What happened?"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+        <div class="ft-field-label">What happened?</div>
+        <MudSelect T="LifeEventType" @bind-Value="_dto.Type"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
+                   aria-label="What happened?">
             @foreach (var type in Enum.GetValues<LifeEventType>())
             {
                 <MudSelectItem T="LifeEventType" Value="type">@LifeEventWords.Label(type)</MudSelectItem>
             }
         </MudSelect>
+        <div class="ft-field-label">@TitleLabel</div>
         <MudTextField @bind-Value="_dto.Title" Placeholder="@TitleExample" MaxLength="200" Immediate="true"
-                      Label="@(_dto.Type == LifeEventType.Other ? "In a few words" : "In a few words (optional)")"
-                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
+                      aria-label="@TitleLabel" />
 
         <div class="ft-field-label">@(HasEnd ? "From" : "When")</div>
         <KnownDateField @ref="_whenField" Label="Event date" @bind-Value="_dto.When" />
@@ -31,11 +34,15 @@
             <KnownDateField @ref="_untilField" Label="Event end date" @bind-Value="_dto.Until" />
         }
 
-        <MudTextField @bind-Value="_dto.Place" Label="Where? (optional)" MaxLength="200"
-                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3 mb-3" />
+        <div class="ft-field-label mt-3">Where? (optional)</div>
+        <MudTextField @bind-Value="_dto.Place" Placeholder="City, State / Country" MaxLength="200"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
+                      aria-label="Where? (optional)" />
         <AlsoAboutPicker People="People" MainPersonId="Person.Id" @bind-Value="_others" Label="Who else? (optional)" Drafts="_drafts" />
-        <MudTextField @bind-Value="_dto.Notes" Label="Notes (optional)" Lines="3" MaxLength="2000"
-                      Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <div class="ft-field-label">Notes (optional)</div>
+        <MudTextField @bind-Value="_dto.Notes" Placeholder="Anything worth remembering about it" Lines="3" MaxLength="2000"
+                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                      aria-label="Notes (optional)" />
 
         @if (_error is not null)
         {
@@ -60,6 +67,8 @@
 </MudDialog>
 
 @code {
+    private string TitleLabel => _dto.Type == LifeEventType.Other ? "In a few words" : "In a few words (optional)";
+
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
 
     /// <summary>Whose panel it was opened from. They are always in it.</summary>

@@ -9,9 +9,10 @@
                    SelectedValues="_selected"
                    SelectedValuesChanged="OnSelectedChanged"
                    MultiSelectionTextFunc="@(_ => Summary())"
-                   Label="People"
                    Variant="Variant.Outlined"
-                   AnchorOrigin="Origin.BottomCenter">
+                   Placeholder="Choose people"
+                   AnchorOrigin="Origin.BottomCenter"
+                   aria-label="Who is in this photo?">
             @foreach (var person in People.OrderBy(p => p.LastName).ThenBy(p => p.FirstName))
             {
                 <MudSelectItem T="Guid" Value="@person.Id">@person.FullName</MudSelectItem>

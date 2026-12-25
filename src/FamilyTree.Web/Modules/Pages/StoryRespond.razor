@@ -151,7 +151,7 @@
                           Placeholder="So we know who to thank"
                           Variant="Variant.Outlined"
                           Margin="Margin.Dense"
-                          UserAttributes='Draft("name")'
+                          UserAttributes='Draft("name", "Your name (optional)")'
                           Disabled="_saving"
                           Class="mb-3" />
 
@@ -161,7 +161,7 @@
                           Variant="Variant.Outlined"
                           Margin="Margin.Dense"
                           MaxLength="300"
-                          UserAttributes='Draft("title")'
+                          UserAttributes='Draft("title", "Title (optional)")'
                           Disabled="_saving"
                           Class="mb-3" />
 
@@ -171,7 +171,7 @@
                           Variant="Variant.Outlined"
                           Lines="8"
                           MaxLength="10000"
-                          UserAttributes='Draft("body")'
+                          UserAttributes='Draft("body", "Your memory")'
                           Disabled="_saving" />
             @if (_restored)
             {
@@ -219,10 +219,11 @@
 
     private string DraftKey => "ft-draft:story:" + Token;
 
-    private Dictionary<string, object?> Draft(string field) => new()
+    private Dictionary<string, object?> Draft(string field, string title) => new()
     {
         ["data-ft-draft"] = field,
         ["data-ft-draft-key"] = DraftKey,
+        ["aria-label"] = title,
     };
 
     public sealed record SavedDraft(string? Name, string? Title, string? Body);

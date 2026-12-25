@@ -212,13 +212,16 @@ else
 
                 <MudGrid Spacing="2">
                     <MudItem xs="12" sm="6">
+                        <div class="ft-field-label">Document type</div>
                         <MudSelect @bind-Value="_newRecordType"
-                                   Label="Document type"
+                                   Placeholder="Choose a type"
                                    Variant="Variant.Outlined"
-                                   Dense="true">
+                                   Dense="true"
+                                   aria-label="Document type">
                             @foreach (var group in RecordTypes)
                             {
-                                <MudListSubheader>@group.Key</MudListSubheader>
+                                @* An item, not a MudListSubheader: that is also drawn on the page itself, under the box. *@
+                                <MudSelectItem T="string" Value="@group.Key" Disabled="true">@group.Key</MudSelectItem>
                                 @foreach (var type in group.Value)
                                 {
                                     <MudSelectItem Value="@type">@type</MudSelectItem>
@@ -227,18 +230,21 @@ else
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" sm="6">
+                        <div class="ft-field-label">Date on document (optional)</div>
                         <MudDatePicker Date="@_newRecordDate"
                                        DateChanged="@(v => _newRecordDate = v)"
-                                       Label="Date on document (optional)"
                                        DateFormat="dd/MM/yyyy"
-                                       Variant="Variant.Outlined" />
+                                       Placeholder="Pick a date"
+                                       Variant="Variant.Outlined"
+                                       aria-label="Date on document (optional)" />
                     </MudItem>
                     <MudItem xs="12">
                         <div class="ft-field-label">Brief description (optional)</div>
                         <MudTextField @bind-Value="_newRecordCaption"
                                       Placeholder="What does this document show?"
                                       Variant="Variant.Outlined"
-                                      Margin="Margin.Dense" />
+                                      Margin="Margin.Dense"
+                                      aria-label="Brief description (optional)" />
                     </MudItem>
                     <MudItem xs="12">
                         <MediaUploadZone Label="Drop file here or click to browse"

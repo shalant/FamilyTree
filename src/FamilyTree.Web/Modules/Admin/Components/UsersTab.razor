@@ -45,7 +45,8 @@
                     {
                         <div style="min-width:220px;">
                             <MudSelect T="Guid?" Value="@((Guid?)null)" ValueChanged="@(v => PlaceAsync(w, v))" Placeholder="Join to someone…"
-                                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                                       aria-label="Join to someone">
                                 @foreach (var p in InvitablePeople.Where(p => !p.IsDeceased))
                                 {
                                     <MudSelectItem T="Guid?" Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
@@ -68,7 +69,7 @@
     </div>
 
     <div style="max-width:520px;">
-        <div style="font-size:12px; color:var(--ft-text-muted); margin-bottom:6px;">
+        <div class="ft-field-label">
             Email address
         </div>
         <div style="display:flex; gap:10px; align-items:stretch;">
@@ -79,7 +80,8 @@
                           InputType="InputType.Email"
                           Style="flex:1;"
                           Immediate="true"
-                          Disabled="_creatingInvite" />
+                          Disabled="_creatingInvite"
+                          aria-label="Email address" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary"
                        StartIcon="@Icons.Material.Outlined.Send"
                        Style="flex-shrink:0;"
@@ -89,13 +91,14 @@
             </MudButton>
         </div>
 
-        <div style="font-size:12px; color:var(--ft-text-muted); margin:12px 0 6px;">
+        <div class="ft-field-label mt-3">
             Who is this? (optional)
         </div>
         <MudSelect T="Guid?" @bind-Value="_invitePersonId"
                    Variant="Variant.Outlined" Margin="Margin.Dense"
                    Placeholder="Not someone on the tree yet"
-                   Disabled="_creatingInvite">
+                   Disabled="_creatingInvite"
+                   aria-label="Who is this? (optional)">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">Not someone on the tree yet</MudSelectItem>
             @foreach (var p in InvitablePeople)
             {
@@ -244,11 +247,12 @@ else
                     @if (_editingUserId == context.Id)
                     {
                         <div style="display:flex; align-items:center; gap:4px;">
-                            <MudTextField @bind-Value="_editingDisplayName"
-                                          Variant="Variant.Text"
+                            <MudTextField @bind-Value="_editingDisplayName" Placeholder="Their name"
+                                          Variant="Variant.Outlined"
                                           Margin="Margin.Dense"
                                           Style="font-size:13px;"
-                                          @onkeydown="@(async e => { if (e.Key == "Enter") await SaveDisplayNameAsync(context); if (e.Key == "Escape") _editingUserId = null; })" />
+                                          @onkeydown="@(async e => { if (e.Key == "Enter") await SaveDisplayNameAsync(context); if (e.Key == "Escape") _editingUserId = null; })"
+                                          aria-label="Name" />
                             <MudIconButton aria-label="Save name" Icon="@Icons.Material.Outlined.Check"
                                            Size="Size.Small" Color="Color.Success"
                                            OnClick="@(() => SaveDisplayNameAsync(context))" />
@@ -280,8 +284,9 @@ else
                                    ValueChanged="@(v => SetRoleAsync(context, v))"
                                    Dense="true"
                                    Margin="Margin.Dense"
-                                   Variant="Variant.Text"
-                                   Style="font-size:13px; min-width:90px;">
+                                   Variant="Variant.Outlined"
+                                   Style="font-size:13px; min-width:90px;"
+                                   aria-label="@($"Role of {context.Email}")">
                             <MudSelectItem Value="UserRole.Member">Member</MudSelectItem>
                             <MudSelectItem Value="UserRole.Editor">Editor</MudSelectItem>
                             <MudSelectItem Value="UserRole.Admin">Admin</MudSelectItem>
@@ -294,9 +299,10 @@ else
                                ValueChanged="@(v => SetPersonLink(context.Id, v))"
                                Dense="true"
                                Margin="Margin.Dense"
-                               Variant="Variant.Text"
+                               Variant="Variant.Outlined"
                                Placeholder="— Unlinked —"
-                               Style="font-size:13px;">
+                               Style="font-size:13px;"
+                               aria-label="@($"Person linked to {context.Email}")">
                         <MudSelectItem T="Guid?" Value="@((Guid?)null)">— Unlinked —</MudSelectItem>
                         @foreach (var p in _people.OrderBy(p => p.FullName))
                         {

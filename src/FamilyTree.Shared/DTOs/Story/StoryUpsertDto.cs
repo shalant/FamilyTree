@@ -4,6 +4,7 @@ namespace FamilyTree.Shared.DTOs.Story;
 
 public class StoryUpsertDto
 {
+    /// <summary>Who it is about. An update uses it only for a story not yet about anyone on the tree.</summary>
     public Guid? PersonId { get; set; }
 
     [StringLength(200, ErrorMessage = "Unlinked person name cannot exceed 200 characters.")]

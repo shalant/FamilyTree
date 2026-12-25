@@ -30,7 +30,8 @@
                               RequiredError="First name is required."
                               Error="@(!string.IsNullOrEmpty(_firstNameError))"
                               ErrorText="@_firstNameError"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="First name" />
             </MudItem>
             <MudItem xs="12" sm="6">
                 <div class="ft-field-label">Last name <span class="ft-required">*</span></div>
@@ -40,19 +41,22 @@
                               RequiredError="Last name is required."
                               Error="@(!string.IsNullOrEmpty(_lastNameError))"
                               ErrorText="@_lastNameError"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="Last name" />
             </MudItem>
             <MudItem xs="12" sm="6">
                 <div class="ft-field-label">Middle name</div>
                 <MudTextField @bind-Value="_middleName"
                               Placeholder="Middle name"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="Middle name" />
             </MudItem>
             <MudItem xs="12" sm="6">
                 <div class="ft-field-label">Maiden name</div>
                 <MudTextField @bind-Value="_maidenName"
                               Placeholder="Birth surname"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="Maiden name" />
             </MudItem>
             <MudItem xs="12" sm="5">
                 <div class="ft-field-label">Date of birth</div>
@@ -64,7 +68,8 @@
                               Placeholder="City, State / Country"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Outlined.LocationOn"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="Place of birth" />
             </MudItem>
             <MudItem xs="12" sm="5">
                 <div class="ft-field-label">Date of death</div>
@@ -81,11 +86,13 @@
                               Placeholder="City, State / Country"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Outlined.LocationOn"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="Place of death" />
             </MudItem>
             <MudItem xs="12" sm="6">
                 <div class="ft-field-label">Gender</div>
-                <MudSelect @bind-Value="_gender" Variant="Variant.Outlined">
+                <MudSelect @bind-Value="_gender" Placeholder="Not specified" Variant="Variant.Outlined"
+                    aria-label="Gender">
                     <MudSelectItem Value="@((Gender?)null)">Not specified</MudSelectItem>
                     <MudSelectItem Value="@((Gender?)Gender.Male)">Male</MudSelectItem>
                     <MudSelectItem Value="@((Gender?)Gender.Female)">Female</MudSelectItem>
@@ -99,7 +106,8 @@
                               InputType="InputType.Email"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Outlined.Email"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              aria-label="Email" />
             </MudItem>
         </MudGrid>
     </MudPaper>
@@ -438,7 +446,8 @@
         <MudTextField @bind-Value="_notes"
                       Placeholder="Write anything memorable about this person…"
                       Lines="4"
-                      Variant="Variant.Outlined" />
+                      Variant="Variant.Outlined"
+                      aria-label="Biography, stories, context" />
     </MudPaper>
 
     @* Pinned to the bottom of the window: at the foot of this long form, Save was off screen and
