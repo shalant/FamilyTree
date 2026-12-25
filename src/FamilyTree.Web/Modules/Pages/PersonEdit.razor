@@ -121,6 +121,9 @@ else
         foreach (var failure in await _form!.SaveWeddingDatesAsync(Id))
             Toast.Error($"Wedding date not saved. {failure}");
 
+        foreach (var failure in await _form!.SaveOtherParentsAsync())
+            Toast.Error(failure);
+
         // Surface captured questions in biography notes
         var questions = QuestionDetector.ExtractQuestions(dto.BiographyNotes);
         if (questions.Count > 0)

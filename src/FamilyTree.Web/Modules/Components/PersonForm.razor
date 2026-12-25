@@ -2,6 +2,7 @@
 @using FamilyTree.Shared
 @using FamilyTree.Shared.DTOs.Medium
 @using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Shared.DTOs.Relationship
 @using FamilyTree.Shared.Enums
 @using Microsoft.AspNetCore.Components.Forms
 @using MudBlazor
@@ -399,6 +400,20 @@
                 {
                     <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _childIds.Remove(person.Id))" />
                 }
+
+                @* Never ticked for them: a partner isn't necessarily a parent. *@
+                @foreach (var child in NewChildren)
+                {
+                    @foreach (var partner in PartnersWhoCouldAlsoBeParent(child))
+                    {
+                        <div class="ft-also-parent" @key="(child.Id, partner.Id)">
+                            <MudCheckBox T="bool" Color="Color.Primary" Dense="true"
+                                         Value="_alsoParent.Contains((child.Id, partner.Id))"
+                                         ValueChanged="@(on => SetAlsoParent(child.Id, partner.Id, on))"
+                                         Label="@($"{child.FullName} is also {partner.FullName}'s child")" />
+                        </div>
+                    }
+                }
             </div>
 
             @if (UsedDrafts.Any())
@@ -523,6 +538,31 @@
     private List<PersonDto> Everyone => [.. AllPeople.Where(p => p.Id != EditingId), .. _drafts.People];
     private IEnumerable<HashSet<Guid>> Links => [_parentIds, _spouseIds, _formerSpouseIds, _siblingIds, _childIds];
     private IEnumerable<Guid> UsedDrafts => Links.SelectMany(ids => ids).Where(_drafts.IsUnsaved);
+
+    // Children added here are linked to this person only. A tick links a partner as the other parent
+    // too, in the same save (2026-12-24). Offered for a child newly added who has no other parent.
+    private readonly HashSet<(Guid Child, Guid Partner)> _alsoParent = [];
+
+    private IEnumerable<PersonDto> NewChildren =>
+        _childIds.Where(id => Initial?.ChildIds.Contains(id) != true).Select(Find).OfType<PersonDto>();
+
+    private IEnumerable<PersonDto> PartnersWhoCouldAlsoBeParent(PersonDto child) =>
+        child.ParentIds?.Any(id => id != EditingId) == true
+            ? []
+            : CurrentPartners.Where(id => id != child.Id).Select(Find).OfType<PersonDto>();
+
+    private IEnumerable<(PersonDto Child, PersonDto Partner)> TickedParents =>
+        from child in NewChildren
+        from partner in PartnersWhoCouldAlsoBeParent(child)
+        where _alsoParent.Contains((child.Id, partner.Id))
+        select (child, partner);
+
+    private void SetAlsoParent(Guid child, Guid partner, bool on)
+    {
+        _alsoParent.RemoveWhere(t => t.Child == child);   // one other parent
+        if (on) _alsoParent.Add((child, partner));
+    }
+
     private IEnumerable<PersonDto> Choices(params HashSet<Guid>[] taken) => Everyone.Where(p => !taken.Any(ids => ids.Contains(p.Id)));
 
     private void ReplaceDraft(Guid draft, Guid saved)
@@ -531,6 +571,11 @@
             if (ids.Remove(draft)) ids.Add(saved);
         if (_weddings.Remove(draft, out var married)) _weddings[saved] = married;
         _weddingFields.Remove(draft);
+        foreach (var tick in _alsoParent.Where(t => t.Child == draft || t.Partner == draft).ToList())
+        {
+            _alsoParent.Remove(tick);
+            _alsoParent.Add((tick.Child == draft ? saved : tick.Child, tick.Partner == draft ? saved : tick.Partner));
+        }
     }
 
     // ── photo state ────────────────────────────────────────────────
@@ -871,6 +916,10 @@
             findings.AddRange(PlausibilityRules.CheckParentChild(subject, ToLifeDates(child))
                 .Select(f => (f, datesChanged || !oldChildren.Contains(child.Id))));
 
+        foreach (var (child, partner) in TickedParents)
+            findings.AddRange(PlausibilityRules.CheckParentChild(ToLifeDates(partner), ToLifeDates(child))
+                .Select(f => (f, true)));
+
         var savedWeddings = Marriages.ToDictionary(m => m.SpouseId, m => m.Married);
         foreach (var id in CurrentPartners)
             if (Find(id) is { } spouse && _weddings.GetValueOrDefault(id) is { } on)
@@ -906,6 +955,25 @@
             if (now == before.GetValueOrDefault(id)) continue;
             var saved = await RelationshipService.SetMarriageDateAsync(personId, id, now);
             if (!saved.Success) failures.Add(saved.Message);
+        }
+        return failures;
+    }
+
+    /// <summary>Links the ticked partners as the other parent, once everyone exists.
+    /// Returns what went wrong, if anything did.</summary>
+    public async Task<List<string>> SaveOtherParentsAsync()
+    {
+        var failures = new List<string>();
+        foreach (var (child, partner) in TickedParents.ToList())
+        {
+            var saved = await RelationshipService.CreateAsync(new RelationshipUpsertDto
+            {
+                PersonAId = partner.Id,
+                PersonBId = child.Id,
+                Type = RelationshipType.Parent,
+            });
+            if (!saved.Success)
+                failures.Add($"{child.FullName} isn't linked to {partner.FullName}. {saved.Message}");
         }
         return failures;
     }

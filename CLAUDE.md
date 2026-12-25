@@ -218,7 +218,7 @@ depth, which would remove the fragile birth-year inference machinery entirely.
 | `StatCard` | Dashboard stat tile; accepts `Icon`, `Accent`, `Href`, `Subtitle` parameters |
 | `CustomAppBar` | Top nav; desktop icon row vs. mobile hamburger + centered user identity, both pure CSS breakpoint-driven |
 | `Stories.razor` | `/stories` — list of approved, non-hidden stories, each a link showing how it starts; "Add story" opens `StoryFormDialog` |
-| `StoryDetail.razor` | `/stories/{id}` — one story in full, read with `StoryService.GetApprovedAsync` (same rules as the list); its author or an Admin can edit or delete it |
+| `StoryDetail.razor` | `/stories/{id}` — one story in full, read with `StoryService.GetApprovedAsync` (same rules as the list); its author or an Admin can edit or delete it, and tag people in place ("Tag people", saved at once). Tagged people's names in the text are links (`StoryWords.WithNames`; a first name only when one tagged person has it) |
 | `StoryFormDialog` | Compose a story directly; optional `PersonId` (locked) or person-picker + "not in the tree yet" checkbox for a free-text name |
 | `StoryInviteDialog` | Email someone a token link to write a story about a person; same locked-vs-picker pattern as `StoryFormDialog`, plus a "Not them? Invite about someone else" override even when a person is preset |
 | `StoryRespond.razor` | Unauthenticated `/story/respond/{token}` page where invite recipients submit their memory; ends in an account-creation CTA |

@@ -16,7 +16,12 @@ Found live 2026-12-24 while a story was being written.
       They join the tree only when the form is saved. A name like one already on the tree asks first.
 - [x] Each story has its own page, `/stories/{id}`; the Stories page shows the start of each. The author or an
       admin can edit or delete it there.
-- [ ] A child added from a parent's form is linked to that parent only, not to the parent's partner.
+- [x] A child added from a parent's form can be linked to the parent's partner in the same save: tick
+      "… is also …'s child" (branch `feat/also-their-child`). Not ticked unless you tick it, and only offered
+      for a newly added child with no other parent.
+- [x] On a story's page, its author or an admin can tag people without opening Edit ("Tag people"), and
+      tagged people's names in the text are links. Full and maiden names, and a first name only one tagged
+      person has (branch `feat/also-their-child`).
 - [ ] Admin › Stories and Admin › Users still open the full "Add person" page for someone new.
 
 ---
@@ -1892,8 +1897,9 @@ PR #43).
 - [ ] **Non-security bugs found by the same review (not fixed, not verified by test):**
       ~~PersonAdd's post-create `UpdateAsync` (photo back-fill, sibling linking) fails
       silently for Members yet toasts success~~ (fixed 2026-10-25, Outreach A2);
-      `RelationshipService` canonical GUID ordering inverts Parent/Adopted rows (latent,
-      no UI caller); ~~`RelationshipService.UpdateAsync` always fails on an active spouse
+      ~~`RelationshipService` canonical GUID ordering inverts Parent/Adopted rows~~ (fixed
+      2026-12-24, `feat/also-their-child`: the other-parent tick box was its first caller;
+      `RelationshipDirectionTests`); ~~`RelationshipService.UpdateAsync` always fails on an active spouse
       (counts itself as the other marriage)~~ (fixed 2026-10-25, Outreach A2); ~~`RestoreAsync` revives relationships to a still-deleted
       partner~~ (fixed 2026-10-25, B7); the unfiltered `(PersonAId, PersonBId, Type)` unique index blocks re-adding
       a soft-deleted pair; ~~`PersonService.CreateAsync` isn't transactional~~ (fixed 2026-10-25,
@@ -2032,7 +2038,7 @@ replace `FamilyTreeLayoutEngineTests`. It covers ground those tests don't.
         `Invariant7b_ParentCycleDoesNotCrash` un-skipped; new `Invariant7c` (random
         families with 1-2 injected cycles, incl. self-parent) plus a generator sanity test.
         There was no `KnownOpen` flag for R0 (only the skipped test), so nothing to delete.
-      - *Left alone, not part of R0.* The latent Parent-direction inversion in
+      - *Left alone, not part of R0* (fixed 2026-12-24). The latent Parent-direction inversion in
         `RelationshipService` is still open (entry below); the new loop check just
         accounts for it.
 - [x] **[LAYOUT FUZZ 2026-10-10] R1 — a person linked only by an ended marriage is laid

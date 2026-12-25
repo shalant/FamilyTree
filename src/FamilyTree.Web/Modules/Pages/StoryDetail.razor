@@ -43,8 +43,23 @@
                 <br />
                 By @StoryWords.By(_story) · @_story.CreatedAt.ToLocalTime().ToString("d MMM yyyy")
             </div>
-            <div class="ft-story-body">@_story.Body</div>
+            <div class="ft-story-body">@Body(people)</div>
         </article>
+        @if (CanEdit && _story.PersonId is not null)
+        {
+            <div class="ft-story-tags">
+                @if (_tagging)
+                {
+                    <AlsoAboutPicker Label="Who else is in this story?" People="_people.Values.ToList()" Drafts="_drafts"
+                                     MainPersonId="_story.PersonId" Value="_story.AlsoAboutIds" ValueChanged="SaveTags" />
+                }
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-story-tag-button"
+                           StartIcon="@(_tagging ? Icons.Material.Outlined.Check : Icons.Material.Outlined.PersonAddAlt)"
+                           OnClick="@(() => _tagging = !_tagging)">
+                    @(_tagging ? "Done tagging" : "Tag people")
+                </MudButton>
+            </div>
+        }
         @if (CanEdit)
         {
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="Edit">
@@ -61,6 +76,71 @@
     private Dictionary<Guid, PersonDto> _people = [];
     private string _message = "";
     private bool _loading = true;
+
+    private bool _tagging;
+    private PersonDrafts _drafts = new();
+    private readonly SemaphoreSlim _saving = new(1, 1);
+
+    // Names are written as text and links, never as markup from the story.
+    private RenderFragment Body(IEnumerable<PersonDto> tagged) => builder =>
+    {
+        foreach (var (text, person) in StoryWords.WithNames(_story!.Body, tagged))
+        {
+            if (person is null)
+            {
+                builder.AddContent(0, text);
+                continue;
+            }
+            builder.OpenElement(1, "a");
+            builder.AddAttribute(2, "href", $"/?view={person.Id}");
+            builder.AddContent(3, text);
+            builder.CloseElement();
+        }
+    };
+
+    // Each tag is saved as it is made: there is no form here to press Save on.
+    private async Task SaveTags(List<Guid> ids)
+    {
+        _story!.AlsoAboutIds = ids;   // so a second pick made while this one saves adds to it
+        await _saving.WaitAsync();
+        try
+        {
+            var wanted = _story.AlsoAboutIds.ToList();
+            var failure = await _drafts.SaveAsync(PersonService, wanted, (draft, saved) =>
+            {
+                wanted[wanted.IndexOf(draft)] = saved;
+                _story.AlsoAboutIds = [.. _story.AlsoAboutIds.Select(id => id == draft ? saved : id)];
+            });
+            if (failure is null)
+            {
+                // Read again first, so tagging never puts back older words.
+                var latest = await StoryService.GetApprovedAsync(Id);
+                var result = latest.Success
+                    ? await StoryService.UpdateAsync(Id, new StoryUpsertDto
+                    {
+                        Title = latest.Data!.Title,
+                        Body = latest.Data.Body,
+                        EventId = latest.Data.EventId,
+                        AlsoAboutIds = wanted,
+                    })
+                    : latest;
+                if (!result.Success) failure = result.Message;
+            }
+
+            if (failure is null) Toast.Success("Tags saved");
+            else Toast.Error(failure);
+
+            var people = await PersonService.GetAllAsync();
+            if (people.Success) _people = people.Data!.ToDictionary(p => p.Id);
+            if (failure is null) _drafts = new();
+            var shown = await StoryService.GetApprovedAsync(Id);
+            if (shown.Success) _story = shown.Data;
+        }
+        finally
+        {
+            _saving.Release();
+        }
+    }
 
     // The same people StoryService lets change it.
     private bool CanEdit => CurrentUser.IsSuperUser || CurrentUser.IsAdmin
