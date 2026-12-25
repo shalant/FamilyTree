@@ -319,14 +319,10 @@ public class ParentCycleWritePathTests
         (await w.RelationshipCountAsync()).Should().Be(2);
     }
 
-    // RelationshipService canonicalises EVERY type to lower-GUID-first, so a Parent row is
-    // stored with whichever direction the GUID order dictates -- not necessarily the one
-    // requested. The loop check must judge the edge that is actually persisted. Here the
-    // requested "Grandpa is a parent of Kid" is a harmless shortcut, but with Kid's GUID
-    // forced lower it is STORED as Kid -> Grandpa, which closes a loop.
-    // (The direction bug itself is logged separately in docs/TodoList.md, not fixed here.)
+    // Until 2026-12-24 RelationshipService stored every type lower id first, so with Kid's id the lower
+    // this harmless shortcut was stored as Kid -> Grandpa, a loop. It is stored as asked now.
     [Fact]
-    public async Task RelationshipCreate_ParentLinkWhoseStoredDirectionClosesALoop_IsRejected()
+    public async Task RelationshipCreate_ParentWithTheHigherId_IsNotReadBackwards()
     {
         var db = new TestDbContextFactory();
         var w = new World { Db = db };
@@ -347,8 +343,8 @@ public class ParentCycleWritePathTests
             PersonAId = w.Grandpa, PersonBId = w.Kid, Type = RelationshipType.Parent,
         });
 
-        result.Success.Should().BeFalse();
-        result.Message.Should().Contain(LoopWording);
+        result.Success.Should().BeTrue(result.Message);
+        (result.Data!.PersonAId, result.Data.PersonBId).Should().Be((w.Grandpa, w.Kid));
     }
 
     [Fact]

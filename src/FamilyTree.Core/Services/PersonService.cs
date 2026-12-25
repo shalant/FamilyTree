@@ -1097,7 +1097,7 @@ public class PersonService(
     // (PlausibilityRules.CheckAncestor). Every such pair runs through this person: someone
     // above them and someone below. Judges only the pairs this save makes, through a link it
     // adds or through this person's own new birth date, for the same reason as above.
-    private static async Task<string?> ValidateAncestorDatesAsync(
+    internal static async Task<string?> ValidateAncestorDatesAsync(
         AppDbContext ctx, Guid personId, PersonUpsertDto dto, bool datesChanged, CancellationToken ct)
     {
         var parentIds = dto.ParentIds.Distinct().ToList();

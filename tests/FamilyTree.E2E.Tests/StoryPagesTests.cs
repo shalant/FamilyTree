@@ -100,7 +100,7 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await Expect(page.Locator(".mud-popover-open")).ToHaveCountAsync(0);
 
         await Dialog(page).GetByLabel("Title").FillAsync("Across the lake");
-        await Dialog(page).Locator("textarea").First.FillAsync("They crossed at dawn.\n\nIt took all day.");
+        await Dialog(page).Locator("textarea").First.FillAsync("They crossed at dawn.\n\nViktor rowed all day.");
         await ShotAsync(page, $"{name}-4-filled");
         await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
 
@@ -117,6 +117,18 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await Dialog(page).GetByLabel("Title").FillAsync("Across the lake by boat");
         await Dialog(page).GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Across the lake by boat" })).ToBeVisibleAsync();
+
+        // Tagged from the page itself, and named people in the text are links.
+        await Expect(page.Locator(".ft-story-body a")).ToHaveTextAsync("Viktor");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Tag people" }).ClickAsync();
+        await page.Locator(".ft-story-tags").GetByPlaceholder("Search by name…").ClickAsync();
+        await page.Keyboard.TypeAsync("Person07");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Person07 Garden" }).ClickAsync();
+        await Expect(page.Locator(".ft-story-meta")).ToContainTextAsync("Person07 Garden");
+        await ShotAsync(page, $"{name}-8-tagging");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Done tagging" }).ClickAsync();
+        await page.ReloadAsync();
+        await Expect(page.Locator(".ft-story-meta")).ToContainTextAsync("Person07 Garden");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "All stories" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Arriving early" }).ClickAsync();
@@ -140,6 +152,9 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await page.GetByPlaceholder("e.g. Rosenberg").FillAsync("Bloom");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add relationships" }).ClickAsync();
         var children = page.GetByPlaceholder("Search by name…").Last;
+        await page.GetByPlaceholder("Search by name…").Nth(1).ClickAsync();
+        await page.Keyboard.TypeAsync("Viktor");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Viktor Stone 1931" }).ClickAsync();
 
         foreach (var child in new[] { "Noah", "Ida", "Ben" })
         {
@@ -159,6 +174,9 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         }
         // Changed their mind about one.
         await page.Locator(".ft-person-chip").Filter(new() { HasText = "Ben Bloom" }).Locator("button").ClickAsync();
+        // Noah is Viktor's too; Ida is left as Clara's alone.
+        await page.GetByLabel("Noah Bloom is also Viktor Stone's child").CheckAsync();
+        await Expect(page.GetByLabel("Ida Bloom is also Viktor Stone's child")).Not.ToBeCheckedAsync();
         await ShotAsync(page, $"{name}-7-chips");
         Assert.Equal(32, (await Fixture.Seeder.GetPeopleAsync(family)).Count);   // nobody yet
 
@@ -168,5 +186,7 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         Assert.Equal(35, people.Count);
         var clara = people.Single(p => p.FirstName == "Clara");
         Assert.Equal(["Ida", "Noah"], (await Fixture.Seeder.GetChildrenAsync(clara.Id)).Select(p => p.FirstName).Order());
+        var viktor = people.Single(p => p.FirstName == "Viktor");
+        Assert.Equal(["Noah"], (await Fixture.Seeder.GetChildrenAsync(viktor.Id)).Select(p => p.FirstName));
     }
 }

@@ -1,4 +1,9 @@
 using Bunit;
+using FamilyTree.Shared.DTOs.StoryInvite;
+using FamilyTree.Web.Modules.Admin.Components;
+using FamilyTree.Web.Services;
+using FamilyTree.Web.Modules.Components;
+using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared;
 using FamilyTree.Shared.DTOs.Story;
@@ -16,11 +21,13 @@ namespace FamilyTree.Web.Tests.ComponentTests;
 public class StoriesPageTests : ComponentTestBase
 {
     private readonly FakeStoryService _stories = new();
+    private readonly FakePersonService _people = new();
 
     public StoriesPageTests()
     {
-        Services.AddSingleton<IPersonService>(new FakePersonService());
+        Services.AddSingleton<IPersonService>(_people);
         Services.AddSingleton<IStoryService>(_stories);
+        Services.AddSingleton<IStoryInviteService>(new NoInvites());
         RenderComponent<MudPopoverProvider>();
     }
 
@@ -74,6 +81,81 @@ public class StoriesPageTests : ComponentTestBase
         cut.FindAll("button").Any(b => b.TextContent.Contains("Edit story")).Should().Be(wroteIt);
     }
 
+    private static PersonDto Person(string first, string last, string? maiden = null) =>
+        new() { Id = Guid.NewGuid(), FirstName = first, LastName = last, MaidenName = maiden };
+
+    [Fact]
+    public void NamesInTheText_AreMatchedWhole_AndOnlyWhenThereIsNoDoubt()
+    {
+        var ann = Person("Ann", "Lee", "Park");
+        var sam = Person("Sam", "Lee");
+        var otherSam = Person("Sam", "Stone");
+
+        var runs = StoryWords.WithNames("Ann Lee, born Ann Park, met Annie. Ann's friend Sam was Sam Stone.", [ann, sam, otherSam]).ToList();
+
+        runs.Where(r => r.Person is not null).Select(r => (r.Text, r.Person!.Id)).Should().Equal(
+            ("Ann Lee", ann.Id), ("Ann Park", ann.Id), ("Ann", ann.Id), ("Sam Stone", otherSam.Id));
+        string.Concat(runs.Select(r => r.Text)).Should().Be("Ann Lee, born Ann Park, met Annie. Ann's friend Sam was Sam Stone.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoryPage_TagsSomeone_AndLinksTheirName(bool wroteIt)
+    {
+        CurrentUser.UserId = Guid.NewGuid();
+        var rose = Person("Rose", "Garden");
+        var nina = Person("Nina", "Stone");
+        _people.OnTheTree = [rose, nina];
+        var story = new StoryDto
+        {
+            Id = Guid.NewGuid(), Title = "Across the lake", Body = "Rose rowed. <b>Nina</b> watched.",
+            PersonId = rose.Id, AuthorId = wroteIt ? CurrentUser.UserId : Guid.NewGuid(),
+        };
+        _stories.Approved.Add(story);
+        var cut = RenderComponent<StoryDetail>(p => p.Add(d => d.Id, story.Id));
+        cut.Find(".ft-story-body a").GetAttribute("href").Should().Be($"/?view={rose.Id}");
+
+        if (!wroteIt)
+        {
+            cut.FindAll(".ft-story-tag-button").Should().BeEmpty();
+            return;
+        }
+        await ClickAsync(cut.Find(".ft-story-tag-button"));
+        var picker = cut.FindComponent<PersonPicker>();
+        await cut.InvokeAsync(() => picker.Instance.OnPicked.InvokeAsync(nina));
+
+        _stories.Updated.Should().ContainSingle().Which.AlsoAboutIds.Should().Equal(nina.Id);
+        _stories.Updated[0].Body.Should().Be(story.Body);
+        cut.FindAll(".ft-story-body a").Select(a => a.TextContent).Should().Equal("Rose", "Nina");
+        cut.FindAll(".ft-story-body b").Should().BeEmpty("story text is never markup");
+    }
+
+    [Fact]
+    public async Task AdminStories_AddsSomeoneNew_AndChoosesThemForTheStory()
+    {
+        _stories.Unlinked.Add(new StoryDto { Id = Guid.NewGuid(), Title = "The red bicycle", Body = "It had no brakes", UnlinkedPersonName = "Bill Small" });
+        var dialogs = RenderComponent<MudDialogProvider>();
+        var cut = RenderComponent<StoriesTab>();
+        var box = cut.FindComponent<MudAutocomplete<PersonDto>>();
+
+        var choosing = cut.InvokeAsync(() => box.Instance.ValueChanged.InvokeAsync(new PersonDto { Id = Guid.Empty }));
+        await ClickAsync(dialogs.FindAll("button").First(b => b.TextContent.Trim() == "Add"));
+        await choosing;
+
+        _people.Created.Should().ContainSingle().Which.LastName.Should().Be("Small");
+        cut.Find("button[aria-label='Link story to person']").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    private sealed class NoInvites : IStoryInviteService
+    {
+        public Task<ServiceResponse<List<StoryInviteAdminDto>>> GetAllAsync(CancellationToken ct = default) =>
+            Task.FromResult(ServiceResponse<List<StoryInviteAdminDto>>.Ok([]));
+        public Task<ServiceResponse> CreateInviteAsync(StoryInviteCreateDto dto, string baseUrl, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ServiceResponse<StoryInviteValidationDto>> ValidateTokenAsync(string token, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ServiceResponse<StoryDto>> SubmitResponseAsync(StoryInviteResponseDto dto, CancellationToken ct = default) => throw new NotImplementedException();
+    }
+
     [Fact]
     public void StoryPage_ForAStoryThatIsGone_SaysSo()
     {
@@ -97,11 +179,19 @@ public class StoriesPageTests : ComponentTestBase
             => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(Approved));
 
         public Task<ServiceResponse<List<StoryDto>>> GetByPersonAsync(Guid personId, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok([]));
         public Task<ServiceResponse<StoryDto>> CreateAsync(StoryUpsertDto dto, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default) => throw new NotImplementedException();
+        public List<StoryUpsertDto> Updated { get; } = [];
+        public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default)
+        {
+            Updated.Add(dto);
+            var story = Approved.First(s => s.Id == id);
+            story.AlsoAboutIds = dto.AlsoAboutIds ?? story.AlsoAboutIds;
+            return Task.FromResult(ServiceResponse<StoryDto>.Ok(story));
+        }
         public Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ServiceResponse<List<StoryDto>>> GetUnlinkedAsync(CancellationToken ct = default) => throw new NotImplementedException();
+        public List<StoryDto> Unlinked { get; } = [];
+        public Task<ServiceResponse<List<StoryDto>>> GetUnlinkedAsync(CancellationToken ct = default) => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(Unlinked));
         public Task<ServiceResponse<List<StoryDto>>> GetByAuthorEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<StoryDto?>> GetPendingLinkingSubjectAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<StoryDto>> LinkToPersonAsync(Guid storyId, Guid personId, CancellationToken ct = default) => throw new NotImplementedException();

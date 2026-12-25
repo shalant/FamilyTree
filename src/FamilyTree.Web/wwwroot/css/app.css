@@ -3447,6 +3447,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-person-chip .mud-chip-close-button { position: relative; }
 .ft-person-chip .mud-chip-close-button::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .ft-chip-new { margin-left: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.ft-also-parent { display: flex; align-items: center; min-height: 44px; }
 
 /* The stories list and one story's own page (2026-12-24). */
 .ft-story-card {
@@ -3462,7 +3463,10 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-story-card:focus-visible { outline: 2px solid var(--ft-green-600); outline-offset: 2px; }
 .ft-story-card__title { font-size: 17px; font-weight: 600; color: var(--ft-text-primary); margin: 0; overflow-wrap: anywhere; }
 .ft-story-meta { font-size: 13px; color: var(--ft-text-secondary); margin: 4px 0 10px; line-height: 1.5; }
-.ft-story-meta a, .ft-story-back { color: var(--ft-green-600); }
+.ft-story-meta a, .ft-story-back, .ft-story-body a { color: var(--ft-green-600); }
+.ft-story-body a { text-decoration: underline; text-underline-offset: 3px; }
+.ft-story-tags { margin: 0 0 16px; }
+.ft-story-tag-button { min-height: 44px; }
 .ft-story-back { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 .ft-story-card__start {
     display: -webkit-box;

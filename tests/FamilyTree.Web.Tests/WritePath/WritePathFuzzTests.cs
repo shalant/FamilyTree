@@ -59,7 +59,7 @@ public class WritePathFuzzTests
 
         string[] required =
         [
-            "add ok", "update ok", "delete ok", "restore ok", "link-sibling ok", "wedding ok",
+            "add ok", "update ok", "delete ok", "restore ok", "link-sibling ok", "link-parent ok", "wedding ok",
             "wedding refused [impossible-wedding]",
             "add refused [name]", "add refused [date-range]", "add refused [loop]", "add refused [impossible-parent]",
             "update refused [date-range]", "update refused [loop]", "update refused [impossible-parent]",
