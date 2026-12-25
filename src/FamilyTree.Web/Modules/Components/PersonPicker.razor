@@ -121,17 +121,7 @@
 
     private async Task<PersonDto?> AddNewAsync(string typed)
     {
-        var words = typed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var dialog = await DialogService.ShowAsync<QuickAddPersonDialog>("Add someone new", new DialogParameters<QuickAddPersonDialog>
-        {
-            { d => d.FirstName, words.FirstOrDefault() ?? "" },
-            { d => d.LastName, words.Length > 1 ? words[1] : LastName ?? "" },
-            { d => d.Everyone, Everyone },
-            { d => d.AskRelation, AskRelation },
-        }, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
-
-        return await dialog.Result is not { Canceled: false } result ? null
-            : result.Data is PersonUpsertDto added ? Drafts!.Add(added)
-            : result.Data as PersonDto;
+        var answer = await QuickAddPersonDialog.AskAsync(DialogService, typed, Everyone, AskRelation, LastName);
+        return answer is PersonUpsertDto added ? Drafts!.Add(added) : answer as PersonDto;
     }
 }

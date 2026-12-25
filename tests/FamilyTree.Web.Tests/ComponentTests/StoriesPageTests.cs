@@ -1,4 +1,6 @@
 using Bunit;
+using FamilyTree.Shared.DTOs.StoryInvite;
+using FamilyTree.Web.Modules.Admin.Components;
 using FamilyTree.Web.Services;
 using FamilyTree.Web.Modules.Components;
 using FamilyTree.Shared.DTOs.Person;
@@ -25,6 +27,7 @@ public class StoriesPageTests : ComponentTestBase
     {
         Services.AddSingleton<IPersonService>(_people);
         Services.AddSingleton<IStoryService>(_stories);
+        Services.AddSingleton<IStoryInviteService>(new NoInvites());
         RenderComponent<MudPopoverProvider>();
     }
 
@@ -129,6 +132,31 @@ public class StoriesPageTests : ComponentTestBase
     }
 
     [Fact]
+    public async Task AdminStories_AddsSomeoneNew_AndChoosesThemForTheStory()
+    {
+        _stories.Unlinked.Add(new StoryDto { Id = Guid.NewGuid(), Title = "The red bicycle", Body = "It had no brakes", UnlinkedPersonName = "Bill Small" });
+        var dialogs = RenderComponent<MudDialogProvider>();
+        var cut = RenderComponent<StoriesTab>();
+        var box = cut.FindComponent<MudAutocomplete<PersonDto>>();
+
+        var choosing = cut.InvokeAsync(() => box.Instance.ValueChanged.InvokeAsync(new PersonDto { Id = Guid.Empty }));
+        await ClickAsync(dialogs.FindAll("button").First(b => b.TextContent.Trim() == "Add"));
+        await choosing;
+
+        _people.Created.Should().ContainSingle().Which.LastName.Should().Be("Small");
+        cut.Find("button[aria-label='Link story to person']").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    private sealed class NoInvites : IStoryInviteService
+    {
+        public Task<ServiceResponse<List<StoryInviteAdminDto>>> GetAllAsync(CancellationToken ct = default) =>
+            Task.FromResult(ServiceResponse<List<StoryInviteAdminDto>>.Ok([]));
+        public Task<ServiceResponse> CreateInviteAsync(StoryInviteCreateDto dto, string baseUrl, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ServiceResponse<StoryInviteValidationDto>> ValidateTokenAsync(string token, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ServiceResponse<StoryDto>> SubmitResponseAsync(StoryInviteResponseDto dto, CancellationToken ct = default) => throw new NotImplementedException();
+    }
+
+    [Fact]
     public void StoryPage_ForAStoryThatIsGone_SaysSo()
     {
         var cut = RenderComponent<StoryDetail>(p => p.Add(d => d.Id, Guid.NewGuid()));
@@ -151,7 +179,7 @@ public class StoriesPageTests : ComponentTestBase
             => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(Approved));
 
         public Task<ServiceResponse<List<StoryDto>>> GetByPersonAsync(Guid personId, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok([]));
         public Task<ServiceResponse<StoryDto>> CreateAsync(StoryUpsertDto dto, CancellationToken ct = default) => throw new NotImplementedException();
         public List<StoryUpsertDto> Updated { get; } = [];
         public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default)
@@ -162,7 +190,8 @@ public class StoriesPageTests : ComponentTestBase
             return Task.FromResult(ServiceResponse<StoryDto>.Ok(story));
         }
         public Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ServiceResponse<List<StoryDto>>> GetUnlinkedAsync(CancellationToken ct = default) => throw new NotImplementedException();
+        public List<StoryDto> Unlinked { get; } = [];
+        public Task<ServiceResponse<List<StoryDto>>> GetUnlinkedAsync(CancellationToken ct = default) => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(Unlinked));
         public Task<ServiceResponse<List<StoryDto>>> GetByAuthorEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<StoryDto?>> GetPendingLinkingSubjectAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ServiceResponse<StoryDto>> LinkToPersonAsync(Guid storyId, Guid personId, CancellationToken ct = default) => throw new NotImplementedException();

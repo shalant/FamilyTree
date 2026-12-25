@@ -12,6 +12,7 @@
 @inject IPlacementService Placement
 @inject UserManager<AppUser> UserManager
 @inject IPersonService PersonService
+@inject IDialogService DialogService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 
@@ -39,7 +40,7 @@
                 <p style="font-size:15px; color:var(--ft-gray-700); white-space:pre-line; margin:6px 0 10px;">"@w.Words"</p>
                 <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                               Href="@($"/people/add?name={Uri.EscapeDataString(w.SubjectName ?? w.UserName)}")">Add a person</MudButton>
+                               OnClick="() => AddPersonAsync(w)">Add a person</MudButton>
                     @if (w.SubjectName is null)
                     {
                         <div style="min-width:220px;">
@@ -408,6 +409,28 @@ else
         if (personId is null) return;
         await SetPersonLink(request.UserId, personId);
         await LoadWaitingAsync();
+    }
+
+    // Puts someone on the tree without leaving the queue; joining the account to them stays a choice.
+    private async Task AddPersonAsync(PlacementRequestDto request)
+    {
+        var answer = await FamilyTree.Web.Modules.Components.QuickAddPersonDialog.AskAsync(
+            DialogService, request.SubjectName ?? request.UserName, _people, askRelation: true);
+        if (answer is PersonDto existing)
+        {
+            ToastService.Info($"{existing.FullName} is already on the tree.");
+        }
+        else if (answer is PersonUpsertDto added)
+        {
+            var saved = await PersonService.CreateAsync(added);
+            if (!saved.Success)
+            {
+                ToastService.Error(saved.Message);
+                return;
+            }
+            ToastService.Success($"{saved.Data!.FullName} added.");
+            await LoadPeopleAsync();
+        }
     }
 
     private async Task ResolveAsync(PlacementRequestDto request)

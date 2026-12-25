@@ -22,7 +22,8 @@ Found live 2026-12-24 while a story was being written.
 - [x] On a story's page, its author or an admin can tag people without opening Edit ("Tag people"), and
       tagged people's names in the text are links. Full and maiden names, and a first name only one tagged
       person has (branch `feat/also-their-child`).
-- [ ] Admin › Stories and Admin › Users still open the full "Add person" page for someone new.
+- [x] Admin › Stories and Admin › Users add someone new in the same small box as everywhere else, without
+      leaving Admin (branch `feat/admin-quick-add`). On Stories they are then chosen, ready to link.
 
 ---
 

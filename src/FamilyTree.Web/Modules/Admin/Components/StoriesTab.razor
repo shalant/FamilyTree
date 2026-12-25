@@ -8,7 +8,6 @@
 @inject ToastService Toast
 @inject NavigationManager NavManager
 @inject IDialogService DialogService
-@inject IJSRuntime JS
 
 @if (_loadingStories)
 {
@@ -142,6 +141,7 @@ else
                         <MudAutocomplete T="PersonDto"
                                           MaxItems="25"
                                           SearchFunc="SearchPeopleForLinking"
+                                          Value="@_linkSelections.GetValueOrDefault(context.Id)"
                                           ValueChanged="@(p => HandleLinkSelection(context.Id, context.UnlinkedPersonName, p))"
                                           ToStringFunc="@(p => p?.FullName ?? "")"
                                           Placeholder="Search by name…"
@@ -291,8 +291,23 @@ else
 
         if (person.Id == Guid.Empty)
         {
-            var url = $"/people/add?name={Uri.EscapeDataString(unlinkedName ?? "")}";
-            await JS.InvokeVoidAsync("open", url, "_blank");
+            var answer = await QuickAddPersonDialog.AskAsync(DialogService, unlinkedName ?? "", _people, askRelation: true);
+            if (answer is PersonUpsertDto added)
+            {
+                var saved = await PersonService.CreateAsync(added);
+                if (!saved.Success)
+                {
+                    Toast.Error(saved.Message);
+                    return;
+                }
+                Toast.Success($"{saved.Data!.FullName} added. Press the link button to connect the story.");
+                await LoadPeopleAsync();
+                _linkSelections[storyId] = saved.Data;
+            }
+            else if (answer is PersonDto existing)
+            {
+                _linkSelections[storyId] = existing;
+            }
             return;
         }
 

@@ -23,11 +23,13 @@ public class UsersTabInviteTests : ComponentTestBase
     private static readonly Guid InviteId = Guid.NewGuid();
     private readonly FakeAuthService _auth = new() { CreatedInviteId = InviteId };
 
+    private readonly FakePersonService _people = new();
+
     private IRenderedComponent<UsersTab> RenderTab()
     {
         Services.AddSingleton<IAuthService>(_auth);
         Services.AddSingleton<IAdminUserService>(new EmptyAdminUserService());
-        Services.AddSingleton<IPersonService>(new EmptyPersonService());
+        Services.AddSingleton<IPersonService>(_people);
         Services.AddSingleton(new UserManager<AppUser>(new NoUserStore(), Options.Create(new IdentityOptions()),
             new PasswordHasher<AppUser>(), [], [], new UpperInvariantLookupNormalizer(),
             new IdentityErrorDescriber(), null!, NullLogger<UserManager<AppUser>>.Instance));
@@ -79,11 +81,26 @@ public class UsersTabInviteTests : ComponentTestBase
 
         var section = cut.Find(".ft-waiting");
         section.TextContent.Should().Contain("Willa Small").And.Contain("Her son <Mark>'s girl").And.Contain("In a story by Willa Small");
-        section.InnerHtml.Should().Contain("/people/add?name=Bill%20Small");
         cut.FindAll(".ft-waiting input[placeholder='Join to someone…']").Should().ContainSingle("only an account holder is joined to a person");
 
         await ClickAsync(cut.FindAll(".ft-waiting button").First(b => b.TextContent.Contains("Take off this list")));
         cut.Find(".ft-waiting").TextContent.Should().Contain("Bill Small").And.NotContain("willa@example.com");
+    }
+
+    // 2026-12-24: it used to leave Admin for the full "Add person" page.
+    [Fact]
+    public async Task WaitingToBePlaced_AddsAPersonWithoutLeaving()
+    {
+        Placement.Waiting.Add(new() { Id = Guid.NewGuid(), UserName = "Willa Small", SubjectName = "Bill Small", AnchorName = "Rose Small", Words = "Her cousin" });
+        var cut = RenderTab();
+        var dialogs = RenderComponent<MudDialogProvider>();
+
+        var press = ClickAsync(cut.FindAll(".ft-waiting button").First(b => b.TextContent.Contains("Add a person")));
+        await ClickAsync(dialogs.FindAll("button").First(b => b.TextContent.Trim() == "Add"));
+        await press;
+
+        _people.Created.Should().ContainSingle().Which.Should().Match<PersonUpsertDto>(p => p.FirstName == "Bill" && p.LastName == "Small");
+        Services.GetRequiredService<ToastService>().Toasts.Should().Contain(t => t.Message == "Bill Small added.");
     }
 
     private sealed class EmptyAdminUserService : IAdminUserService
@@ -104,29 +121,6 @@ public class UsersTabInviteTests : ComponentTestBase
             => throw new NotImplementedException();
     }
 
-    private sealed class EmptyPersonService : IPersonService
-    {
-        public Task<ServiceResponse<List<PersonDto>>> GetAllAsync(CancellationToken ct = default)
-            => Task.FromResult(ServiceResponse<List<PersonDto>>.Ok([]));
-        public Task<ServiceResponse<List<PersonDto>>> GetAllForUserAsync(Guid userId, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse<PersonDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse<PersonDto>> CreateAsync(PersonUpsertDto dto, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse<PersonDto>> UpdateAsync(Guid id, PersonUpsertDto dto, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse<FamilyTree.Shared.Enums.PersonEditAccess>> GetEditAccessAsync(Guid id, CancellationToken ct = default)
-            => Task.FromResult(ServiceResponse<FamilyTree.Shared.Enums.PersonEditAccess>.Ok(FamilyTree.Shared.Enums.PersonEditAccess.Full));
-        public Task<ServiceResponse> SetProfilePhotoAsync(Guid personId, Guid mediumId, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse> RestoreAsync(Guid id, CancellationToken ct = default)
-            => throw new NotImplementedException();
-        public Task<ServiceResponse<List<PersonDto>>> GetDeletedAsync(CancellationToken ct = default)
-            => throw new NotImplementedException();
-    }
 
     // UsersTab injects UserManager but never touches it on the invite path.
     private sealed class NoUserStore : IUserStore<AppUser>

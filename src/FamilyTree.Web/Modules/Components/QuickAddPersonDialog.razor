@@ -77,6 +77,25 @@
     [Parameter] public IReadOnlyList<PersonDto> Everyone { get; set; } = [];
     [Parameter] public bool AskRelation { get; set; }
 
+    /// <summary>
+    /// Opens it with the name already typed. Returns a PersonUpsertDto for someone new, the PersonDto
+    /// of someone already on the tree, or null if it was cancelled.
+    /// </summary>
+    public static async Task<object?> AskAsync(IDialogService dialogs, string typed, IReadOnlyList<PersonDto> everyone,
+        bool askRelation, string? lastName = null)
+    {
+        var words = typed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var dialog = await dialogs.ShowAsync<QuickAddPersonDialog>("Add someone new", new DialogParameters<QuickAddPersonDialog>
+        {
+            { d => d.FirstName, words.FirstOrDefault() ?? "" },
+            { d => d.LastName, words.Length > 1 ? words[1] : lastName ?? "" },
+            { d => d.Everyone, everyone },
+            { d => d.AskRelation, askRelation },
+        }, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+
+        return await dialog.Result is { Canceled: false } result ? result.Data : null;
+    }
+
     private string _first = "";
     private string _last = "";
     private KnownDate? _born;
