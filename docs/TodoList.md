@@ -118,8 +118,8 @@ Found live 2026-12-24 while a story was being written.
       the tree. Close family still joins at once (decided 2026-12-24); the owner gets an email.
 - [x] Fixed on the way: sign-up could give a married person a second current spouse.
 - [x] Admin fits a phone (its tab list pushed every panel off the screen).
-- [ ] Sign-up saves the new person, the account and the link in three steps, with no audit entry: a failure
-      midway could leave someone on the tree with no link.
+- [x] Sign-up saves the new person, their link and the account in one go, so a failure partway adds
+      nobody, and records it in the audit log (branch `fix/signup-saves-together`, 2026-12-25).
 - Still the quickest for a distant relative: add them and the people in between first, then invite with
   "Who is this?" filled in, which skips every question.
 
