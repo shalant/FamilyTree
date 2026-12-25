@@ -99,6 +99,13 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await page.WaitForTimeoutAsync(700);   // long enough for focus to return and a list to open on its own
         await Expect(page.Locator(".mud-popover-open")).ToHaveCountAsync(0);
 
+        // Taking off who it is about leaves the others on screen (found live 2026-12-24).
+        await Dialog(page).Locator(".ft-person-chip").Filter(new() { HasText = "Viktor Stone" }).Locator("button").ClickAsync();
+        await Expect(Dialog(page).Locator(".ft-person-chip").Filter(new() { HasText = "Nina Stone" })).ToBeVisibleAsync();
+        await Dialog(page).GetByRole(AriaRole.Textbox, new() { Name = "Who is this story about?" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Viktor Stone");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Viktor Stone 1931" }).ClickAsync();
+
         await Dialog(page).GetByLabel("Title").FillAsync("Across the lake");
         await Dialog(page).Locator("textarea").First.FillAsync("They crossed at dawn.\n\nViktor rowed all day.");
         await ShotAsync(page, $"{name}-4-filled");

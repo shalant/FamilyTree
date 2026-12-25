@@ -156,6 +156,29 @@ public class StoriesPageTests : ComponentTestBase
         public Task<ServiceResponse<StoryDto>> SubmitResponseAsync(StoryInviteResponseDto dto, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
+    // Found live 2026-12-24: the people tagged so far vanished when the person above was taken off
+    // or "not in the tree yet" was ticked.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task StoryForm_KeepsTheTagsOnScreen_AndSaysWhenTheyCantBeKept()
+    {
+        var rose = Person("Rose", "Garden");
+        var nina = Person("Nina", "Stone");
+        var dialogs = RenderComponent<MudDialogProvider>();
+        var service = Services.GetRequiredService<IDialogService>();
+        await dialogs.InvokeAsync(() => service.ShowAsync<StoryFormDialog>("Add", new DialogParameters<StoryFormDialog>
+        {
+            { d => d.AllPeople, [rose, nina] },
+        }));
+        PersonPicker Picker(string label) => dialogs.FindComponents<PersonPicker>().Single(p => p.Instance.Label.StartsWith(label)).Instance;
+        await dialogs.InvokeAsync(() => Picker("Anyone else").OnPicked.InvokeAsync(nina));
+        dialogs.Markup.Should().Contain("Nina Stone");
+
+        await dialogs.Find("input[type=checkbox]").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = true });
+
+        dialogs.Markup.Should().Contain("Nina Stone").And.Contain("Others can be tagged only when");
+    }
+
     [Fact]
     public void StoryPage_ForAStoryThatIsGone_SaysSo()
     {

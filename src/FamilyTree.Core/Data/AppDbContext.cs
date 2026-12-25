@@ -29,6 +29,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LifeEvent> LifeEvents => Set<LifeEvent>();
     public DbSet<LifeEventPerson> LifeEventPeople => Set<LifeEventPerson>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
+    public DbSet<StoryInvitePerson> StoryInvitePeople => Set<StoryInvitePerson>();
     public DbSet<Problem> Problems => Set<Problem>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
 
@@ -404,6 +405,18 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasQueryFilter(t => t.LifeEvent.DeletedAt == null && t.Person.DeletedAt == null);
             e.HasOne(t => t.LifeEvent).WithMany(x => x.People)
                 .HasForeignKey(t => t.LifeEventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany()
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
+        });
+
+        // Who else an invite asks about; as with StoryPerson.
+        modelBuilder.Entity<StoryInvitePerson>(e =>
+        {
+            e.HasKey(t => new { t.StoryInviteId, t.PersonId });
+            e.HasQueryFilter(t => t.Person.DeletedAt == null);
+            e.HasOne(t => t.StoryInvite).WithMany(i => i.AlsoAbout)
+                .HasForeignKey(t => t.StoryInviteId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(t => t.Person).WithMany()
                 .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(t => t.PersonId);

@@ -75,7 +75,11 @@ Found live 2026-12-24 while a story was being written.
       the tree and lists them on the Stories page. Set when writing it, or by an admin editing it.
 - The new `StoryPeople` table holds only the others, so no existing story changed and who may see a story
   is decided as before. A deleted main person still hides the story.
-- [ ] Story invites and responses still name one person.
+- [x] A story invite can ask about several people (branch `fix/story-tags-and-invites`, 2026-12-24). The
+      email and reply page name them all, and the story written in reply has them tagged. New table
+      `StoryInvitePeople`.
+- [x] Fixed: in "Add a story", the people tagged so far vanished when the main person was taken off or "not in
+      the tree yet" was ticked. They stay now, and it says when they can't be kept.
 
 ---
 

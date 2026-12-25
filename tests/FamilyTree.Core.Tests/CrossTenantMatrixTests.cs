@@ -1032,6 +1032,47 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task StoryInvite_CreateInviteAsync_NamingAFamilyBPersonToo_FailsAndSendsNothing(Caller c)
+    {
+        var w = await SeedAsync();
+        var email = new RecordingEmailSender();
+        var r = await StoryInviteSvc(w, w.As(c), email).CreateInviteAsync(
+            new StoryInviteCreateDto { PersonId = w.A1, AlsoAboutIds = [w.B1], InvitedEmail = "attacker@evil.test" }, "https://arborkin.test");
+        r.Success.Should().BeFalse();
+        email.Sent.Should().BeEmpty();
+        (await Read(w, ctx => ctx.StoryInvites.CountAsync())).Should().Be(1);
+    }
+
+    // Invites naming several people (2026-12-24): the email, the reply page and the story all have them.
+    [Fact]
+    public async Task StoryInvite_NamingSeveral_CarriesThemToTheStory()
+    {
+        var w = await SeedAsync();
+        var email = new RecordingEmailSender();
+        var caller = w.As(Caller.MemberA);
+        var names = await Read(w, ctx => ctx.People.Where(p => p.Id == w.A1 || p.Id == w.A2)
+            .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}"));
+        var both = $"{names[w.A1]} and {names[w.A2]}";
+
+        (await StoryInviteSvc(w, caller, email).CreateInviteAsync(new StoryInviteCreateDto
+        {
+            PersonId = w.A1, AlsoAboutIds = [w.A2, w.A1], InvitedEmail = "cousin@example.test",
+        }, "https://arborkin.test")).Success.Should().BeTrue();
+
+        email.Sent.Should().ContainSingle().Which.Subject.Should().EndWith($"your memory of {both}");
+        var token = await Read(w, ctx => ctx.StoryInvites.Where(i => i.InvitedEmail == "cousin@example.test").Select(i => i.Token).SingleAsync());
+        var svc = StoryInviteSvc(w, World.Anonymous);
+        (await svc.ValidateTokenAsync(token)).Data!.DisplayName.Should().Be(both);
+        (await StoryInviteSvc(w, w.As(Caller.AdminA)).GetAllAsync()).Data!.Should().Contain(i => i.PersonName == both);
+
+        var story = await svc.SubmitResponseAsync(new StoryInviteResponseDto { Token = token, Body = "A memory", AuthorName = "Cousin" });
+
+        story.Success.Should().BeTrue(story.Message);
+        (await Read(w, ctx => ctx.StoryPeople.Where(t => t.StoryId == story.Data!.Id).Select(t => t.PersonId).ToListAsync()))
+            .Should().Equal(w.A2);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task StoryInvite_GetAllAsync_ReturnsNoFamilyBInvites(Caller c)
     {
         var w = await SeedAsync();

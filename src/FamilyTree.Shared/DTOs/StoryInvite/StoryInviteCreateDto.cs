@@ -11,6 +11,9 @@ public class StoryInviteCreateDto
     // not here — [Required] is a no-op on a non-nullable value type.)
     public Guid PersonId { get; set; }
 
+    /// <summary>Anyone else the story should be about, all on the same family's tree.</summary>
+    public List<Guid> AlsoAboutIds { get; set; } = [];
+
     [Required(ErrorMessage = "Recipient email is required.")]
     [EmailAddress(ErrorMessage = "Enter a valid email address.")]
     [StringLength(256)]

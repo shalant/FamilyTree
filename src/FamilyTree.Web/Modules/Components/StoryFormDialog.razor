@@ -48,9 +48,12 @@
             }
         }
 
-        @if (MainPersonId is not null)
+        @* Always shown: it used to come and go with the person above, and the names picked so far
+           seemed to vanish (found live 2026-12-24). *@
+        <AlsoAboutPicker People="AllPeople" MainPersonId="MainPersonId" @bind-Value="_alsoAbout" Drafts="_drafts" />
+        @if (TagsWouldBeLost)
         {
-            <AlsoAboutPicker People="AllPeople" MainPersonId="MainPersonId" @bind-Value="_alsoAbout" Drafts="_drafts" />
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@UntaggableMessage</MudAlert>
         }
 
         <MudTextField @bind-Value="_dto.Title"
@@ -103,6 +106,11 @@
 
     private Guid? MainPersonId => PersonId ?? (_isUnlinkedPerson ? null : _selectedPerson?.Id);
 
+    // Only a story about someone on the tree can name others.
+    private bool TagsWouldBeLost => PersonId is null && _isUnlinkedPerson && _alsoAbout.Count > 0;
+    private const string UntaggableMessage =
+        "Others can be tagged only when the story is about someone on the tree. Untick \"They're not in the tree yet\", or take these names off.";
+
     private void SelectPerson(PersonDto person)
     {
         _error = null;
@@ -133,6 +141,12 @@
         if (_dto.PersonId is null && string.IsNullOrWhiteSpace(_dto.UnlinkedPersonName))
         {
             _error = _isUnlinkedPerson ? "Type their name." : "Choose who the story is about.";
+            return;
+        }
+
+        if (TagsWouldBeLost)
+        {
+            _error = UntaggableMessage;
             return;
         }
 

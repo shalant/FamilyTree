@@ -11,10 +11,13 @@ public static class StoryInviteEmailBuilder
         int? birthYear,
         int? deathYear,
         string? personalNote,
-        string respondLink)
+        string respondLink,
+        string? subjects = null)
     {
         var safeInviter = WebUtility.HtmlEncode(inviterName);
         var safePerson = WebUtility.HtmlEncode(personName);
+        // Everyone asked about, for the headline; the photo and years are the first person's alone.
+        var safeSubjects = WebUtility.HtmlEncode(subjects ?? personName);
 
         var lifeDates = (birthYear, deathYear) switch
         {
@@ -83,7 +86,7 @@ public static class StoryInviteEmailBuilder
                       <td style="background:#ffffff;padding:40px 40px 32px;">
 
                         <h1 style="margin:0 0 16px;font-family:Georgia,serif;font-size:21px;font-weight:700;color:#1a1a18;text-align:center;line-height:1.4;">
-                          {safeInviter} would love to hear<br/>your memory of {safePerson}
+                          {safeInviter} would love to hear<br/>your memory of {safeSubjects}
                         </h1>
 
                         {personBlock}

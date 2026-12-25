@@ -16,5 +16,10 @@ public class StoryInviteValidationDto
     public string? InvitedByDisplayName { get; set; }
     public string? PersonalNote { get; set; }
 
-    public string DisplayName => PersonName ?? UnlinkedPersonName ?? "this family member";
+    public List<string> AlsoAboutNames { get; set; } = [];
+
+    /// <summary>Everyone the invite asks about, worded as one.</summary>
+    public string DisplayName => PersonName is null
+        ? UnlinkedPersonName ?? "this family member"
+        : NameList.Join([PersonName, .. AlsoAboutNames]);
 }
