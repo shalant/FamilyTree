@@ -16,7 +16,7 @@
 - [x] Fixed the tangle in the newest layout (v5): the lines drawn weren't the ones the engine had scored,
       and changed with who was clicked. The live tree goes from 8 crossings to 1 (ADR 004, "Drawing what
       was scored").
-- [ ] Make v5 the family's layout (`scripts/cut-layout-version.ps1 -Version v5 -Best`) once Doug approves it.
+- [x] Made v5 the frozen best, the family's layout (branch `feat/layout-v5-best`, 2026-12-25).
 
 ---
 
