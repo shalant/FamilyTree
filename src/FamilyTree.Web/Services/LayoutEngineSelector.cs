@@ -84,5 +84,19 @@ public sealed class SelectedLayoutEngine(LayoutEngineSelector selector) : IFamil
         List<CoupleDto> couples,
         Guid? focusPersonId,
         Guid? anchorPersonId = null) =>
-        selector.Current.Engine.ComputeLayout(people, couples, focusPersonId, anchorPersonId);
+        LayoutGate.Run(selector.Current.Engine, people, couples, focusPersonId, anchorPersonId);
+}
+
+/// <summary>One layout at a time, across everyone. A remembered arrangement takes milliseconds, and
+/// whoever arrives while one is being searched for gets that result instead of searching again.</summary>
+internal static class LayoutGate
+{
+    private static readonly Lock Turn = new();
+
+    public static FamilyTreeLayout Run(
+        IFamilyTreeLayoutEngine engine, List<PersonDto> people, List<CoupleDto> couples,
+        Guid? focusPersonId, Guid? anchorPersonId)
+    {
+        lock (Turn) return engine.ComputeLayout(people, couples, focusPersonId, anchorPersonId);
+    }
 }

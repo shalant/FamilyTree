@@ -98,7 +98,9 @@ var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]
 
 
 
-builder.Services.AddDbContextFactory<AppDbContext>(options =>
+builder.Services.AddSingleton<TreeChangeSignal>();
+builder.Services.AddHostedService<LayoutWarmer>();
+builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
 {
     // EnableRetryOnFailure: a dropped/rejected connection (e.g. a SQL Server-in-container
     // still finishing startup right after its health check reports healthy — observed
@@ -109,6 +111,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection"),
         sql => sql.EnableRetryOnFailure());
+    options.AddInterceptors(services.GetRequiredService<TreeChangeSignal>());
 });
 
 // ── Rate limiting ─────────────────────────────────────────────
