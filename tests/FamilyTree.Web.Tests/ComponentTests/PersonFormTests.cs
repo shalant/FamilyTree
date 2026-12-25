@@ -144,6 +144,22 @@ public class PersonFormTests : ComponentTestBase
         submittedDtos[0].FirstName.Should().Be("John");
         submittedDtos[0].LastName.Should().Be("Smith");
     }
+
+    [Fact]
+    public async Task HasDied_CanBeTickedWithoutADate()
+    {
+        var submittedDtos = new List<PersonUpsertDto>();
+        var cut = RenderComponent<PersonForm>(parameters => parameters
+            .Add(p => p.OnSubmit, EventCallback.Factory.Create<PersonUpsertDto>(this, dto => submittedDtos.Add(dto))));
+
+        await ChangeAsync(cut.Find("input[placeholder='e.g. Margaret']"), "John");
+        await ChangeAsync(cut.Find("input[placeholder='e.g. Rosenberg']"), "Smith");
+        var box = cut.FindAll("label").First(l => l.TextContent.Contains("Has died")).QuerySelector("input")!;
+        await box.ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = true });
+        await ClickAsync(cut.FindAll("button").First(b => b.TextContent.Trim() == "Save"));
+
+        submittedDtos.Should().ContainSingle().Which.HasDied.Should().BeTrue();
+    }
 }
 
 // Only members PersonForm's Add-mode path can reach are stubbed with real behavior;

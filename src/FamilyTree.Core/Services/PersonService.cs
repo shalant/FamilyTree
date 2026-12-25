@@ -249,6 +249,7 @@ public class PersonService(
                     BirthPlace = string.IsNullOrWhiteSpace(dto.BirthPlace) ? null : dto.BirthPlace.Trim(),
                     DeathDate = dto.Died()?.Date,
                     DeathDatePrecision = dto.Died()?.Precision ?? default,
+                    HasDied = dto.HasDied,
                     DeathPlace = string.IsNullOrWhiteSpace(dto.DeathPlace) ? null : dto.DeathPlace.Trim(),
                     Gender = dto.Gender,
                     BiographyNotes = dto.BiographyNotes?.Trim(),
@@ -376,6 +377,7 @@ public class PersonService(
             person.BirthDatePrecision = dto.Born()?.Precision ?? default;
             person.BirthPlace = string.IsNullOrWhiteSpace(dto.BirthPlace) ? null : dto.BirthPlace.Trim();
             person.DeathDate = dto.Died()?.Date;
+            person.HasDied = dto.HasDied;
             person.DeathDatePrecision = dto.Died()?.Precision ?? default;
             person.DeathPlace = string.IsNullOrWhiteSpace(dto.DeathPlace) ? null : dto.DeathPlace.Trim();
             person.Gender = dto.Gender;

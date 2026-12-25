@@ -713,7 +713,7 @@ internal sealed class CasualUserSession
     private static PersonUpsertDto FromDto(PersonDto p) => new()
     {
         FirstName = p.FirstName, LastName = p.LastName, BirthDate = p.BirthDate, BirthDatePrecision = p.BirthDatePrecision,
-        DeathDate = p.DeathDate, DeathDatePrecision = p.DeathDatePrecision, Gender = p.Gender,
+        DeathDate = p.DeathDate, DeathDatePrecision = p.DeathDatePrecision, HasDied = p.HasDied, Gender = p.Gender,
         ParentIds = p.ParentIds ?? [], ChildIds = p.ChildIds ?? [], SpouseIds = p.SpouseIds ?? [],
         FormerSpouseIds = p.FormerSpouseIds ?? [], SiblingIds = p.SiblingIds ?? [],
     };

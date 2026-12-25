@@ -828,7 +828,7 @@ public class AuthService(
                     return ServiceResponse<Guid?>.Fail("Selected person not found.");
 
                 // The link lets the account edit that record, so nobody claims someone who has died.
-                if (new FamilyTree.Shared.DTOs.Person.PersonDto { BirthDate = existingPerson.BirthDate, DeathDate = existingPerson.DeathDate }.IsDeceased)
+                if (new FamilyTree.Shared.DTOs.Person.PersonDto { BirthDate = existingPerson.BirthDate, DeathDate = existingPerson.DeathDate, HasDied = existingPerson.HasDied }.IsDeceased)
                     return ServiceResponse<Guid?>.Fail(
                         $"{existingPerson.FirstName} {existingPerson.LastName} is recorded as having died.");
 

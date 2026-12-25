@@ -182,9 +182,10 @@ public class GedcomExportService : IGedcomExportService
                 if (!string.IsNullOrWhiteSpace(p.BirthPlace)) sb.AppendLine($"2 PLAC {OneLine(p.BirthPlace)}");
             }
 
-            if (p.DeathDate is not null || !string.IsNullOrWhiteSpace(p.DeathPlace))
+            if (p.DeathDate is not null || p.HasDied || !string.IsNullOrWhiteSpace(p.DeathPlace))
             {
-                sb.AppendLine("1 DEAT");
+                // "Y" is GEDCOM for "this happened", with nothing more known.
+                sb.AppendLine(p.DeathDate is null && string.IsNullOrWhiteSpace(p.DeathPlace) ? "1 DEAT Y" : "1 DEAT");
                 if (p.DeathDate is not null)         sb.AppendLine($"2 DATE {GedDate(new(p.DeathDate.Value, p.DeathDatePrecision))}");
                 if (!string.IsNullOrWhiteSpace(p.DeathPlace)) sb.AppendLine($"2 PLAC {OneLine(p.DeathPlace)}");
             }

@@ -146,6 +146,20 @@
                             </span>
                         </div>
                     }
+                    else if (Person.HasDied)
+                    {
+                        <div style="display:flex; align-items:flex-start; gap:9px;">
+                            <MudIcon Icon="@Icons.Material.Outlined.EventBusy"
+                                     Style="font-size:16px; color:var(--ft-text-muted); margin-top:1px;" />
+                            <span style="font-size:13px; color:var(--ft-gray-700); line-height:1.5;">
+                                Died, date not known
+                                @if (!string.IsNullOrWhiteSpace(Person.DeathPlace))
+                                {
+                                    <br /><span style="color:var(--ft-gray-400);">@Person.DeathPlace</span>
+                                }
+                            </span>
+                        </div>
+                    }
                     else if (!string.IsNullOrWhiteSpace(Person.DeathPlace))
                     {
                         <div style="display:flex; align-items:center; gap:9px;">
