@@ -175,11 +175,15 @@ window.ftSvgToPng = async (svgContent, filename) => {
 // Removes the static #ft-splash shown by App.razor while the interactive circuit
 // connects (prerendering is off, so nothing else paints until then).
 window.ftHideSplash = () => {
-    // How long the first loading screen has been up, so the next one's bar doesn't start again.
-    if (document.getElementById('ft-splash')) {
-        document.documentElement.style.setProperty('--ft-load-elapsed', `${Math.round(performance.now())}ms`);
+    // How far the first loading screen's animations have got, so the next one carries on from there.
+    // Their own clock, not the page's: they start when the screen is first drawn.
+    const splash = document.getElementById('ft-splash');
+    if (splash) {
+        const times = splash.getAnimations({ subtree: true }).map(a => a.currentTime ?? 0);
+        const elapsed = times.length ? Math.max(...times) : performance.now();
+        document.documentElement.style.setProperty('--ft-load-elapsed', `${Math.round(elapsed)}ms`);
     }
-    document.getElementById('ft-splash')?.remove();
+    splash?.remove();
 };
 
 // A link back to the tree cross-fades instead of cutting (2026-12-23). Browsers without View

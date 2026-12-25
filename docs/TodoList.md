@@ -2,6 +2,15 @@
 
 ---
 
+## Loading screen jitter (2026-12-25, branch `fix/loading-screen-continuity`)
+
+- [x] Fixed leaves and hills jumping when the second loading screen replaced the first: it restarted the
+      animations, and now carries on from where the first had got to.
+- [ ] Faster loads (measured by eye on the live site under v5: 10 s the first time after a deploy, 3 s after).
+      Ideas: share one layout search across everyone signed in; search in the background after a change.
+
+---
+
 ## Crossing lines after new people were added (2026-12-24, branch `feat/layout-search`)
 
 - [x] Fixed the tangle in the newest layout (v5): the lines drawn weren't the ones the engine had scored,
