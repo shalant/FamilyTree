@@ -807,12 +807,9 @@ html body #blazor-error-ui .dismiss {
 [data-theme="dark"] .ft-loading-hills .h3 { fill: rgb(6 12 22 / 0.45); }
 @keyframes ft-hills-rise { from { transform: translateY(300px); } }
 @keyframes ft-hills-bob { 50% { transform: translateY(14px); } }
-/* The second surface and a return to the tree skip the rise, but still bob. */
-.ft-loading-surface--resumed .ft-loading-hills path,
+/* A return to the tree skips the rise, but still bobs. */
 .ft-loading-surface--quiet .ft-loading-hills path { animation: ft-hills-bob 3.2s ease-in-out infinite; }
-.ft-loading-surface--resumed .ft-loading-hills .h2,
 .ft-loading-surface--quiet .ft-loading-hills .h2 { animation-delay: 0.5s; }
-.ft-loading-surface--resumed .ft-loading-hills .h3,
 .ft-loading-surface--quiet .ft-loading-hills .h3 { animation-delay: 1s; }
 
 .ft-loading-bar { width: 100%; height: 8px; margin: 18px auto 0; border-radius: 999px; overflow: hidden;
@@ -861,7 +858,7 @@ html[data-motion="off"] .ft-loading-bar { display: none; }
     transform-box: fill-box;
     transform-origin: 50% 100%;
     /* Grows in a leaf at a time, then sways for as long as the wait lasts. The sway starts and ends at
-       rest, so a swap to the second loading surface (Resumed) is not seen. */
+       rest. */
     animation:
         ft-loading-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1.15) both,
         ft-loading-sway 4.8s ease-in-out infinite;
@@ -872,12 +869,12 @@ html[data-motion="off"] .ft-loading-bar { display: none; }
 .ft-loading-nodes .t3 { --tint: var(--ft-leaf-tint-3); }
 .ft-loading-nodes .t4 { --tint: var(--ft-leaf-tint-4); }
 
-.ft-loading-surface--resumed .ft-loading-lines path { animation: none; stroke-dasharray: none; }
-.ft-loading-surface--resumed .ft-loading-nodes path {
+.ft-loading-surface--quiet .ft-loading-lines path { animation: none; stroke-dasharray: none; }
+.ft-loading-surface--quiet .ft-loading-nodes path {
     animation: ft-loading-sway 4.8s ease-in-out infinite;
     animation-delay: calc(var(--i, 0) * 0.16s);
 }
-.ft-loading-surface--resumed .ft-loading-text { animation: none; }
+.ft-loading-surface--quiet .ft-loading-text { animation: none; }
 
 /* Coming back to the tree (2026-12-23): the sketch flashing up for a fraction of a second read as a
    glitch, so only the green shows unless the wait passes 0.6s. */
@@ -946,6 +943,22 @@ html[data-motion="off"] .ft-loading-bar { display: none; }
     opacity: 0.8;
     animation: ft-loading-breathe-text 2.6s ease-in-out 1.6s infinite;
 }
+
+/* The second loading screen (Home, after the splash) carries on from the moment the first one
+   reached: the same animations, started --ft-load-elapsed earlier (ftHideSplash). Restarting them
+   made leaves and hills jump at the swap (2026-12-25). After the text's own rule so it wins. */
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-hills .h1 {
+    animation-delay: calc(0s - var(--ft-load-elapsed, 0s)), calc(1.1s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-hills .h2 {
+    animation-delay: calc(0.15s - var(--ft-load-elapsed, 0s)), calc(1.6s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-hills .h3 {
+    animation-delay: calc(0.3s - var(--ft-load-elapsed, 0s)), calc(2.1s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-lines path {
+    animation-delay: calc(var(--l, 0) * 0.12s + 0.5s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-nodes path {
+    animation-delay: calc(var(--i, 0) * 0.16s - var(--ft-load-elapsed, 0s)), calc(var(--i, 0) * 0.16s + 1.4s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-text {
+    animation-delay: calc(1.6s - var(--ft-load-elapsed, 0s)); }
 
 @media (prefers-reduced-motion: reduce) {
     .ft-leaf-intro .person-node,

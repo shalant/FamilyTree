@@ -36,6 +36,35 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
                 }
             }).observe(document, { childList: true, subtree: true });
             """);
+        // Notes where the first leaf's sway had got to on each loading screen, at the moment one replaced
+        // the other. The connection is held back so the first screen is well into its animation.
+        await page.RouteAsync("**/_blazor/negotiate**", async route =>
+        {
+            await Task.Delay(3000);
+            await route.ContinueAsync();
+        });
+        await page.AddInitScriptAsync("""
+            const swayed = (root) => {
+                const a = root?.querySelector('.ft-loading-nodes path')?.getAnimations()
+                    .find(x => x.animationName === 'ft-loading-sway');
+                return a ? a.currentTime - a.effect.getTiming().delay : 0;
+            };
+            let original;
+            Object.defineProperty(window, 'ftHideSplash', {
+                configurable: true,
+                set(f) { original = f; },
+                get() {
+                    return original && (() => {
+                        const splash = document.getElementById('ft-splash');
+                        if (!splash) return original();
+                        const before = swayed(splash);
+                        original();
+                        const next = document.querySelector('.ft-loading-surface--resumed');
+                        if (next) window.ftJumpAtSwap = Math.abs(swayed(next) - before);
+                    });
+                }
+            });
+            """);
         await page.GotoAsync(Fixture.BaseUrl);
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.GetByPlaceholder("your@email.com").FillAsync(email);
@@ -45,6 +74,10 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Expect(page.Locator("#ft-viewport")).ToHaveCSSAsync("opacity", "1");
+
+        // The second loading screen carries on where the first was, not from the start (2026-12-25).
+        var jump = await page.EvaluateAsync<double?>("() => window.ftJumpAtSwap ?? null");
+        Assert.True(jump is < 300, $"the loading animation jumped {jump} ms when the screens swapped");
 
         // Loading screen straight to tree, no white in between (found live 2026-12-24).
         await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
