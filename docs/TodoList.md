@@ -139,7 +139,9 @@ Found live 2026-12-24 while a story was being written.
 
 - [ ] Once the look is decided: write down the visual standards and move colours, type, corners and
       buttons into one shared CSS tokens file. Deliberately not now.
-- [ ] A page of our own during the restart after a deploy (visitors see "502" for up to a minute or so).
+- [x] Tabs already open now say "ArborKin is updating" during a restart and reload by themselves when
+      it is back, without the yellow error banner (branch `feat/updating-screen`, 2026-12-25).
+- [ ] Still open: a page of our own for someone who arrives during the restart after a deploy (visitors see "502" for up to a minute or so).
       Azure's custom error pages need a Premium plan; a service worker could cover returning visitors
       for free.
 

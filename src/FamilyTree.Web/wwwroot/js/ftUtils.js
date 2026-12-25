@@ -98,6 +98,34 @@ document.getElementById('ft-reconnect-reload-now')?.addEventListener('click', ()
     }).observe(modal, { attributes: true, attributeFilter: ['class'] });
 })();
 
+// While disconnected, ask the server how it is. A 502 or 503 is a restart, usually a deploy: say
+// so, and reload once it answers again (the old circuit is gone with the old process). No answer
+// at all is more likely the visitor's own connection, which the other messages cover.
+(function () {
+    const modal = document.getElementById('components-reconnect-modal');
+    if (!modal) return;
+    let timer = null;
+    const showing = () => /components-reconnect-(show|failed|rejected)/.test(modal.className);
+    async function check() {
+        try {
+            const { status } = await fetch('/health', { cache: 'no-store' });
+            if (!showing()) return;
+            if (status === 502 || status === 503) modal.classList.add('ft-server-down');
+            else if (status === 200 && modal.classList.contains('ft-server-down')) location.reload();
+        } catch { /* offline: ask again */ }
+    }
+    new MutationObserver(() => {
+        if (showing() && !timer) {
+            check();
+            timer = setInterval(check, 5000);
+        } else if (!showing() && timer) {
+            clearInterval(timer);
+            timer = null;
+            modal.classList.remove('ft-server-down');
+        }
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+})();
+
 // Browser-side drafts for the story page (docs: StoryRespond). A document-level listener, not a
 // Blazor event, so words are kept even when the SignalR connection is down. Fields opt in with
 // data-ft-draft="<field>" and data-ft-draft-key="<key>"; CSP has no 'unsafe-inline', so this

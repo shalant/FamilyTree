@@ -1782,6 +1782,16 @@ html.ft-no-select * {
     display: flex;
 }
 
+/* The server itself said it is down (a deploy): that replaces the other messages. */
+#components-reconnect-modal.ft-server-down .ft-reconnect-body { display: none; }
+#components-reconnect-modal.ft-server-down .ft-reconnect-body--updating { display: flex; }
+
+/* The yellow error banner says nothing the reconnect card doesn't, and Blazor shows it
+   inline, so this needs !important. */
+body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-reconnect-failed, .components-reconnect-rejected)) #blazor-error-ui {
+    display: none !important;
+}
+
 .ft-reconnect-body p {
     margin: 0;
     color: var(--ft-text-primary);
