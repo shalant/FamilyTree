@@ -2,6 +2,21 @@
 
 ---
 
+## Adding relatives reshuffles the tree (measured 2026-12-25)
+
+Invented relatives added to a copy of the live tree (60 people, 1 crossing), engine v5:
+
+- Lines hold up: 30 more people gave 4 to 5 crossings, nobody on top of anyone. Large families under two
+  half-brothers (92 people) gave 2 crossings and a tree about 60% wider.
+- Places don't: with one more relative, 11 of 60 cases moved more than a tenth of same-row pairs to the
+  other side. In the two-brothers case the anchor's maternal grandparents' families traded sides.
+- [ ] Tried, neither helped, both removed: preferring one facing for each couple, and preferring a fixed
+      name order across each row (single additions: 11 to 16 of 60, against 11 without).
+- [ ] Next idea, not tried: start the search from the last arrangement shown and change it only when clearly
+      better. It has to be stored (a database table), or every restart forgets it.
+
+---
+
 ## Loading screen jitter (2026-12-25, branch `fix/loading-screen-continuity`)
 
 - [x] Fixed leaves and hills jumping when the second loading screen replaced the first: it restarted the
