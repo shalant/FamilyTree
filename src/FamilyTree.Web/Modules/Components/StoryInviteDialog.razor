@@ -55,6 +55,8 @@
             }
         }
 
+        <AlsoAboutPicker People="AllPeople" MainPersonId="MainPersonId" @bind-Value="_alsoAbout" Drafts="_drafts" />
+
         <div class="ft-field-label" style="margin-top:8px;">Their email address</div>
         <MudTextField @bind-Value="_email"
                       Placeholder="them@example.com"
@@ -101,6 +103,9 @@
     private string? _error;
     private bool _sending;
     private bool _choosingOther;
+    private List<Guid> _alsoAbout = [];
+
+    private Guid? MainPersonId => PersonId.HasValue && !_choosingOther ? PersonId : _selectedPerson?.Id;
 
     private async Task Send()
     {
@@ -121,10 +126,7 @@
             return;
         }
 
-        var usingPresetPerson = PersonId.HasValue && !_choosingOther;
-        var personId = usingPresetPerson ? PersonId : _selectedPerson?.Id;
-
-        if (personId is null)
+        if (MainPersonId is not { } personId)
         {
             _error = "Choose who the story is about, or add them as someone new.";
             StateHasChanged();
@@ -132,17 +134,18 @@
         }
 
         _sending = true;
-        if (!usingPresetPerson)
+        _alsoAbout.Remove(personId);
+        _error = await _drafts.SaveAsync(PersonService, [personId, .. _alsoAbout], (draft, saved) =>
         {
-            _error = await _drafts.SaveAsync(PersonService, [personId.Value],
-                (_, saved) => _selectedPerson = _drafts.People.First(p => p.Id == saved));
-            if (_error is not null) { _sending = false; return; }
-            personId = _selectedPerson!.Id;
-        }
+            if (_selectedPerson?.Id == draft) _selectedPerson = _drafts.People.First(p => p.Id == saved);
+            if (_alsoAbout.IndexOf(draft) is >= 0 and var i) _alsoAbout[i] = saved;
+        });
+        if (_error is not null) { _sending = false; return; }
 
         var dto = new StoryInviteCreateDto
         {
-            PersonId = personId.Value,
+            PersonId = MainPersonId!.Value,
+            AlsoAboutIds = [.. _alsoAbout],
             InvitedEmail = _email.Trim(),
             PersonalNote = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim(),
         };

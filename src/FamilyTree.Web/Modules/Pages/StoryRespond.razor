@@ -49,7 +49,7 @@
                     </p>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
                                Href="@($"/?focus={_validation?.PersonId}")">
-                        See @_validation?.DisplayName's tree&nbsp;→
+                        See @(_validation?.PersonName ?? _validation?.DisplayName)'s tree&nbsp;→
                     </MudButton>
                 }
                 else if (_validation.IsExpired)
