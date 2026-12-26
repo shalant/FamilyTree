@@ -74,7 +74,7 @@ public class PhotoEditTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture)
         await Fixture.Seeder.CreatePersonAsync("Sam", "Stone", family, new DateOnly(1928, 1, 1));
         var email = $"photos-{Guid.NewGuid():N}@example.com";
         await Fixture.Seeder.CreateLinkedUserAsync(email, Password, rose, family, isAdmin: true);
-        await Fixture.Seeder.CreatePhotoAsync(rose);
+        for (var i = 0; i < 50; i++) await Fixture.Seeder.CreatePhotoAsync(rose);   // more than a page
 
         var context = await NewContextAsync(new() { IgnoreHTTPSErrors = true, ViewportSize = new() { Width = 390, Height = 800 }, HasTouch = true });
         var page = await context.NewPageAsync();
@@ -92,19 +92,46 @@ public class PhotoEditTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture)
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Open menu" }).ClickAsync();
         await page.Locator(".ft-drawer-item", new() { HasText = "Photos" }).ClickAsync();
-        await Expect(page.Locator(".ft-photo-tile__person")).ToHaveTextAsync(["Rose Garden"]);
+        await Expect(page.Locator(".ft-photo-tile")).ToHaveCountAsync(48);
+        await Expect(page.Locator(".ft-photos-count")).ToHaveTextAsync("50 photos");
+        await Expect(page.Locator(".ft-photo-tile img").First).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex("size=small$"));
+        await ShotAsync(page, "gallery-phone");
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Who is in this photo" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Actions: old.png" }).First.ClickAsync();
+        await page.GetByText("Who's in it", new() { Exact = true }).ClickAsync();
         var dialog = page.Locator(".mud-dialog");
         await dialog.GetByPlaceholder("Search by name…").ClickAsync();
         await page.Keyboard.TypeAsync("Sam");
         await page.GetByRole(AriaRole.Option, new() { Name = "Sam Stone" }).ClickAsync();
         await Expect(dialog.Locator(".ft-person-chip")).ToHaveCountAsync(2);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-        await Expect(page.Locator(".ft-photo-tile__person")).ToHaveCountAsync(2);
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Show photos of Sam Stone" })).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Show photos of Sam Stone" }).ClickAsync();
-        await Expect(page.Locator(".ft-photos-filter .ft-person-chip")).ToContainTextAsync("Sam Stone");
+        await Expect(page.Locator(".ft-photos-tools .ft-person-chip")).ToContainTextAsync("Sam Stone");
         await Expect(page.Locator(".ft-photo-tile")).ToHaveCountAsync(1);
+
+        // The list, with search, and the choice remembered.
+        await page.Locator(".ft-photos-tools .ft-person-chip button").First.ClickAsync();
+        await Expect(page.Locator(".ft-photos-count")).ToHaveTextAsync("50 photos");
+        await page.GetByRole(AriaRole.Button, new() { Name = "List" }).Or(page.GetByText("List", new() { Exact = true })).First.ClickAsync();
+        await Expect(page.Locator(".ft-photo-row:not(.ft-photo-row--head)")).ToHaveCountAsync(48);
+        await ShotAsync(page, "list-phone");
+        await page.SetViewportSizeAsync(1280, 900);
+        await ShotAsync(page, "list-desktop");
+        await page.GetByPlaceholder("Name or caption").FillAsync("stone");
+        await Expect(page.Locator(".ft-photos-count")).ToHaveTextAsync("1 photo");
+        await page.GetByPlaceholder("Name or caption").FillAsync("");
+        await page.ReloadAsync();
+        await Expect(page.Locator(".ft-photo-row:not(.ft-photo-row--head)")).ToHaveCountAsync(48);
+        await page.GetByText("Gallery", new() { Exact = true }).ClickAsync();
+        await ShotAsync(page, "gallery-desktop");
+    }
+
+    private static async Task ShotAsync(IPage page, string name)
+    {
+        if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is not { Length: > 0 } dir) return;
+        await page.WaitForTimeoutAsync(800);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"photos-{name}.png") });
     }
 }

@@ -94,7 +94,7 @@ public class PhotoEditTests
         var second = await s.Service.EditAsync(s.Id, new PhotoEdit { BlackAndWhite = true });
         Assert.True(second.Data!.IsEdited);
         Assert.DoesNotContain(s.Url, s.Blob.Deleted);
-        Assert.Single(s.Blob.Deleted);   // the file from the first edit
+        Assert.Single(s.Blob.Deleted, d => !d.StartsWith("thumb-"));   // the file from the first edit
 
         var back = await s.Service.RevertAsync(s.Id);
 
@@ -133,7 +133,7 @@ public class PhotoEditTests
         await s.Service.DeleteAsync(s.Id);
 
         Assert.Contains(s.Url, s.Blob.Deleted);
-        Assert.Equal(2, s.Blob.Deleted.Count);
+        Assert.Equal(2, s.Blob.Deleted.Count(d => !d.StartsWith("thumb-")));
     }
 
     [Fact]

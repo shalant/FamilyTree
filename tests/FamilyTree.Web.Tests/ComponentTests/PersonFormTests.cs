@@ -167,6 +167,7 @@ public class PersonFormTests : ComponentTestBase
 // fails loudly rather than silently returning a default.
 class FakeMediumServiceForPersonForm : IMediumService
 {
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.PhotoPage>> GetPhotosAsync(FamilyTree.Shared.DTOs.Medium.PhotoQuery query, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> EditAsync(Guid id, FamilyTree.Shared.DTOs.Medium.PhotoEdit edit, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> RevertAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<MediumDto>>> GetAllAsync(CancellationToken ct = default)
