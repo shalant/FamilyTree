@@ -1,0 +1,195 @@
+@using FamilyTree.Shared.DTOs.Medium
+@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Web.Modules.Dialogs
+
+@inject IMediumService MediumService
+@inject IPersonService PersonService
+@inject ToastService Toast
+@inject IDialogService DialogService
+
+@* One photo and everything that can be done to it, shared by a person's photo page and Photos, so
+   the two can't drift apart. It changes Photo in place and tells the page what else moved. *@
+<div class="ft-photo-tile">
+    <div class="ft-photo-tile__frame @(IsProfile ? "ft-photo-tile__frame--primary" : "")">
+        @if (Photo.Broken)
+        {
+            <div class="ft-photo-broken-tile" style="flex-direction:column; gap:6px; text-align:center; padding:8px; font-size:12px;">
+                <MudIcon Icon="@Icons.Material.Outlined.BrokenImage" Style="font-size:28px;" />
+                <span>Photo couldn't be loaded</span>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="ft-photo-open" aria-label="@($"View larger: {Photo.Name}")"
+                    @onclick="@(() => OnOpen.InvokeAsync(Photo))">
+                <img src="@Photo.Url" alt="@Photo.Caption" loading="lazy" @onerror="() => Photo.Broken = true" />
+            </button>
+        }
+        @if (IsProfile)
+        {
+            <div class="ft-photo-tile__badge">✓ Profile</div>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Photo.Caption))
+    {
+        <div class="ft-photo-tile__caption">@Photo.Caption</div>
+    }
+    @ChildContent
+    @* Always visible (UX/UI review E1): the old hover overlay hid Edit and Delete from a phone.
+       A photo that won't load can't be a profile photo, but can be removed. *@
+    <div class="ft-photo-tile__actions">
+        @if (ProfileOf is not null && !Photo.Broken && !IsProfile)
+        {
+            <button type="button" class="ft-photo-tile__action ft-photo-tile__action--primary" @onclick="SetProfilePhoto">
+                Use as profile
+            </button>
+        }
+        <button type="button" class="ft-photo-tile__action"
+                aria-label="@($"{CaptionVerb} caption: {Photo.Name}")" @onclick="EditCaption">
+            @CaptionVerb caption
+        </button>
+        @if (Photo.CanDelete && !Photo.Broken)
+        {
+            <button type="button" class="ft-photo-tile__action"
+                    aria-label="@($"Rotate or crop: {Photo.Name}")" @onclick="EditPicture">
+                Rotate or crop
+            </button>
+        }
+        @if (Photo.CanDelete)
+        {
+            <button type="button" class="ft-photo-tile__action"
+                    aria-label="@($"Who is in this photo: {Photo.Name}")" @onclick="EditPeople">
+                Who's in it
+            </button>
+            <button type="button" class="ft-photo-tile__action ft-photo-tile__action--remove"
+                    aria-label="@($"Remove photo: {Photo.Name}")" @onclick="Delete">
+                Remove
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PhotoModel Photo { get; set; } = null!;
+    /// <summary>Whose profile photo it can be made. Null where no one person is meant.</summary>
+    [Parameter] public Guid? ProfileOf { get; set; }
+    /// <summary>That person's profile photo now.</summary>
+    [Parameter] public string? ProfileUrl { get; set; }
+    [Parameter] public EventCallback<string?> ProfileUrlChanged { get; set; }
+    /// <summary>Everyone who can be tagged, loaded when first asked for. Null if it couldn't be.</summary>
+    [Parameter, EditorRequired] public Func<Task<List<PersonDto>?>> Everyone { get; set; } = null!;
+    [Parameter] public EventCallback<PhotoModel> OnOpen { get; set; }
+    [Parameter] public EventCallback<PhotoModel> OnPeopleChanged { get; set; }
+    [Parameter] public EventCallback<PhotoModel> OnRemoved { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool IsProfile => ProfileOf is not null && Photo.Url == ProfileUrl;
+    private string CaptionVerb => string.IsNullOrWhiteSpace(Photo.Caption) ? "Add" : "Edit";
+
+    private async Task EditCaption()
+    {
+        var parameters = new DialogParameters<CaptionDialog> { { x => x.Caption, Photo.Caption ?? "" } };
+        var dialog = await DialogService.ShowAsync<CaptionDialog>("Edit photo caption", parameters);
+        if (await dialog.Result is not { Canceled: false, Data: string caption }) return;
+
+        var result = await MediumService.UpdateAsync(Photo.Id, new MediumUpsertDto
+        {
+            PersonId = Photo.PersonIds.FirstOrDefault(),
+            FileName = Photo.FileName,
+            Caption = caption,
+            Type = "photo"
+        });
+        if (!result.Success)
+        {
+            Toast.Error($"Failed to update caption: {result.Message}");
+            return;
+        }
+        Photo.Caption = caption;
+        Toast.Success("Caption updated");
+    }
+
+    private async Task EditPicture()
+    {
+        var parameters = new DialogParameters<PhotoEditDialog>
+        {
+            { x => x.Url, Photo.Url },
+            { x => x.IsEdited, Photo.IsEdited },
+        };
+        var dialog = await DialogService.ShowAsync<PhotoEditDialog>("Edit photo", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is not { Canceled: false, Data: PhotoEditDialog.Answer answer }) return;
+
+        var result = answer.Edit is null
+            ? await MediumService.RevertAsync(Photo.Id)
+            : await MediumService.EditAsync(Photo.Id, answer.Edit);
+        if (!result.Success)
+        {
+            Toast.Error($"Couldn't change the photo: {result.Message}");
+            return;
+        }
+
+        var wasProfile = IsProfile;
+        Photo.Url = result.Data!.Url;
+        Photo.IsEdited = result.Data.IsEdited;
+        if (wasProfile) await ProfileUrlChanged.InvokeAsync(Photo.Url);
+        Toast.Success(answer.Edit is null ? "Photo put back as it was uploaded" : "Photo saved");
+    }
+
+    private async Task EditPeople()
+    {
+        if (await Everyone() is not { } everyone) return;
+
+        var parameters = new DialogParameters<PhotoPeopleDialog>
+        {
+            { x => x.People, everyone },
+            { x => x.Selected, Photo.PersonIds.ToList() },
+        };
+        var dialog = await DialogService.ShowAsync<PhotoPeopleDialog>("Who's in this photo", parameters);
+        if (await dialog.Result is not { Canceled: false, Data: List<Guid> chosen }) return;
+
+        var update = await MediumService.SetPeopleAsync(Photo.Id, chosen);
+        if (!update.Success)
+        {
+            Toast.Error($"Couldn't change who is in this photo: {update.Message}");
+            return;
+        }
+        Photo.PersonIds = update.Data!.PersonIds;
+        Toast.Success("Photo updated");
+        await OnPeopleChanged.InvokeAsync(Photo);
+    }
+
+    private async Task SetProfilePhoto()
+    {
+        // Not UpdateAsync, which only Admins may call: any family member can change a photo.
+        var result = await PersonService.SetProfilePhotoAsync(ProfileOf!.Value, Photo.Id);
+        if (!result.Success)
+        {
+            Toast.Error($"Failed to update profile photo: {result.Message}");
+            return;
+        }
+        Toast.Success("Profile photo updated");
+        await ProfileUrlChanged.InvokeAsync(Photo.Url);
+    }
+
+    private async Task Delete()
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, "Delete this photo? This cannot be undone." },
+            { x => x.ConfirmLabel, "Delete" }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete photo", parameters);
+        if (await dialog.Result is { Canceled: true }) return;
+
+        var result = await MediumService.DeleteAsync(Photo.Id);
+        if (!result.Success)
+        {
+            Toast.Error($"Failed to delete photo: {result.Message}");
+            return;
+        }
+        // MediumService clears the person's profile photo with it.
+        if (IsProfile) await ProfileUrlChanged.InvokeAsync(null);
+        Toast.Success("Photo deleted");
+        await OnRemoved.InvokeAsync(Photo);
+    }
+}

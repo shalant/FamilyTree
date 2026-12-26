@@ -1,0 +1,138 @@
+@page "/photos"
+@rendermode InteractiveServer
+
+@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Web.Modules.Components
+@using FamilyTree.Web.Modules.Dialogs
+
+@inject IMediumService MediumService
+@inject IPersonService PersonService
+@inject NavigationManager Nav
+@inject ToastService Toast
+@inject IDialogService DialogService
+
+<PageTitle>Photos — ArborKin</PageTitle>
+
+<div style="max-width:860px; margin:0 auto; padding:24px 24px 48px; font-family:var(--ft-font-body);">
+    <div class="ft-photos-header">
+        <MudIconButton aria-label="Back to the family tree" Icon="@Icons.Material.Outlined.ArrowBack"
+                       Style="color:var(--ft-gray-500);" OnClick="@(() => Nav.NavigateTo("/"))" />
+        <h1 class="ft-photos-title">Photos</h1>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_loading || _everyone.Count == 0)"
+                   StartIcon="@Icons.Material.Outlined.AddPhotoAlternate" OnClick="AddPhoto">Add photo</MudButton>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_failed)
+    {
+        <MudAlert Severity="Severity.Error">The photos couldn't be loaded. Reload the page to try again.</MudAlert>
+    }
+    else if (_photos.Count == 0)
+    {
+        <div style="text-align:center; padding:40px 0; color:var(--ft-text-muted);">
+            <MudIcon Icon="@Icons.Material.Outlined.PhotoLibrary" Style="font-size:40px; display:block; margin:0 auto 10px;" />
+            <div style="font-size:14px;">No photos yet</div>
+        </div>
+    }
+    else
+    {
+        <div class="ft-photos-filter">
+            <div class="ft-field-label">Show one person's photos</div>
+            @if (Shown is null)
+            {
+                <PersonPicker Label="Show one person's photos" People="InPhotos" OnPicked="@(p => _shown = p.Id)" />
+            }
+            else
+            {
+                <PersonChip Person="Shown" OnRemove="@(() => _shown = null)" />
+            }
+        </div>
+
+        <div class="ft-photo-grid">
+            @foreach (var photo in Visible)
+            {
+                <PhotoTile @key="photo.Id" Photo="photo" Everyone="LoadEveryone"
+                           ProfileOf="_shown" ProfileUrl="@Shown?.ProfilePhotoUrl"
+                           ProfileUrlChanged="@(url => ProfileChanged(url))"
+                           OnOpen="Open" OnRemoved="@(p => { _photos.Remove(p); })"
+                           OnPeopleChanged="@(_ => StateHasChanged())">
+                    <div class="ft-photo-tile__people">
+                        @foreach (var person in _everyone.Where(p => photo.PersonIds.Contains(p.Id)))
+                        {
+                            <button type="button" class="ft-photo-tile__person" aria-label="@($"Show photos of {person.FullName}")"
+                                    @onclick="@(() => _shown = person.Id)">@person.FullName</button>
+                        }
+                    </div>
+                </PhotoTile>
+            }
+        </div>
+        @if (!Visible.Any())
+        {
+            <div style="padding:24px 0; color:var(--ft-text-muted);">No photos of @Shown?.FirstName yet.</div>
+        }
+    }
+</div>
+
+@code {
+    private bool _loading = true;
+    private bool _failed;
+    private List<PhotoModel> _photos = [];
+    private List<PersonDto> _everyone = [];
+    private Guid? _shown;
+
+    private PersonDto? Shown => _everyone.FirstOrDefault(p => p.Id == _shown);
+    private IEnumerable<PhotoModel> Visible => _photos.Where(p => _shown is null || p.PersonIds.Contains(_shown.Value));
+    private IEnumerable<PersonDto> InPhotos => _everyone.Where(p => _photos.Any(m => m.PersonIds.Contains(p.Id)));
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        var people = await PersonService.GetAllAsync();
+        var media = await MediumService.GetAllAsync();
+        if (people.Success && media.Success)
+        {
+            _everyone = people.Data!;
+            _photos = media.Data!.Where(m => m.Type == "photo").Select(PhotoModel.From).ToList();
+        }
+        else
+        {
+            _failed = true;
+        }
+        _loading = false;
+    }
+
+    private Task<List<PersonDto>?> LoadEveryone() => Task.FromResult<List<PersonDto>?>(_everyone);
+
+    private void ProfileChanged(string? url)
+    {
+        if (Shown is { } person) person.ProfilePhotoUrl = url;
+    }
+
+    private async Task AddPhoto()
+    {
+        var parameters = new DialogParameters<AddPhotoDialog>
+        {
+            { x => x.People, _everyone },
+            { x => x.StartWith, _shown },
+        };
+        var dialog = await DialogService.ShowAsync<AddPhotoDialog>("Add photo", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is { Canceled: false }) await Load();
+    }
+
+    private async Task Open(PhotoModel photo)
+    {
+        var viewable = Visible.Where(p => !p.Broken).ToList();
+        var parameters = new DialogParameters<PhotoViewerDialog>
+        {
+            { x => x.Photos, viewable.Select(p => new PhotoViewerDialog.PhotoViewItem(p.Url, p.Caption)).ToList() },
+            { x => x.StartIndex, Math.Max(0, viewable.IndexOf(photo)) },
+        };
+        await DialogService.ShowAsync<PhotoViewerDialog>("", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
+    }
+}

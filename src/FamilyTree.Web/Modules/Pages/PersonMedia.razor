@@ -119,80 +119,15 @@ else
                 <div class="ft-photo-grid">
                     @foreach (var photo in _photos)
                     {
-                        var isPrimary = photo.Url == _profilePhotoUrl;
-                        <div class="ft-photo-tile">
-                            <div class="ft-photo-tile__frame @(isPrimary ? "ft-photo-tile__frame--primary" : "")">
-                                @if (photo.Broken)
-                                {
-                                    <div class="ft-photo-broken-tile" style="flex-direction:column; gap:6px;
-                                        text-align:center; padding:8px; font-size:12px;">
-                                        <MudIcon Icon="@Icons.Material.Outlined.BrokenImage" Style="font-size:28px;" />
-                                        <span>Photo couldn't be loaded</span>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <button type="button" class="ft-photo-open"
-                                            aria-label="@($"View larger: {PhotoName(photo)}")"
-                                            @onclick="@(() => OpenPhoto(photo))">
-                                        <img src="@photo.Url" alt="@photo.Caption"
-                                             @onerror="() => photo.Broken = true" />
-                                    </button>
-                                }
-                                @if (isPrimary)
-                                {
-                                    <div class="ft-photo-tile__badge">✓ Profile</div>
-                                }
-                            </div>
-                            @if (!string.IsNullOrWhiteSpace(photo.Caption))
-                            {
-                                <div class="ft-photo-tile__caption">@photo.Caption</div>
-                            }
+                        <PhotoTile @key="photo.Id" Photo="photo" Everyone="LoadEveryone"
+                                   ProfileOf="Id" @bind-ProfileUrl="_profilePhotoUrl"
+                                   OnOpen="OpenPhoto" OnRemoved="@(p => { _photos.Remove(p); })"
+                                   OnPeopleChanged="PeopleChanged">
                             @if (OthersIn(photo) is { Length: > 0 } others)
                             {
                                 <div class="ft-photo-tile__caption">With @others</div>
                             }
-                            @* Always visible (UX/UI review E1): the old hover overlay hid Edit and Delete from
-                               a phone. A photo that won't load can't be a profile photo, but can be removed. *@
-                            <div class="ft-photo-tile__actions">
-                                @if (!photo.Broken && !isPrimary)
-                                {
-                                    <button type="button" class="ft-photo-tile__action ft-photo-tile__action--primary"
-                                            @onclick="@(() => SetProfilePhoto(photo))">
-                                        Use as profile
-                                    </button>
-                                }
-                                <button type="button" class="ft-photo-tile__action"
-                                        aria-label="@($"{CaptionVerb(photo)} caption: {PhotoName(photo)}")"
-                                        @onclick="@(() => EditPhoto(photo))">
-                                    @CaptionVerb(photo) caption
-                                </button>
-                                @if (photo.CanDelete && !photo.Broken)
-                                {
-                                    <button type="button" class="ft-photo-tile__action"
-                                            aria-label="@($"Rotate or crop: {PhotoName(photo)}")"
-                                            @onclick="@(() => EditPicture(photo))">
-                                        Rotate or crop
-                                    </button>
-                                }
-                                @if (photo.CanDelete)
-                                {
-                                    <button type="button" class="ft-photo-tile__action"
-                                            aria-label="@($"Who is in this photo: {PhotoName(photo)}")"
-                                            @onclick="@(() => EditPeople(photo))">
-                                        Who's in it
-                                    </button>
-                                }
-                                @if (photo.CanDelete)
-                                {
-                                    <button type="button" class="ft-photo-tile__action ft-photo-tile__action--remove"
-                                            aria-label="@($"Remove photo: {PhotoName(photo)}")"
-                                            @onclick="@(() => DeletePhoto(photo))">
-                                        Remove
-                                    </button>
-                                }
-                            </div>
-                        </div>
+                        </PhotoTile>
                     }
                 </div>
             }
@@ -367,36 +302,15 @@ else
 
     // ── Photos ───────────────────────────────────────────────────────────
 
-    private const long MaxPhotoBytes = 8L * 1024 * 1024;
     private const long MaxRecordBytes = 50L * 1024 * 1024;
 
     private MediaUploadZone? _photoZone;
-    private List<PhotoItem> _photos = [];
+    private List<PhotoModel> _photos = [];
 
     private string? _profilePhotoUrl;
 
     // Photos still on their way up. Until 2026-11-26 nothing on the page showed an upload running.
     private int _uploadingCount;
-
-    // A photo's name for a screen reader: its caption, else its file name.
-    private static string PhotoName(PhotoItem photo) =>
-        string.IsNullOrWhiteSpace(photo.Caption) ? photo.FileName : photo.Caption;
-
-    private static string CaptionVerb(PhotoItem photo) =>
-        string.IsNullOrWhiteSpace(photo.Caption) ? "Add" : "Edit";
-
-    private class PhotoItem
-    {
-        public Guid Id { get; set; } = Guid.NewGuid();
-        public string Url { get; set; } = "";
-        public string FileName { get; set; } = "";
-        public string? Caption { get; set; }
-        // Set by the <img> @onerror; swaps the tile for a "couldn't be loaded" placeholder.
-        public bool Broken { get; set; }
-        public bool CanDelete { get; set; }
-        public bool IsEdited { get; set; }
-        public List<Guid> PersonIds { get; set; } = [];
-    }
 
     // ── Records ──────────────────────────────────────────────────────────
 
@@ -454,16 +368,7 @@ else
         {
             _photos = mediaResult.Data!
                 .Where(m => m.Type == "photo")
-                .Select(m => new PhotoItem
-                {
-                    Id = m.Id,
-                    Url = m.Url,
-                    FileName = m.FileName,
-                    Caption = m.Caption,
-                    CanDelete = m.CanDelete,
-                    IsEdited = m.IsEdited,
-                    PersonIds = m.PersonIds,
-                })
+                .Select(PhotoModel.From)
                 .ToList();
 
             // Names for the "With ..." line, only when some photo has someone else in it.
@@ -502,13 +407,13 @@ else
             var file = fileList[i];
             try
             {
-                var (bytes, mime) = await CompressOrReadAsync(file, _photoZone?.InputId, i);
+                var (bytes, mime, name) = await PhotoUpload.ReadAsync(JS, file, _photoZone?.InputId, i);
 
                 await using var stream = new MemoryStream(bytes);
                 var dto = new MediumUpsertDto
                 {
                     PersonId = Id,
-                    FileName = mime == "image/jpeg" ? Path.ChangeExtension(file.Name, ".jpg") : file.Name,
+                    FileName = name,
                     MimeType = mime,
                     Type = "photo"
                 };
@@ -517,14 +422,10 @@ else
                 if (result.Success)
                 {
                     var medium = result.Data!;
-                    _photos.Add(new PhotoItem
-                    {
-                        Id = medium.Id,
-                        Url = medium.Url,
-                        FileName = dto.FileName,
-                        Caption = null,
-                        CanDelete = medium.CanDelete
-                    });
+                    var added = PhotoModel.From(medium);
+                    added.FileName = dto.FileName;
+                    if (added.PersonIds.Count == 0) added.PersonIds = [Id];
+                    _photos.Add(added);
                     Toast.Success($"{file.Name} uploaded successfully");
                 }
                 else
@@ -534,8 +435,8 @@ else
             }
             catch (Exception ex)
             {
-                Toast.Error(UploadFailure.MessageFor(file.Size, MaxPhotoBytes));
-                await UploadFailures.ReportAsync(file, MaxPhotoBytes, ex);
+                Toast.Error(UploadFailure.MessageFor(file.Size, PhotoUpload.MaxBytes));
+                await UploadFailures.ReportAsync(file, PhotoUpload.MaxBytes, ex);
             }
             finally
             {
@@ -546,26 +447,7 @@ else
         StateHasChanged();
     }
 
-    private async Task<(byte[] Bytes, string Mime)> CompressOrReadAsync(
-        IBrowserFile file, string? inputId, int fileIndex)
-    {
-        if (inputId is not null && file.ContentType.StartsWith("image/"))
-        {
-            try
-            {
-                var base64 = await JS.InvokeAsync<string?>("ftCompressImage", inputId, fileIndex, 1400, 0.82);
-                if (base64 is not null)
-                    return (Convert.FromBase64String(base64), "image/jpeg");
-            }
-            catch { }
-        }
-
-        using var ms = new MemoryStream();
-        await file.OpenReadStream(MaxPhotoBytes).CopyToAsync(ms);
-        return (ms.ToArray(), file.ContentType);
-    }
-
-    private async Task OpenPhoto(PhotoItem photo)
+    private async Task OpenPhoto(PhotoModel photo)
     {
         var viewable = _photos.Where(p => !p.Broken).ToList();
         var parameters = new DialogParameters<PhotoViewerDialog>
@@ -580,10 +462,10 @@ else
     // Everyone in the family, loaded the first time "Who's in it" is opened.
     private List<PersonDto>? _everyone;
 
-    private string OthersIn(PhotoItem photo) => _everyone is null ? "" : string.Join(", ",
+    private string OthersIn(PhotoModel photo) => _everyone is null ? "" : string.Join(", ",
         _everyone.Where(p => p.Id != Id && photo.PersonIds.Contains(p.Id)).Select(p => p.FullName));
 
-    private async Task EditPeople(PhotoItem photo)
+    private async Task<List<PersonDto>?> LoadEveryone()
     {
         if (_everyone is null)
         {
@@ -591,143 +473,17 @@ else
             if (!all.Success)
             {
                 Toast.Error($"Couldn't load the family: {all.Message}");
-                return;
+                return null;
             }
             _everyone = all.Data!;
         }
-
-        var parameters = new DialogParameters<PhotoPeopleDialog>
-        {
-            { x => x.People, _everyone },
-            { x => x.Selected, photo.PersonIds.ToList() },
-        };
-        var dialog = await DialogService.ShowAsync<PhotoPeopleDialog>("Who's in this photo", parameters);
-        var result = await dialog.Result;
-        if (result is not { Canceled: false } || result.Data is not List<Guid> chosen) return;
-
-        var update = await MediumService.SetPeopleAsync(photo.Id, chosen);
-        if (!update.Success)
-        {
-            Toast.Error($"Couldn't change who is in this photo: {update.Message}");
-            return;
-        }
-
-        photo.PersonIds = update.Data!.PersonIds;
-        Toast.Success("Photo updated");
-        // Someone dropped from the photo can be this page's person: it leaves their gallery.
-        if (!photo.PersonIds.Contains(Id))
-            _photos.Remove(photo);
-        StateHasChanged();
+        return _everyone;
     }
 
-    private async Task EditPhoto(PhotoItem photo)
+    // Someone dropped from the photo can be this page's person: it leaves their gallery.
+    private void PeopleChanged(PhotoModel photo)
     {
-        var parameters = new DialogParameters<CaptionDialog>
-        {
-            { x => x.Caption, photo.Caption ?? "" }
-        };
-
-        var dialog = await DialogService.ShowAsync<CaptionDialog>("Edit photo caption", parameters);
-        var result = await dialog.Result;
-
-        if (result is { Canceled: false } && result.Data is string newCaption)
-        {
-            try
-            {
-                var dto = new MediumUpsertDto
-                {
-                    PersonId = Id,
-                    FileName = photo.FileName,
-                    Caption = newCaption,
-                    Type = "photo"
-                };
-
-                var updateResult = await MediumService.UpdateAsync(photo.Id, dto);
-                if (updateResult.Success)
-                {
-                    photo.Caption = newCaption;
-                    Toast.Success("Caption updated");
-                }
-                else
-                {
-                    Toast.Error($"Failed to update caption: {updateResult.Message}");
-                }
-            }
-            catch (Exception ex)
-            {
-                Toast.Error($"Error updating caption: {ex.Message}");
-            }
-            StateHasChanged();
-        }
-    }
-
-    private async Task EditPicture(PhotoItem photo)
-    {
-        var parameters = new DialogParameters<PhotoEditDialog>
-        {
-            { x => x.Url, photo.Url },
-            { x => x.IsEdited, photo.IsEdited },
-        };
-        var dialog = await DialogService.ShowAsync<PhotoEditDialog>("Edit photo", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
-        if ((await dialog.Result) is not { Canceled: false, Data: PhotoEditDialog.Answer answer }) return;
-
-        var result = answer.Edit is null
-            ? await MediumService.RevertAsync(photo.Id)
-            : await MediumService.EditAsync(photo.Id, answer.Edit);
-        if (!result.Success)
-        {
-            Toast.Error($"Couldn't change the photo: {result.Message}");
-            return;
-        }
-
-        if (_profilePhotoUrl == photo.Url) _profilePhotoUrl = result.Data!.Url;
-        photo.Url = result.Data!.Url;
-        photo.IsEdited = result.Data.IsEdited;
-        Toast.Success(answer.Edit is null ? "Photo put back as it was uploaded" : "Photo saved");
-        StateHasChanged();
-    }
-
-    private async Task SetProfilePhoto(PhotoItem photo)
-    {
-        // Not UpdateAsync, which only Admins may call: any family member can change a photo.
-        var result = await PersonService.SetProfilePhotoAsync(Id, photo.Id);
-        if (result.Success)
-        {
-            _profilePhotoUrl = photo.Url;
-            Toast.Success("Profile photo updated");
-        }
-        else
-        {
-            Toast.Error($"Failed to update profile photo: {result.Message}");
-        }
-        StateHasChanged();
-    }
-
-    private async Task DeletePhoto(PhotoItem photo)
-    {
-        var parameters = new DialogParameters<ConfirmDialog>
-        {
-            { x => x.Message,      "Delete this photo? This cannot be undone." },
-            { x => x.ConfirmLabel, "Delete" }
-        };
-        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete photo", parameters);
-        if ((await dialog.Result) is { Canceled: true }) return;
-
-        var result = await MediumService.DeleteAsync(photo.Id);
-        if (result.Success)
-        {
-            _photos.Remove(photo);
-            // MediumService clears the person's profile photo with it.
-            if (_profilePhotoUrl == photo.Url)
-                _profilePhotoUrl = null;
-            Toast.Success("Photo deleted");
-        }
-        else
-        {
-            Toast.Error($"Failed to delete photo: {result.Message}");
-        }
-        StateHasChanged();
+        if (!photo.PersonIds.Contains(Id)) _photos.Remove(photo);
     }
 
     // ── Record handlers ───────────────────────────────────────────────────

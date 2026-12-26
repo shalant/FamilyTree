@@ -123,6 +123,12 @@
                            OnClick='() => Nav.NavigateTo("/people")' />
         </MudTooltip>
 
+        <MudTooltip Text="Photos" Placement="Placement.Bottom">
+            <MudIconButton aria-label="Photos" Icon="@Icons.Material.Outlined.PhotoLibrary"
+                           Style="color:var(--ft-gray-400);"
+                           OnClick='() => Nav.NavigateTo("/photos")' />
+        </MudTooltip>
+
         <MudTooltip Text="Stories" Placement="Placement.Bottom">
             <MudIconButton aria-label="Stories" Icon="@Icons.Material.Outlined.AutoStories"
                            Style="color:var(--ft-gray-400);"
@@ -251,6 +257,10 @@
             <div class="ft-drawer-item" @onclick="@(() => NavTo("/people"))">
                 <MudIcon Icon="@Icons.Material.Outlined.People" Class="ft-drawer-icon" />
                 <span>People list</span>
+            </div>
+            <div class="ft-drawer-item" @onclick="@(() => NavTo("/photos"))">
+                <MudIcon Icon="@Icons.Material.Outlined.PhotoLibrary" Class="ft-drawer-icon" />
+                <span>Photos</span>
             </div>
             <div class="ft-drawer-item" @onclick="@(() => NavTo("/stories"))">
                 <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Class="ft-drawer-icon" />
