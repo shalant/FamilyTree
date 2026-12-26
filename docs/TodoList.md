@@ -2,6 +2,12 @@
 
 ---
 
+## Phone menu stayed open (2026-12-25, branch `fix/drawer-closes-on-theme`)
+
+- [x] Choosing Light or Dark mode in the phone menu now closes it, like its other choices.
+
+---
+
 ## Slow loading: full-size photos (2026-12-25, branch `fix/small-tree-photos`)
 
 - [x] The tree, the top bar and the person panel now load the 480px small copies. Measured on the live site:
