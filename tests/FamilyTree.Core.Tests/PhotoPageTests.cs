@@ -87,6 +87,32 @@ public class PhotoPageTests
         Assert.Equal(("", 0), await FilesAsync(db, new() { PersonId = rose }, Other));
     }
 
+    [Fact]
+    public async Task MissingSmallCopies_AreMadeAheadOfTime_OnlyOnce_AndStaySmall()
+    {
+        var (db, _, _) = await SeedAsync();
+        var blobs = new NamedBlobs();
+        // Random noise is the worst case for JPEG.
+        using (var image = new Image<Rgba32>(1600, 1600))
+        using (var ms = new MemoryStream())
+        {
+            var random = new Random(1);
+            image.ProcessPixelRows(rows =>
+            {
+                for (var y = 0; y < rows.Height; y++)
+                    foreach (ref var pixel in rows.GetRowSpan(y))
+                        pixel = new Rgba32((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256));
+            });
+            image.SaveAsPng(ms);
+            blobs.Files["photo-1.png"] = ms.ToArray();   // photo-0 and photo-2 are missing from storage
+        }
+        var done = new HashSet<string>();
+
+        Assert.Equal(1, await ThumbnailBackfill.RunAsync(db, blobs, done, NullLogger.Instance, default));
+        Assert.True(blobs.Files["thumb-photo-1.jpg"].Length <= Thumbnails.MaxBytes);
+        Assert.Equal(0, await ThumbnailBackfill.RunAsync(db, blobs, done, NullLogger.Instance, default));
+    }
+
     private sealed class NamedBlobs : IBlobStorageService
     {
         public Dictionary<string, byte[]> Files { get; } = [];

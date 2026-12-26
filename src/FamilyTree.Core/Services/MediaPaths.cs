@@ -20,6 +20,13 @@ public static class MediaPaths
     }
 
     /// <summary>
+    /// The small copy (see <see cref="Thumbnails"/>) of a photo the app serves, for showing it
+    /// small. Anything else is returned unchanged.
+    /// </summary>
+    public static string? Small(string? url) =>
+        url?.StartsWith(Prefix, StringComparison.Ordinal) == true ? $"{url}?size=small" : url;
+
+    /// <summary>
     /// The blob name in a stored blob URL or an app path (<c>/media/x.jpg</c>), or null if
     /// the value is neither, or the name isn't one the app could have generated.
     /// </summary>
