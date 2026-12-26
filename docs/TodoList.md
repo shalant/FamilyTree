@@ -4,6 +4,9 @@
 
 ## Form boxes and story people (2026-12-25, branch `feat/field-titles-story-people`)
 
+- [ ] Add person form: a last name typed just after the page opens can be lost. `ANewMothersChildren_...`
+      (desktop) failed once on GitHub (2026-12-25, PR #235): the pop-up's "Last name" was empty, not "Bloom".
+      Not yet reproduced or explained.
 - [x] A Photos page (branch `feat/photos-page`, 2026-12-25, asked by the user): every family photo in one place,
       who is in each, tap a name to see only theirs, and add one saying who is in it. "Who's in it" now searches by
       typing instead of one long list.
