@@ -61,6 +61,18 @@ public class CustomAppBarTests : ComponentTestBase
         treeContext.MobilePanelOpen.Should().BeFalse();
     }
 
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void ChangingTheThemeInTheMenu_ClosesTheMenu()
+    {
+        var cut = RenderComponent<CustomAppBar>();
+        cut.Find("[aria-label*='menu' i]").Click();
+
+        cut.FindAll(".ft-drawer-item").Single(i => i.TextContent.Contains("mode")).Click();
+
+        cut.WaitForAssertion(() => cut.FindAll(".ft-drawer-item").Should().BeEmpty(), TimeSpan.FromSeconds(5));
+    }
+
     // Found live: two browser sessions on the same account rendered the caret
     // differently purely because one had a plain "/" URL and the other had a
     // shared/deep-linked "/?focus=<id>" one. CanRevealMobileToolbar's route

@@ -293,7 +293,7 @@
                 <MudIcon Icon="@Icons.Material.Outlined.Settings" Class="ft-drawer-icon" />
                 <span>Settings</span>
             </div>
-            <div class="ft-drawer-item" @onclick="ToggleTheme">
+            <div class="ft-drawer-item" @onclick="ToggleThemeFromDrawer">
                 <MudIcon Icon="@(_isDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
                          Class="ft-drawer-icon" />
                 <span>@(_isDark ? "Light mode" : "Dark mode")</span>
@@ -450,6 +450,9 @@
         TreeContext.CloseMobilePanel();
         Nav.NavigateTo(url);
     }
+
+    // The menu closes like after its other choices, so the new theme can be seen.
+    private Task ToggleThemeFromDrawer() => Task.WhenAll(CloseDrawerAsync(), ToggleTheme());
 
     private async Task ToggleTheme()
     {
