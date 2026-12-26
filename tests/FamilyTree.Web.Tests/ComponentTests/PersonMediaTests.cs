@@ -235,6 +235,8 @@ class FakePersonServiceForMedia(PersonDto person) : IPersonService
 
 class FakeMediumServiceForMedia : IMediumService
 {
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> EditAsync(Guid id, FamilyTree.Shared.DTOs.Medium.PhotoEdit edit, CancellationToken ct = default) => throw new NotImplementedException();
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> RevertAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public bool CanDelete { get; init; } = true;
     public Task<ServiceResponse<MediumDto>>? Upload { get; init; }
 

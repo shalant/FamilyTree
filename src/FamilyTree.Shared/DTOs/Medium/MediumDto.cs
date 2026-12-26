@@ -16,4 +16,6 @@ public class MediumDto
     public byte[]? RowVersion { get; set; }
     /// <summary>Whether the caller may delete it; the service checks again.</summary>
     public bool CanDelete { get; set; }
+    /// <summary>Edited since upload, so it can be put back.</summary>
+    public bool IsEdited { get; set; }
 }

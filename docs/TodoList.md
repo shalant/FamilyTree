@@ -4,6 +4,11 @@
 
 ## Form boxes and story people (2026-12-25, branch `feat/field-titles-story-people`)
 
+- [x] Edit a photo (branch `feat/photo-editing`, 2026-12-25, after an old photo went in upside down): "Rotate or crop"
+      on each photo turns, mirrors, crops, sets brightness and contrast, or makes it black and white. The upload is
+      kept and "Back to original" returns to it. For the uploader or an admin.
+- [x] Fixed on the way: the security header blocked `blob:` images, so photos were never shrunk in the browser
+      before upload (the server still cut them to 2000px).
 - [x] Every box, dropdowns too, is a complete rectangle with its title above it and an example inside. None
       uses MudBlazor's `Label`, which sits in a gap cut in the border. `FieldTitleTests` keeps it so, and every
       box now has a name for screen readers.

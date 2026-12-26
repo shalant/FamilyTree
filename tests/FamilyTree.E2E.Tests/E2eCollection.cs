@@ -36,6 +36,10 @@ public class E2ePlacementCollection : ICollectionFixture<InviteOnlyAppFixture>;
 [CollectionDefinition("E2E-Stories")]
 public class E2eStoriesCollection : ICollectionFixture<InviteOnlyAppFixture>;
 
+// A process of its own, for its sign-in.
+[CollectionDefinition("E2E-Photos")]
+public class E2ePhotosCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
 // Slows the connection down, so it has a process to itself.
 [CollectionDefinition("E2E-Typing")]
 public class E2eTypingCollection : ICollectionFixture<InviteOnlyAppFixture>;

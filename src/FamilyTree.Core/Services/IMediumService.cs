@@ -11,5 +11,9 @@ public interface IMediumService
     Task<ServiceResponse<MediumDto>> CreateAsync(MediumUpsertDto dto, Stream fileStream, CancellationToken ct = default);
     Task<ServiceResponse<MediumDto>> UpdateAsync(Guid id, MediumUpsertDto dto, CancellationToken ct = default);
     Task<ServiceResponse<MediumDto>> SetPeopleAsync(Guid id, IReadOnlyCollection<Guid> personIds, CancellationToken ct = default);
+    /// <summary>Turns, mirrors, crops or re-tones a photo. The picture as uploaded is kept.</summary>
+    Task<ServiceResponse<MediumDto>> EditAsync(Guid id, PhotoEdit edit, CancellationToken ct = default);
+    /// <summary>Puts an edited photo back to how it was uploaded.</summary>
+    Task<ServiceResponse<MediumDto>> RevertAsync(Guid id, CancellationToken ct = default);
     Task<ServiceResponse> DeleteAsync(Guid id, CancellationToken ct = default);
 }

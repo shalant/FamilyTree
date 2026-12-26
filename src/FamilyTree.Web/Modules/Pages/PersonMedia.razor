@@ -168,6 +168,14 @@ else
                                         @onclick="@(() => EditPhoto(photo))">
                                     @CaptionVerb(photo) caption
                                 </button>
+                                @if (photo.CanDelete && !photo.Broken)
+                                {
+                                    <button type="button" class="ft-photo-tile__action"
+                                            aria-label="@($"Rotate or crop: {PhotoName(photo)}")"
+                                            @onclick="@(() => EditPicture(photo))">
+                                        Rotate or crop
+                                    </button>
+                                }
                                 @if (photo.CanDelete)
                                 {
                                     <button type="button" class="ft-photo-tile__action"
@@ -387,6 +395,7 @@ else
         // Set by the <img> @onerror; swaps the tile for a "couldn't be loaded" placeholder.
         public bool Broken { get; set; }
         public bool CanDelete { get; set; }
+        public bool IsEdited { get; set; }
         public List<Guid> PersonIds { get; set; } = [];
     }
 
@@ -453,6 +462,7 @@ else
                     FileName = m.FileName,
                     Caption = m.Caption,
                     CanDelete = m.CanDelete,
+                    IsEdited = m.IsEdited,
                     PersonIds = m.PersonIds,
                 })
                 .ToList();
@@ -650,6 +660,33 @@ else
             }
             StateHasChanged();
         }
+    }
+
+    private async Task EditPicture(PhotoItem photo)
+    {
+        var parameters = new DialogParameters<PhotoEditDialog>
+        {
+            { x => x.Url, photo.Url },
+            { x => x.IsEdited, photo.IsEdited },
+        };
+        var dialog = await DialogService.ShowAsync<PhotoEditDialog>("Edit photo", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if ((await dialog.Result) is not { Canceled: false, Data: PhotoEditDialog.Answer answer }) return;
+
+        var result = answer.Edit is null
+            ? await MediumService.RevertAsync(photo.Id)
+            : await MediumService.EditAsync(photo.Id, answer.Edit);
+        if (!result.Success)
+        {
+            Toast.Error($"Couldn't change the photo: {result.Message}");
+            return;
+        }
+
+        if (_profilePhotoUrl == photo.Url) _profilePhotoUrl = result.Data!.Url;
+        photo.Url = result.Data!.Url;
+        photo.IsEdited = result.Data.IsEdited;
+        Toast.Success(answer.Edit is null ? "Photo put back as it was uploaded" : "Photo saved");
+        StateHasChanged();
     }
 
     private async Task SetProfilePhoto(PhotoItem photo)

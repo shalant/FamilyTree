@@ -129,6 +129,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.Id).HasDefaultValueSql("newsequentialid()");
 
             e.Property(m => m.Url).HasMaxLength(500).IsRequired();
+            e.Property(m => m.OriginalUrl).HasMaxLength(500);
             e.Property(m => m.FileName).HasMaxLength(255).IsRequired();
             e.Property(m => m.Caption).HasMaxLength(500);
             e.Property(m => m.Type).HasMaxLength(20);

@@ -432,7 +432,7 @@ app.Use(async (ctx, next) =>
         "default-src 'self'; " +
         "script-src 'self'; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-        "img-src 'self' data: https:; " +
+        "img-src 'self' data: blob: https:; " +
         "connect-src 'self' wss: ws:; " +
         "font-src 'self' data: https://fonts.gstatic.com; " +
         "frame-ancestors 'none';";
