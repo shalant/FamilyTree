@@ -3576,3 +3576,5 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-maker:hover { text-decoration: underline; }
 .ft-page-footer a.ft-maker { font-weight: 400; color: var(--ft-text-muted); }
 .ft-album-note { margin: 40px 0 0; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
+/* A link to this section stops below the fixed top bar. */
+#made-by { scroll-margin-top: 80px; }
