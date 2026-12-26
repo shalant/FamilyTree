@@ -7,9 +7,14 @@
    text that matched nobody stays put with a word about it. Until 2026-12-24 pressing Tab after typing
    a name cleared it without saying anything, and clicking selected the text under the first letters
    typed, which lost them. A click or typing opens the list; focus alone doesn't, because closing a
-   dialog puts focus back here and the list sprang open over the rest of the form. *@
+   dialog puts focus back here and the list sprang open over the rest of the form.
+
+   Each pick gets a new box (@@key) instead of ResetAsync: a reset went on writing empty text into the
+   box afterwards, which on a slow connection wiped what was being typed by then, so "Ida" became "a"
+   (2026-12-25, SlowConnectionTypingTests). *@
 <div class="ft-person-picker">
-    <MudAutocomplete @ref="_box"
+    <MudAutocomplete @key="_round"
+                     @ref="_box"
                      T="PersonDto"
                      MaxItems="Cap + 1"
                      MoreItemsTemplate="@MoreNamesHint"
@@ -73,6 +78,8 @@
     private string _typed = "";
     private bool _tabPicks;
     private bool _unpicked;
+    private int _round;
+    private bool _refocus;
 
     private RenderFragment MoreNamesHint => @<div class="ft-more-names" style="padding:8px 16px; font-size:13px; color:var(--ft-text-muted);">Type to find more</div>;
 
@@ -109,14 +116,28 @@
         var typed = _typed;
         _typed = "";
         _unpicked = _tabPicks = false;
-        if (_box is not null) await _box.ResetAsync();
-
         if (person.Id == Guid.Empty)
         {
             person = await AddNewAsync(typed);
-            if (person is null) return;
         }
+        EmptyTheBox();
+        if (person is null) return;
         await OnPicked.InvokeAsync(person);
+    }
+
+    private void EmptyTheBox()
+    {
+        _round++;
+        _refocus = true;
+        StateHasChanged();
+    }
+
+    // The new box takes the cursor the old one had.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_refocus || _box is null) return;
+        _refocus = false;
+        await _box.FocusAsync();
     }
 
     private async Task<PersonDto?> AddNewAsync(string typed)

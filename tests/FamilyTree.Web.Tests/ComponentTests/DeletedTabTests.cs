@@ -54,17 +54,17 @@ public class DeletedTabTests : ComponentTestBase
     // reproduce that, since it would just re-locate Bob wherever he ended up.
     [Fact]
     [Trait("Category", "Regression")]
-    public void RestoringOneRow_DoesNotShiftOrMisattributeSubsequentRestoreClicks()
+    public async Task RestoringOneRow_DoesNotShiftOrMisattributeSubsequentRestoreClicks()
     {
         var cut = RenderComponent<DeletedTab>();
 
-        RestoreButtonAtRow(cut, 0).Click(); // Alice, first data row
+        await ClickAsync(RestoreButtonAtRow(cut, 0)); // Alice, first data row
 
         _personService.RestoreCalls.Should().ContainSingle().Which.Should().Be(AliceId);
 
         // Same physical row position as a second click on "row 1" (Bob) would target —
         // with the bug, Alice's removal shifts Carol up into this position instead.
-        RestoreButtonAtRow(cut, 1).Click();
+        await ClickAsync(RestoreButtonAtRow(cut, 1));
 
         _personService.RestoreCalls.Should().Equal(AliceId, BobId);
     }
@@ -72,12 +72,12 @@ public class DeletedTabTests : ComponentTestBase
     // A restore that brings a marriage back as ended (its spouse has remarried) says so;
     // the plain "restored" toast would hide it (B7, 2026-10-25).
     [Fact]
-    public void RestoreWithAMessage_ShowsTheMessageInsteadOfThePlainToast()
+    public async Task RestoreWithAMessage_ShowsTheMessageInsteadOfThePlainToast()
     {
         _personService.RestoreMessage = "Alice Anders restored. Their marriage to Ed Ames is shown as ended, since Ed Ames is now married to Fay Ames.";
         var cut = RenderComponent<DeletedTab>();
 
-        RestoreButtonAtRow(cut, 0).Click();
+        await ClickAsync(RestoreButtonAtRow(cut, 0));
 
         Services.GetRequiredService<FamilyTree.Web.Services.ToastService>().Toasts
             .Should().ContainSingle().Which.Message.Should().Be(_personService.RestoreMessage);
