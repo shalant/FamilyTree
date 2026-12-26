@@ -229,6 +229,19 @@ public sealed class TestDataSeeder(string connectionString)
     }
 
     // About a person on the tree when personId is given, else a free-text name.
+    /// <summary>A photo row with no file behind it; a test serves the picture itself.</summary>
+    public async Task CreatePhotoAsync(Guid personId)
+    {
+        await using var db = NewContext();
+        db.Media.Add(new Medium
+        {
+            Id = Guid.NewGuid(), PersonId = personId, People = { new MediumPerson { PersonId = personId } },
+            Url = $"http://127.0.0.1:10000/devstoreaccount1/media/photo-{Guid.NewGuid()}.png",
+            FileName = "old.png", MimeType = "image/png", Type = "photo",
+        });
+        await db.SaveChangesAsync();
+    }
+
     public async Task<string> CreateStoryInviteAsync(
         string invitedEmail, Guid invitedByUserId, string? unlinkedPersonName, int ttlDays = 30, Guid? personId = null)
     {

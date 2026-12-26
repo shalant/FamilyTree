@@ -667,6 +667,18 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Media.CountAsync(m => m.PersonId == w.B1))).Should().Be(1);
     }
 
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Medium_EditAndRevertAsync_OnFamilyBMedium_FailAndChangeNothing(Caller c)
+    {
+        var w = await SeedAsync();
+        var blob = new FakeBlobStorageService();
+        var svc = MediumSvc(w, w.As(c), blob);
+        (await svc.EditAsync(w.MediumB, new PhotoEdit { QuarterTurns = 1 })).Message.Should().Contain("not found");
+        (await svc.RevertAsync(w.MediumB)).Message.Should().Contain("not found");
+        blob.LastUploadedBytes.Should().BeNull();
+        (await Read(w, ctx => ctx.Media.SingleAsync(m => m.Id == w.MediumB))).Url.Should().Be("https://fake-blob/b1.jpg");
+    }
+
     [Fact]
     public async Task Medium_CreateAsync_SameMessageForForeignAndMissingPerson()
     {

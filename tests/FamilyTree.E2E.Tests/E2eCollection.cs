@@ -35,3 +35,7 @@ public class E2ePlacementCollection : ICollectionFixture<InviteOnlyAppFixture>;
 // Writing and reading stories: one sign-in per test, kept off the full collections above.
 [CollectionDefinition("E2E-Stories")]
 public class E2eStoriesCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// A process of its own, for its sign-in.
+[CollectionDefinition("E2E-Photos")]
+public class E2ePhotosCollection : ICollectionFixture<InviteOnlyAppFixture>;

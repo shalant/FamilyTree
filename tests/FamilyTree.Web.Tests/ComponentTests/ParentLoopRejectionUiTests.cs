@@ -130,6 +130,8 @@ class UnusedRelationshipService : IRelationshipService
 // Edit mode asks for the person's photos; this person has none.
 class NoPhotosMediumService : IMediumService
 {
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> EditAsync(Guid id, FamilyTree.Shared.DTOs.Medium.PhotoEdit edit, CancellationToken ct = default) => throw new NotImplementedException();
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> RevertAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<MediumDto>>> GetByPersonIdAsync(Guid personId, CancellationToken ct = default)
         => Task.FromResult(ServiceResponse<List<MediumDto>>.Ok([]));
 

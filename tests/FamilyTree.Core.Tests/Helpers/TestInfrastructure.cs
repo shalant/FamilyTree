@@ -99,8 +99,13 @@ internal sealed class FakeBlobStorageService : IBlobStorageService
             ? Task.FromException<Stream>(DownloadFails)
             : Task.FromResult<Stream>(new MemoryStream(LastUploadedBytes ?? []));
 
+    public List<string> Deleted { get; } = [];
+
     public Task<bool> DeleteAsync(string fileIdentifier, CancellationToken ct = default)
-        => Task.FromResult(true);
+    {
+        Deleted.Add(fileIdentifier);
+        return Task.FromResult(true);
+    }
 
     public Task<bool> ExistsAsync(string fileIdentifier, CancellationToken ct = default)
         => Task.FromResult(true);
