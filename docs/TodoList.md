@@ -7,8 +7,9 @@
 - [x] The tree, the top bar and the person panel now load the 480px small copies. Measured on the live site:
       12 photos came to 12.3 MB for small circles; one was 828 KB full and 37 KB small. The large photo viewer
       still shows the full picture.
-- [ ] After deploying: time a first visit on a phone. Each small copy is made the first time it is asked for,
-      so the very first view is slower than later ones.
+- [x] Missing small copies are made in the background (`PhotoThumbnailer`) when the site starts and after a
+      photo is saved, each under 100 KB.
+- [ ] After deploying: time a first visit on a phone.
 
 ---
 

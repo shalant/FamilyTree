@@ -15,6 +15,7 @@ namespace FamilyTree.Core.Services;
 public static class Thumbnails
 {
     private const int Edge = 480;
+    public const int MaxBytes = 100_000;
 
     // Decoding a large photo takes memory; a page asks for dozens at once.
     private static readonly SemaphoreSlim Making = new(2);
@@ -42,9 +43,14 @@ public static class Thumbnails
             image.Mutate(x => x.AutoOrient().BackgroundColor(Color.White));
             if (image.Width > Edge || image.Height > Edge)
                 image.Mutate(x => x.Resize(new ResizeOptions { Mode = ResizeMode.Max, Size = new Size(Edge, Edge) }));
+            // A very busy picture can be large at 480px, so give up quality until it is small.
             using var output = new MemoryStream();
-            await image.SaveAsync(output, new JpegEncoder { Quality = 80 }, ct);
-            return output.ToArray();
+            for (var quality = 80; ; quality -= 15)
+            {
+                output.SetLength(0);
+                await image.SaveAsync(output, new JpegEncoder { Quality = quality }, ct);
+                if (output.Length <= MaxBytes || quality <= 20) return output.ToArray();
+            }
         }
         finally
         {
