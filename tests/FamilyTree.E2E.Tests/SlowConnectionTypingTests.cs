@@ -11,9 +11,8 @@ public class SlowConnectionTypingTests(InviteOnlyAppFixture fixture) : E2eTestBa
 {
     private const string Password = "CorrectHorseBatteryStaple9!";
 
-    [Fact]
-    [Trait("Category", "Regression")]
-    public async Task WhatIsTypedInAPersonBox_StaysThere()
+    // Signed in, with everything the server sends arriving late, in order, once Delay is set.
+    private async Task<IPage> SlowPageAsync(Func<int> lag)
     {
         var family = await Fixture.Seeder.CreateFamilyAsync();
         var rose = await Fixture.Seeder.CreatePersonAsync("Rose", "Garden", family, new DateOnly(1930, 1, 1));
@@ -30,7 +29,6 @@ public class SlowConnectionTypingTests(InviteOnlyAppFixture fixture) : E2eTestBa
         await page.Locator("form[action='/auth/do-login'] button[type='submit']").ClickAsync();
         await Expect(page.Locator(".person-node").First).ToBeVisibleAsync();
         // Everything the server sends arrives this much later, in order.
-        var delay = 0;
         await page.RouteWebSocketAsync(new System.Text.RegularExpressions.Regex("_blazor"), socket =>
         {
             var server = socket.ConnectToServer();
@@ -43,9 +41,41 @@ public class SlowConnectionTypingTests(InviteOnlyAppFixture fixture) : E2eTestBa
                     send();
                 }
             });
-            server.OnMessage(frame => queue.Writer.TryWrite((DateTime.UtcNow.AddMilliseconds(delay),
+            server.OnMessage(frame => queue.Writer.TryWrite((DateTime.UtcNow.AddMilliseconds(lag()),
                 () => { if (frame.Binary is { } bytes) socket.Send(bytes); else socket.Send(frame.Text!); })));
         });
+        return page;
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task MovingOnToLastName_TheCursorIsNotPulledBack()
+    {
+        var delay = 0;
+        var page = await SlowPageAsync(() => delay);
+        // Registered this late because Playwright throws if a routed socket is closed by leaving the page.
+        await page.GotoAsync($"{Fixture.BaseUrl}/people/add");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        var first = page.GetByPlaceholder("e.g. Margaret");
+        var last = page.GetByPlaceholder("e.g. Rosenberg");
+        await Expect(first).ToBeVisibleAsync();
+
+        delay = 600;
+        await first.ClickAsync();
+        await page.Keyboard.TypeAsync("Clara", new() { Delay = 20 });
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.TypeAsync("Bloomfield", new() { Delay = 100 });
+        await page.WaitForTimeoutAsync(1500);
+
+        Assert.Equal(("Clara", "Bloomfield"), (await first.InputValueAsync(), await last.InputValueAsync()));
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task WhatIsTypedInAPersonBox_StaysThere()
+    {
+        var delay = 0;
+        var page = await SlowPageAsync(() => delay);
         // Registered this late because Playwright throws if a routed socket is closed by leaving the page.
         await page.GotoAsync($"{Fixture.BaseUrl}/people/add");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);

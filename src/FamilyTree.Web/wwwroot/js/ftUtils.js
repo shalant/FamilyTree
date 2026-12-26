@@ -310,3 +310,24 @@ window.ftWatchFirstTreeGesture = (dotNetRef) => {
     };
     document.addEventListener('pointerdown', onDown, true);
 };
+
+// Clicking a MudBlazor field makes the server ask the browser to focus it. On a slow connection the
+// request arrives after the user has moved on, and pulled the cursor back mid-word: a last name ended
+// up partly in First name (2026-12-25). So don't take the cursor from one box back to a box the user
+// has just left.
+(() => {
+    const isBox = e => e instanceof HTMLTextAreaElement
+        || (e instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'submit', 'file'].includes(e.type));
+    const left = new WeakMap();   // box -> when the user moved from it to another box
+    document.addEventListener('focusout', e => {
+        if (isBox(e.target) && isBox(e.relatedTarget)) left.set(e.target, Date.now());
+    }, true);
+    document.addEventListener('focusin', e => left.delete(e.target), true);
+
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...args) {
+        const current = document.activeElement;
+        if (current !== this && isBox(current) && Date.now() - (left.get(this) ?? 0) < 10000) return;
+        return focus.apply(this, args);
+    };
+})();

@@ -63,14 +63,15 @@ public class CustomAppBarTests : ComponentTestBase
 
     [Fact]
     [Trait("Category", "Regression")]
-    public void ChangingTheThemeInTheMenu_ClosesTheMenu()
+    public async Task ChangingTheThemeInTheMenu_ClosesTheMenu()
     {
         var cut = RenderComponent<CustomAppBar>();
         cut.Find("[aria-label*='menu' i]").Click();
 
-        cut.FindAll(".ft-drawer-item").Single(i => i.TextContent.Contains("mode")).Click();
+        // Awaited, so the closing animation's delay is over however busy the machine is.
+        await ClickAsync(cut.FindAll(".ft-drawer-item").Single(i => i.TextContent.Contains("mode")));
 
-        cut.WaitForAssertion(() => cut.FindAll(".ft-drawer-item").Should().BeEmpty(), TimeSpan.FromSeconds(5));
+        cut.FindAll(".ft-drawer-item").Should().BeEmpty();
     }
 
     // Found live: two browser sessions on the same account rendered the caret
