@@ -2,6 +2,15 @@
 
 ---
 
+## Brand fonts never loaded (2026-12-26, branch `fix/load-brand-fonts`)
+
+- [x] Fixed: the page loads Lora and Inter (it loaded only Roboto, so headings showed as Georgia and text as
+      the system font). Headings that named Georgia use `--ft-font-display`. Checked in a local browser.
+- [ ] Look at it on a phone after deploying: the new fonts are a little wider, so long names may wrap differently.
+- [ ] Decide whether to keep Lora and Inter.
+
+---
+
 ## Who made this (2026-12-25, branch `feat/maker-credit`, asked by the user)
 
 - [x] "Made by Doug Rosenberg" in the page footer, the sign-in card and the phone menu, leading to a "Who made
