@@ -2,6 +2,16 @@
 
 ---
 
+## Who made this (2026-12-25, branch `feat/maker-credit`, asked by the user)
+
+- [x] "Made by Doug Rosenberg" in the page footer, the sign-in card and the phone menu, leading to a "Who made
+      this" section on About (portfolio, custom software, album app). Deliberately not on the tree or the story
+      reply page.
+- [x] The Photos page says a separate photo album app is coming soon.
+- [ ] Link the album app from both places once it can be visited.
+
+---
+
 ## Phone menu stayed open (2026-12-25, branch `fix/drawer-closes-on-theme`)
 
 - [x] Choosing Light or Dark mode in the phone menu now closes it, like its other choices.
