@@ -3525,3 +3525,12 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-crop__box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55); pointer-events: none; }
 .ft-photo-edit__hint { margin: 8px 0 12px; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
 .ft-photo-edit__turns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+
+/* The family Photos page */
+.ft-photos-header { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+.ft-photos-title { flex: 1; margin: 0; font: italic 500 24px/1.2 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-photos-filter { max-width: 320px; margin-bottom: 20px; }
+.ft-photo-tile__people { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.ft-photo-tile__person { border: none; background: transparent; padding: 4px 0; min-height: 32px; cursor: pointer; font: inherit; font-size: 13px; color: var(--ft-green-600); text-align: left; }
+.ft-photo-tile__person:hover, .ft-photo-tile__person:focus-visible { text-decoration: underline; }
+@media (hover: none) and (pointer: coarse) { .ft-photo-tile__person { min-height: 44px; } }
