@@ -3534,3 +3534,32 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-photo-tile__person { border: none; background: transparent; padding: 4px 0; min-height: 32px; cursor: pointer; font: inherit; font-size: 13px; color: var(--ft-green-600); text-align: left; }
 .ft-photo-tile__person:hover, .ft-photo-tile__person:focus-visible { text-decoration: underline; }
 @media (hover: none) and (pointer: coarse) { .ft-photo-tile__person { min-height: 44px; } }
+
+/* Photos: filters, then a gallery or a list */
+.ft-photos-tools { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.ft-photos-tool { flex: 1 1 220px; min-width: 0; }
+.ft-photos-tool--narrow { flex: 0 1 180px; }
+.ft-photos-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0 16px; }
+.ft-photos-count { flex: 1; font-size: 13px; color: var(--ft-text-muted); }
+.ft-photos-views { width: auto; }
+.ft-photo-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+@media (max-width: 480px) { .ft-photo-gallery { grid-template-columns: 1fr 1fr; gap: 10px; } }
+.ft-photo-tile__foot { display: flex; align-items: flex-start; gap: 4px; }
+.ft-photo-tile__about { flex: 1; min-width: 0; }
+.ft-menu-remove { color: var(--mud-palette-error); }
+
+.ft-photo-row { display: grid; grid-template-columns: 72px minmax(0, 1.4fr) minmax(0, 1fr) 100px 48px; gap: 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ft-line-border); font-size: 14px; }
+.ft-photo-row--head { border-top: none; font-size: 12px; font-weight: 600; color: var(--ft-text-muted); padding-bottom: 4px; }
+.ft-photo-row__thumb { width: 72px; height: 72px; border-radius: 8px; overflow: hidden; background: var(--ft-surface-card); }
+.ft-photo-row__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ft-photo-row__caption { overflow-wrap: anywhere; }
+.ft-photo-row__date { color: var(--ft-text-muted); font-size: 13px; }
+/* A phone has no room for columns: the picture, then who and caption beside it, and the menu. */
+@media (max-width: 640px) {
+    .ft-photo-row { grid-template-columns: 72px minmax(0, 1fr) 48px; gap: 2px 12px; }
+    .ft-photo-row--head, .ft-photo-row__date { display: none; }
+    .ft-photo-row__thumb { grid-row: span 2; }
+    .ft-photo-row__who { grid-column: 2; grid-row: 1; }
+    .ft-photo-row__caption { grid-column: 2; grid-row: 2; }
+    .ft-photo-row > .mud-menu { grid-column: 3; grid-row: 1 / span 2; }
+}

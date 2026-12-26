@@ -10,6 +10,10 @@
 - [x] A Photos page (branch `feat/photos-page`, 2026-12-25, asked by the user): every family photo in one place,
       who is in each, tap a name to see only theirs, and add one saying who is in it. "Who's in it" now searches by
       typing instead of one long list.
+- [x] Photos page for thousands of photos (branch `feat/photos-views`, 2026-12-25, chosen from five mock-ups): a
+      Gallery / List switch (the choice is remembered), one menu per photo, 48 to a page, search by name or caption,
+      order by date added, "Without a caption", and small copies of pictures, made the first time each is shown.
+- [ ] Photo search and filters are not indexed. Revisit if the page feels slow with a large collection.
 - [ ] Photos with nobody named yet, so relatives can help work out who is in old pictures. Needs rules for who
       may see them.
 - [x] Edit a photo (branch `feat/photo-editing`, 2026-12-25, after an old photo went in upside down): "Rotate or crop"

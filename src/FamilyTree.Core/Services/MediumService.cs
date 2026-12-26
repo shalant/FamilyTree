@@ -100,6 +100,40 @@ public class MediumService(
         }
     }
 
+    public async Task<ServiceResponse<PhotoPage>> GetPhotosAsync(PhotoQuery query, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            var photos = VisibleMedia(ctx).AsNoTracking().Where(m => m.Type == "photo");
+
+            if (query.PersonId is { } personId)
+                photos = photos.Where(m => ctx.MediaPeople.Any(t => t.MediumId == m.Id && t.PersonId == personId));
+            if (query.WithoutCaption)
+                photos = photos.Where(m => m.Caption == null || m.Caption == "");
+
+            var words = (query.Search ?? "").ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var word in words.Take(5))
+                photos = photos.Where(m => (m.Caption != null && m.Caption.ToLower().Contains(word))
+                    || ctx.MediaPeople.Any(t => t.MediumId == m.Id && ctx.People.Any(p => p.Id == t.PersonId
+                        && (p.FirstName.ToLower().Contains(word) || p.LastName.ToLower().Contains(word)))));
+
+            var total = await photos.CountAsync(ct);
+            var ordered = query.OldestFirst
+                ? photos.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+                : photos.OrderByDescending(m => m.CreatedAt).ThenBy(m => m.Id);
+            var page = await ordered.Skip(Math.Max(0, query.Skip)).Take(Math.Clamp(query.Take, 1, 200)).ToListAsync(ct);
+
+            var tags = await LoadTagsAsync(ctx, page.Select(m => m.Id).ToList(), ct);
+            return ServiceResponse<PhotoPage>.Ok(new PhotoPage(page.Select(m => MapToDto(m, TagsOf(tags, m))).ToList(), total));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error loading a page of photos");
+            return ServiceResponse<PhotoPage>.Fail("An error occurred loading the photos.");
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  GET BY PERSON ID
     // ─────────────────────────────────────────────────────────────
@@ -280,9 +314,11 @@ public class MediumService(
             if (!CanDelete(medium))
                 return ServiceResponse.Fail("Only the person who added this, or an admin, can delete it.");
 
-            _ = await blobStorage.DeleteAsync(medium.Url, ct);
-            if (medium.OriginalUrl is not null)
-                _ = await blobStorage.DeleteAsync(medium.OriginalUrl, ct);
+            foreach (var url in new[] { medium.Url, medium.OriginalUrl }.OfType<string>())
+            {
+                _ = await blobStorage.DeleteAsync(url, ct);
+                await DeleteThumbnailAsync(url, ct);
+            }
 
             // A profile photo that no longer exists must not stay on anyone. Done here
             // because a Member can't call PersonService.UpdateAsync to clear it.
@@ -413,12 +449,21 @@ public class MediumService(
             // The change is saved; a leftover file must not report it as failed.
             try { _ = await blobStorage.DeleteAsync(previous, ct); }
             catch (Exception ex) { logger.LogWarning(ex, "Couldn't delete a replaced photo file"); }
+            await DeleteThumbnailAsync(previous, ct);
         }
 
         _ = auditLog.LogAsync("Update", "Medium", medium.Id, userId: currentUser.UserId);
 
         var tags = await LoadTagsAsync(ctx, new[] { medium.Id }, ct);
         return ServiceResponse<MediumDto>.Ok(MapToDto(medium, TagsOf(tags, medium)));
+    }
+
+    // A leftover small copy does no harm, so failing to remove one is never reported as a failure.
+    private async Task DeleteThumbnailAsync(string url, CancellationToken ct)
+    {
+        if (Thumbnails.NameForUrl(url) is not { } name) return;
+        try { _ = await blobStorage.DeleteAsync(name, ct); }
+        catch (Exception ex) { logger.LogWarning(ex, "Couldn't delete a photo's small copy"); }
     }
 
     private static bool IsUsable(PhotoEdit e) =>

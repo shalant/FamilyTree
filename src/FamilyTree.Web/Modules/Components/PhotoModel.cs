@@ -13,7 +13,11 @@ public class PhotoModel
     public bool Broken { get; set; }
     public bool CanDelete { get; set; }
     public bool IsEdited { get; set; }
+    public DateTime? CreatedAt { get; set; }
     public List<Guid> PersonIds { get; set; } = [];
+
+    /// <summary>A small copy, for showing many at once. Only the app's own photos have one.</summary>
+    public string SmallUrl => Url.StartsWith("/media/", StringComparison.Ordinal) ? $"{Url}?size=small" : Url;
 
     /// <summary>The caption, else the file name: what a screen reader calls it.</summary>
     public string Name => string.IsNullOrWhiteSpace(Caption) ? FileName : Caption;
@@ -26,6 +30,7 @@ public class PhotoModel
         Caption = m.Caption,
         CanDelete = m.CanDelete,
         IsEdited = m.IsEdited,
+        CreatedAt = m.CreatedAt,
         PersonIds = m.PersonIds,
     };
 }

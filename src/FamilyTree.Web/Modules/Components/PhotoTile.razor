@@ -2,74 +2,104 @@
 @using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Web.Modules.Dialogs
 
+@using FamilyTree.Web.Services
 @inject IMediumService MediumService
 @inject IPersonService PersonService
 @inject ToastService Toast
 @inject IDialogService DialogService
 
-@* One photo and everything that can be done to it, shared by a person's photo page and Photos, so
-   the two can't drift apart. It changes Photo in place and tells the page what else moved. *@
-<div class="ft-photo-tile">
-    <div class="ft-photo-tile__frame @(IsProfile ? "ft-photo-tile__frame--primary" : "")">
-        @if (Photo.Broken)
+@* One photo and everything that can be done to it, shared by a person's photo page and both views of
+   Photos, so they can't drift apart. It changes Photo in place and tells the page what else moved. *@
+@if (View == PhotoView.List)
+{
+    <div class="ft-photo-row">
+        <div class="ft-photo-row__thumb">@Picture</div>
+        <div class="ft-photo-row__who">@ChildContent</div>
+        <div class="ft-photo-row__caption">
+            @if (string.IsNullOrWhiteSpace(Photo.Caption))
+            {
+                <button type="button" class="ft-photo-tile__person" aria-label="@($"Add caption: {Photo.Name}")" @onclick="EditCaption">Add a caption</button>
+            }
+            else
+            {
+                @Photo.Caption
+            }
+        </div>
+        <div class="ft-photo-row__date">@(Photo.CreatedAt is { } added ? Time.Local(added).ToString("MMM d, yyyy") : "")</div>
+        @Menu
+    </div>
+}
+else
+{
+    <div class="ft-photo-tile">
+        <div class="ft-photo-tile__frame @(IsProfile ? "ft-photo-tile__frame--primary" : "")">
+            @Picture
+            @if (IsProfile)
+            {
+                <div class="ft-photo-tile__badge">✓ Profile</div>
+            }
+        </div>
+        @if (View == PhotoView.Gallery)
         {
-            <div class="ft-photo-broken-tile" style="flex-direction:column; gap:6px; text-align:center; padding:8px; font-size:12px;">
-                <MudIcon Icon="@Icons.Material.Outlined.BrokenImage" Style="font-size:28px;" />
-                <span>Photo couldn't be loaded</span>
+            <div class="ft-photo-tile__foot">
+                <div class="ft-photo-tile__about">
+                    @if (!string.IsNullOrWhiteSpace(Photo.Caption))
+                    {
+                        <div class="ft-photo-tile__caption">@Photo.Caption</div>
+                    }
+                    @ChildContent
+                </div>
+                @Menu
             </div>
         }
         else
         {
-            <button type="button" class="ft-photo-open" aria-label="@($"View larger: {Photo.Name}")"
-                    @onclick="@(() => OnOpen.InvokeAsync(Photo))">
-                <img src="@Photo.Url" alt="@Photo.Caption" loading="lazy" @onerror="() => Photo.Broken = true" />
-            </button>
-        }
-        @if (IsProfile)
-        {
-            <div class="ft-photo-tile__badge">✓ Profile</div>
-        }
-    </div>
-    @if (!string.IsNullOrWhiteSpace(Photo.Caption))
-    {
-        <div class="ft-photo-tile__caption">@Photo.Caption</div>
-    }
-    @ChildContent
-    @* Always visible (UX/UI review E1): the old hover overlay hid Edit and Delete from a phone.
-       A photo that won't load can't be a profile photo, but can be removed. *@
-    <div class="ft-photo-tile__actions">
-        @if (ProfileOf is not null && !Photo.Broken && !IsProfile)
-        {
-            <button type="button" class="ft-photo-tile__action ft-photo-tile__action--primary" @onclick="SetProfilePhoto">
-                Use as profile
-            </button>
-        }
-        <button type="button" class="ft-photo-tile__action"
-                aria-label="@($"{CaptionVerb} caption: {Photo.Name}")" @onclick="EditCaption">
-            @CaptionVerb caption
-        </button>
-        @if (Photo.CanDelete && !Photo.Broken)
-        {
-            <button type="button" class="ft-photo-tile__action"
-                    aria-label="@($"Rotate or crop: {Photo.Name}")" @onclick="EditPicture">
-                Rotate or crop
-            </button>
-        }
-        @if (Photo.CanDelete)
-        {
-            <button type="button" class="ft-photo-tile__action"
-                    aria-label="@($"Who is in this photo: {Photo.Name}")" @onclick="EditPeople">
-                Who's in it
-            </button>
-            <button type="button" class="ft-photo-tile__action ft-photo-tile__action--remove"
-                    aria-label="@($"Remove photo: {Photo.Name}")" @onclick="Delete">
-                Remove
-            </button>
+            @if (!string.IsNullOrWhiteSpace(Photo.Caption))
+            {
+                <div class="ft-photo-tile__caption">@Photo.Caption</div>
+            }
+            @ChildContent
+            @* Always visible (UX/UI review E1): the old hover overlay hid Edit and Delete from a phone.
+               A photo that won't load can't be a profile photo, but can be removed. *@
+            <div class="ft-photo-tile__actions">
+                @if (CanBeProfile)
+                {
+                    <button type="button" class="ft-photo-tile__action ft-photo-tile__action--primary" @onclick="SetProfilePhoto">
+                        Use as profile
+                    </button>
+                }
+                <button type="button" class="ft-photo-tile__action"
+                        aria-label="@($"{CaptionVerb} caption: {Photo.Name}")" @onclick="EditCaption">
+                    @CaptionVerb caption
+                </button>
+                @if (Photo.CanDelete && !Photo.Broken)
+                {
+                    <button type="button" class="ft-photo-tile__action"
+                            aria-label="@($"Rotate or crop: {Photo.Name}")" @onclick="EditPicture">
+                        Rotate or crop
+                    </button>
+                }
+                @if (Photo.CanDelete)
+                {
+                    <button type="button" class="ft-photo-tile__action"
+                            aria-label="@($"Who is in this photo: {Photo.Name}")" @onclick="EditPeople">
+                        Who's in it
+                    </button>
+                    <button type="button" class="ft-photo-tile__action ft-photo-tile__action--remove"
+                            aria-label="@($"Remove photo: {Photo.Name}")" @onclick="Delete">
+                        Remove
+                    </button>
+                }
+            </div>
         }
     </div>
-</div>
+}
 
 @code {
+    /// <summary>Buttons under the picture, or one menu beside it in a gallery or a list.</summary>
+    [Parameter] public PhotoView View { get; set; }
+    /// <summary>For the list's "Added" date, which is stored in UTC.</summary>
+    [Parameter] public ViewerTime Time { get; set; } = ViewerTime.Utc;
     [Parameter, EditorRequired] public PhotoModel Photo { get; set; } = null!;
     /// <summary>Whose profile photo it can be made. Null where no one person is meant.</summary>
     [Parameter] public Guid? ProfileOf { get; set; }
@@ -84,6 +114,48 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private bool IsProfile => ProfileOf is not null && Photo.Url == ProfileUrl;
+    private bool CanBeProfile => ProfileOf is not null && !Photo.Broken && !IsProfile;
+
+    private RenderFragment Picture => __builder =>
+    {
+        if (Photo.Broken)
+        {
+            <div class="ft-photo-broken-tile" style="flex-direction:column; gap:6px; text-align:center; padding:8px; font-size:12px;">
+                <MudIcon Icon="@Icons.Material.Outlined.BrokenImage" Style="font-size:28px;" />
+                <span>Photo couldn't be loaded</span>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="ft-photo-open" aria-label="@($"View larger: {Photo.Name}")"
+                    @onclick="@(() => OnOpen.InvokeAsync(Photo))">
+                <img src="@Photo.SmallUrl" alt="@Photo.Caption" loading="lazy" @onerror="() => Photo.Broken = true" />
+            </button>
+        }
+    };
+
+    private RenderFragment Menu => __builder =>
+    {
+        <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="@($"Actions: {Photo.Name}")" Dense="false"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            @if (CanBeProfile)
+            {
+                <MudMenuItem OnClick="SetProfilePhoto">Use as profile</MudMenuItem>
+            }
+            <MudMenuItem OnClick="EditCaption">@CaptionVerb caption</MudMenuItem>
+            @if (Photo.CanDelete)
+            {
+                <MudMenuItem OnClick="EditPeople">Who's in it</MudMenuItem>
+                @if (!Photo.Broken)
+                {
+                    <MudMenuItem OnClick="EditPicture">Rotate or crop</MudMenuItem>
+                }
+                <MudDivider />
+                <MudMenuItem OnClick="Delete" Class="ft-menu-remove">Remove</MudMenuItem>
+            }
+        </MudMenu>
+    };
+
     private string CaptionVerb => string.IsNullOrWhiteSpace(Photo.Caption) ? "Add" : "Edit";
 
     private async Task EditCaption()
