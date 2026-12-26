@@ -44,6 +44,14 @@ public class PhotoEditTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture)
             c.toBlob(b => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = URL.createObjectURL(b); });
         })"));
 
+        // The actions under a photo line up in two columns, one line each.
+        var actions = page.Locator(".ft-photo-tile__action");
+        await Expect(actions.First).ToBeVisibleAsync();
+        var lefts = await actions.EvaluateAllAsync<double[]>("all => all.map(a => Math.round(a.getBoundingClientRect().left))");
+        Assert.Equal(2, lefts.Distinct().Count());
+        Assert.True(await actions.EvaluateAllAsync<bool>("all => all.every(a => a.getBoundingClientRect().height <= 46)"));
+        if (Environment.GetEnvironmentVariable("TMP_SHOT") is { } shot) await page.ScreenshotAsync(new() { Path = shot });
+
         await page.GetByRole(AriaRole.Button, new() { Name = "Rotate or crop" }).ClickAsync();
         var canvas = page.Locator(".ft-crop canvas");
         await Expect(canvas).ToHaveAttributeAsync("width", "60");

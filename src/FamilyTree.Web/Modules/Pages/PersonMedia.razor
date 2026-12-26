@@ -116,8 +116,7 @@ else
             @if (_photos.Any())
             {
                 @* Photo grid *@
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));
-                    gap:16px;">
+                <div class="ft-photo-grid">
                     @foreach (var photo in _photos)
                     {
                         var isPrimary = photo.Url == _profilePhotoUrl;

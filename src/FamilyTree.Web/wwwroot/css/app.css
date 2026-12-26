@@ -2730,13 +2730,17 @@ img.ft-photo { color: transparent; font-size: 0; }
     overflow-wrap: anywhere;
 }
 
+/* Two even columns: left to wrap, they made ragged rows with gaps on a phone (2026-12-25).
+   220px is the narrowest that holds "Rotate or crop" on one line, and gives a phone one photo a row. */
+.ft-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+
 .ft-photo-tile__actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 2px 4px;
 }
 
-.ft-photo-tile--small .ft-photo-tile__actions { flex-direction: column; }
+.ft-photo-tile--small .ft-photo-tile__actions { display: flex; flex-direction: column; }
 
 .ft-photo-tile__action {
     border: none;
