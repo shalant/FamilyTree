@@ -3563,3 +3563,16 @@ h1[tabindex="-1"]:focus { outline: none; }
     .ft-photo-row__caption { grid-column: 2; grid-row: 2; }
     .ft-photo-row > .mud-menu { grid-column: 3; grid-row: 1 / span 2; }
 }
+
+/* Who made the app: quiet, but 44px tall to tap. */
+.ft-maker {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 12px;
+    color: var(--ft-text-muted);
+    text-decoration: none;
+}
+.ft-maker:hover { text-decoration: underline; }
+.ft-page-footer a.ft-maker { font-weight: 400; color: var(--ft-text-muted); }
+.ft-album-note { margin: 40px 0 0; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
