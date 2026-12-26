@@ -1,3 +1,4 @@
+using FamilyTree.Core.Services;
 using FamilyTree.Shared.DTOs.Medium;
 
 namespace FamilyTree.Web.Modules.Components;
@@ -17,7 +18,7 @@ public class PhotoModel
     public List<Guid> PersonIds { get; set; } = [];
 
     /// <summary>A small copy, for showing many at once. Only the app's own photos have one.</summary>
-    public string SmallUrl => Url.StartsWith("/media/", StringComparison.Ordinal) ? $"{Url}?size=small" : Url;
+    public string SmallUrl => MediaPaths.Small(Url)!;
 
     /// <summary>The caption, else the file name: what a screen reader calls it.</summary>
     public string Name => string.IsNullOrWhiteSpace(Caption) ? FileName : Caption;
