@@ -5,6 +5,7 @@
 @using FamilyTree.Web.Components
 @using FamilyTree.Web.Services
 @inject IDashboardService DashboardService
+@inject ILayoutExportService LayoutExport
 @inject IJSRuntime JS
 @inject NavigationManager NavManager
 
@@ -208,6 +209,19 @@ else
                              Style="font-size:20px; color:var(--ft-gray-400);" />
                     <div style="font-size:13px; color:var(--ft-gray-700);">Family dashboard</div>
                 </div>
+                @if (_siteWide)
+                {
+                    <div style="padding:14px 8px 0;">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-layout-export"
+                                   StartIcon="@Icons.Material.Outlined.Download"
+                                   Disabled="_exporting" OnClick="ExportLayoutAsync">
+                            Export tree for layout testing
+                        </MudButton>
+                        <div style="font-size:13px; color:var(--ft-text-secondary); margin-top:8px;">
+                            Your family's names, birth dates and links. Keep the file private.
+                        </div>
+                    </div>
+                }
             </div>
         </MudPaper>
 
@@ -232,6 +246,22 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadDashboardAsync();
+    }
+
+    private bool _exporting;
+
+    private async Task ExportLayoutAsync()
+    {
+        _exporting = true;
+        var json = await TryAsync(() => LayoutExport.ExportAsync(), "Export");
+        if (json is not null)
+        {
+            // To the minute, so a "before" and an "after" on one day don't share a name.
+            await JS.InvokeVoidAsync("ftDownloadFile",
+                $"live-{_time.Local(DateTime.UtcNow):yyyy-MM-dd-HHmm}.json", json, "application/json");
+            ToastService.Success("Tree exported to your downloads.");
+        }
+        _exporting = false;
     }
 
     private async Task LoadDashboardAsync()
