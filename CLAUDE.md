@@ -199,6 +199,8 @@ disconnected branches) arriving all at once, with no per-item feedback loop. See
 likely dropping the birth-year-based Y-axis timeline in favor of pure generational
 depth, which would remove the fragile birth-year inference machinery entirely.
 
+**One narrow exception (2026-12-27):** `FamilyFileImportService` (Admin, Dashboard, super-user only) adds one prepared family file, with a preview and an undo. It only adds, matches by name or `aliases` and birth year, and saves through `PersonService`/`RelationshipService`. Family files hold real names: keep them in the gitignored `Fixtures/private/`, never in the repo.
+
 ### Blazor Component Responsibilities
 | Component | Role |
 |-----------|------|

@@ -1,0 +1,145 @@
+@inherits BaseComponent
+@using FamilyTree.Core.Services
+@using FamilyTree.Web.Components
+@using FamilyTree.Web.Modules.Components
+@inject IFamilyFileImportService Import
+@inject IDialogService DialogService
+
+@* For one relative's family document turned into a file (2026-12-27). Super-user only. *@
+<div class="ft-family-import" style="margin-top:18px;">
+    <div style="font-weight:600; margin-bottom:6px;">Import a family file</div>
+    <InputFile OnChange="ReadAsync" accept=".json" aria-label="Family file" disabled="@_busy" />
+    <div class="ft-field-label" style="margin-top:10px;">Add to</div>
+    <MudSelect T="Guid" Value="_target" ValueChanged="SetTargetAsync" Variant="Variant.Outlined" Dense="true" aria-label="Add to" Disabled="@_busy">
+        <MudSelectItem T="Guid" Value="Guid.Empty">A new, empty family (for a trial)</MudSelectItem>
+        @foreach (var f in _targets)
+        {
+            <MudSelectItem T="Guid" Value="f.FamilyId">@Describe(f)</MudSelectItem>
+        }
+    </MudSelect>
+    @if (_target == Guid.Empty)
+    {
+        <div style="margin-top:4px; font-size:0.85rem;">You see every family on your own tree, so a trial family appears there too until you remove it.</div>
+    }
+    <div style="margin-top:4px; font-size:0.85rem;">"Remove what was added" is only offered until you leave this page.</div>
+    <MudSwitch T="bool" Value="_unconfirmed" ValueChanged="SetUnconfirmedAsync" Color="Color.Primary" Label="Include links not yet confirmed" />
+
+    @if (_busy)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-2" />
+    }
+    else if (_result is { } done)
+    {
+        <div class="ft-import-result" role="status">Added @done.People.Count people and @done.Links.Count links.</div>
+        @Lines("Refused", done.Refused)
+        <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="ft-import-undo mt-2" OnClick="UndoAsync">Remove what was added</MudButton>
+        <MudButton Variant="Variant.Text" Class="mt-2" OnClick="PreviewAsync">Done</MudButton>
+    }
+    else if (_preview is { } p)
+    {
+        <div class="ft-import-preview">
+            <div><strong>@p.New.Count</strong> new people and <strong>@p.NewLinks</strong> new links. @p.AlreadyThere.Count people are already on the tree and won't be changed.</div>
+            @Lines("To check", p.ToCheck)
+            @Lines("Left out", p.LeftOut)
+            @Lines("Already on the tree", p.AlreadyThere)
+            @Lines("New", p.New)
+        </div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="ft-import-apply mt-2"
+                   Disabled="@(p.New.Count == 0 && p.NewLinks == 0)" OnClick="ApplyAsync">
+            Add them
+        </MudButton>
+    }
+</div>
+
+@code {
+    private const long MaxBytes = 2 * 1024 * 1024;
+
+    private string? _json;
+    private bool _unconfirmed, _busy;
+    private Guid _target; // empty: a new family
+    private List<ImportTarget> _targets = [];
+    private FileImportPreview? _preview;
+    private FileImportResult? _result;
+
+    private RenderFragment Lines(string title, List<string> lines) => @<text>
+        @if (lines.Count > 0)
+        {
+            <details style="margin-top:8px;" open="@(title is "To check" or "Left out" or "Refused")">
+                <summary>@title (@lines.Count)</summary>
+                <ul style="margin:6px 0 0 18px; max-height:220px; overflow:auto;">
+                    @foreach (var line in lines)
+                    {
+                        <li>@line</li>
+                    }
+                </ul>
+            </details>
+        }
+    </text>;
+
+    private Guid? To => _target == Guid.Empty ? null : _target;
+
+    private static string Describe(ImportTarget f) => $"{f.Name} ({f.People} people){(f.Mine ? ", yours" : "")}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTargetsAsync();
+        _target = _targets.FirstOrDefault(f => f.Mine)?.FamilyId ?? Guid.Empty;
+    }
+
+    private async Task LoadTargetsAsync() =>
+        _targets = await TryAsync(() => Import.GetTargetsAsync(), "Import") ?? [];
+
+    private async Task ReadAsync(InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > MaxBytes)
+        {
+            (_json, _preview, _result) = (null, null, null);
+            ToastService.Error("That file is too big to be a family file.");
+            return;
+        }
+        using (var reader = new StreamReader(e.File.OpenReadStream(MaxBytes)))
+            _json = await reader.ReadToEndAsync();
+        await PreviewAsync();
+    }
+
+    private Task SetTargetAsync(Guid value) { _target = value; return PreviewAsync(); }
+    private Task SetUnconfirmedAsync(bool value) { _unconfirmed = value; return PreviewAsync(); }
+
+    private async Task PreviewAsync()
+    {
+        (_preview, _result) = (null, null);
+        if (_json is null) return;
+        _busy = true;
+        _preview = await TryAsync(() => Import.PreviewAsync(_json, To, _unconfirmed), "Import");
+        _busy = false;
+    }
+
+    private async Task ApplyAsync()
+    {
+        _busy = true;
+        StateHasChanged();
+        _result = await TryAsync(() => Import.ApplyAsync(_json!, To, _unconfirmed), "Import");
+        await LoadTargetsAsync();
+        _busy = false;
+    }
+
+    private async Task UndoAsync()
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { d => d.Message, $"Remove the {_result!.People.Count} people and {_result.Links.Count} links just added?" },
+            { d => d.ConfirmLabel, "Remove them" },
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Remove", parameters);
+        if ((await dialog.Result)?.Canceled != false) return;
+
+        _busy = true;
+        StateHasChanged();
+        if (await TryAsync(() => Import.UndoAsync(_result!), "Undo"))
+        {
+            ToastService.Success("Removed what the import added.");
+            (_json, _preview, _result) = (null, null, null);
+        }
+        _busy = false;
+    }
+}

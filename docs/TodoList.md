@@ -2,6 +2,16 @@
 
 ---
 
+## Importing a relative's family document (2026-12-27, branch `feat/family-file-import`)
+
+- [x] One-time file import, super-user only, with preview, trial family and undo.
+- [x] Tried on the local database: 16 of 89 matched the live tree, 73 added, nothing refused. The joined
+      150 people: v5 draws 9 crossings, v6 7 before any background search.
+- [ ] Answer the open questions the preview lists under "To check", then import on the live site.
+- [ ] After importing, press "Look for a better layout now".
+
+---
+
 ## Layout v6 for large trees (2026-12-27, branch `feat/layout-v6-large-trees`)
 
 Goal: a relative's 89-person document joined to the live tree (150 people) drawn as well as possible.
