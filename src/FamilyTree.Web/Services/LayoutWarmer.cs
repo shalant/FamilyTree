@@ -8,12 +8,19 @@ namespace FamilyTree.Web.Services;
 
 /// <summary>Raised when people or relationships are saved. Several saves before anyone listens
 /// count as one.</summary>
-public sealed class TreeChangeSignal : SaveChangesInterceptor
+public sealed class TreeChangeSignal(TimeProvider? time = null) : SaveChangesInterceptor
 {
     private readonly System.Threading.Channels.Channel<bool> _changes =
         System.Threading.Channels.Channel.CreateBounded<bool>(1);
 
     public System.Threading.Channels.ChannelReader<bool> Changes => _changes.Reader;
+
+    // For LayoutImprover, which can't share the channel: a channel's message has one reader.
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private long _count, _peopleAdded, _last;
+    public long Count => Interlocked.Read(ref _count);
+    public long PeopleAdded => Interlocked.Read(ref _peopleAdded);
+    public TimeSpan SinceLast => Count == 0 ? TimeSpan.MaxValue : _time.GetElapsedTime(Interlocked.Read(ref _last));
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData data, InterceptionResult<int> result)
     {
@@ -31,9 +38,13 @@ public sealed class TreeChangeSignal : SaveChangesInterceptor
     // Before the save, since afterwards nothing still says it changed. The listener waits a little.
     private void Note(DbContext? context)
     {
-        if (context?.ChangeTracker.Entries().Any(e => e.Entity is Person or Relationship
-                && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) == true)
-            _changes.Writer.TryWrite(true);
+        var changed = context?.ChangeTracker.Entries().Where(e => e.Entity is Person or Relationship
+                && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        if (changed is not { Count: > 0 }) return;
+        Interlocked.Add(ref _peopleAdded, changed.Count(e => e.Entity is Person && e.State == EntityState.Added));
+        Interlocked.Exchange(ref _last, _time.GetTimestamp());
+        Interlocked.Increment(ref _count);
+        _changes.Writer.TryWrite(true);
     }
 }
 
@@ -93,14 +104,15 @@ public sealed class LayoutWarmer(
             logger.LogWarning(ex, "Could not work out the tree layout ahead of time");
         }
     }
+}
 
-    private sealed record BackgroundViewer(Guid? Family) : ICurrentUserService
-    {
-        public Guid? UserId => null;
-        public Guid? FamilyId => Family;
-        public string? Email => null;
-        public bool IsSuperUser => Family is null;
-        public bool IsAdmin => false;
-        public bool IsEditor => false;
-    }
+/// <summary>Whose tree background work reads: a family's members', or everything, as the super-user.</summary>
+internal sealed record BackgroundViewer(Guid? Family) : ICurrentUserService
+{
+    public Guid? UserId => null;
+    public Guid? FamilyId => Family;
+    public string? Email => null;
+    public bool IsSuperUser => Family is null;
+    public bool IsAdmin => false;
+    public bool IsEditor => false;
 }

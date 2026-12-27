@@ -26,6 +26,9 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject TreeContextService TreeContext
 @inject LayoutEngineSelector LayoutSelector
+@inject LayoutImprover LayoutImprover
+@inject ISavedLayoutService SavedLayouts
+@inject IConfiguration Configuration
 @inject UserManager<AppUser> UserManager
 
 <PageTitle>ArborKin</PageTitle>
@@ -219,6 +222,7 @@ else
         StateHasChanged();
         await Task.Delay(600); // as long as .ft-loading-surface--leaving takes
         _coverGone = true;
+        await OfferBetterLayoutAsync();
     }
 
     private bool _loading = true;
@@ -501,7 +505,13 @@ else
         if (firstRender)
         {
             LayoutSelector.Changed += OnLayoutEngineChanged;
-            try { LayoutSelector.TrySelect(await JS.InvokeAsync<string?>("localStorage.getItem", LayoutEngineStorageKey)); }
+            LayoutImprover.FoundBetter += OnBetterLayoutFound;
+            try
+            {
+                var key = await JS.InvokeAsync<string?>("localStorage.getItem", LayoutEngineStorageKey);
+                if (key == LayoutEngineSelector.KeptKey) await UseKeptLayoutAsync();
+                else LayoutSelector.TrySelect(key);
+            }
             catch { }
         }
 
@@ -618,6 +628,7 @@ else
     {
         TreeContext.OnCenterTreeRequested -= OnCenterTreeFromAppBar;
         LayoutSelector.Changed -= OnLayoutEngineChanged;
+        LayoutImprover.FoundBetter -= OnBetterLayoutFound;
         TreeContext.OnZoomInRequested -= OnZoomInFromPanel;
         TreeContext.OnZoomOutRequested -= OnZoomOutFromPanel;
         TreeContext.OnResetViewRequested -= OnResetViewFromPanel;
@@ -690,6 +701,48 @@ else
         try { await JS.InvokeVoidAsync("localStorage.setItem", LayoutEngineStorageKey, LayoutSelector.Current.Key); }
         catch { }
     });
+
+    // ── A better drawing, found in the background ─────────────────────────────
+    private const string KeptLayoutStorageKey = "ft-kept-layout";       // the one this browser uses
+    private const string LayoutOfferStorageKey = "ft-layout-offer";     // the last one it was asked about
+    private bool _offeringLayout;
+
+    private async Task UseKeptLayoutAsync()
+    {
+        var chosen = await JS.InvokeAsync<string?>("localStorage.getItem", KeptLayoutStorageKey);
+        var layout = Guid.TryParse(chosen, out var id) ? (await SavedLayouts.GetAsync(id)).Data : null;
+        layout ??= (await SavedLayouts.GetLatestAsync()).Data; // only the newest few are kept
+        if (layout is not null) LayoutSelector.UseKept(layout);
+    }
+
+    private void OnBetterLayoutFound() => _ = InvokeAsync(OfferBetterLayoutAsync);
+
+    // Asked once per drawing found, and only over the bare tree: not while someone is reading
+    // about a person, following a path or being introduced to the family.
+    private async Task OfferBetterLayoutAsync()
+    {
+        var everyone = string.Equals(Configuration["Layout:OfferBetter"], "Everyone", StringComparison.OrdinalIgnoreCase);
+        if (_offeringLayout || !_coverGone || _linkingOpen || _detailPerson is not null || _path.Count > 0
+            || _currentUserIsUnlinked || !(everyone || LayoutSelector.IsSuperUser)) return;
+        _offeringLayout = true;
+        try
+        {
+            if ((await SavedLayouts.GetLatestAsync()).Data is not { } layout || layout.Id == LayoutSelector.KeptId) return;
+            // Found before a lot of people were added: tonight's look will do better.
+            if (_people.Count(p => !layout.Places.ContainsKey(p.Id)) >= LayoutImprover.ManyAdded) return;
+            if (await JS.InvokeAsync<string?>("localStorage.getItem", LayoutOfferStorageKey) == layout.Id.ToString()) return;
+
+            var dialog = await DialogService.ShowAsync<BetterLayoutDialog>(null, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+            var answer = await dialog.Result;
+            await JS.InvokeVoidAsync("localStorage.setItem", LayoutOfferStorageKey, layout.Id.ToString());
+            if (answer?.Data is not true) return;
+            await JS.InvokeVoidAsync("localStorage.setItem", KeptLayoutStorageKey, layout.Id.ToString());
+            LayoutSelector.UseKept(layout);
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+        finally { _offeringLayout = false; }
+    }
 
     // Saves focus to DB (if authenticated) and localStorage.
     private async Task PersistFocusAsync(Guid? personId)

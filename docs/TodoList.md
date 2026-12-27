@@ -13,8 +13,13 @@ Details and scores: ADR 004, "Large trees".
 - [x] Scoring one drawing made faster, with identical results.
 - [x] Made-up 156-person family in the repo (`large-three-families`), with ratchet limits and a regression test.
 - [ ] Look at it as "Newest" in the super-user's picker once the tree has more than 80 people, then cut v6.
-- [ ] Before the family gets v6: the search takes several times as long as v5's and visitors wait for it.
-      Show the previous drawing until the new one is ready.
+- [x] Better drawings are looked for in the background and offered, so nobody waits for the long search
+      (branch `feat/overnight-layout`, ADR 004, "Looking for a better drawing overnight").
+- [ ] Try it as the super-user on the live site: time the search there and check that pages stay quick
+      (Admin, Dashboard, "Look for a better layout now"). Check that "Always On" is set on the App
+      Service, or the site sleeps at night and never looks.
+- [ ] Then offer it to the family: `Layout__OfferBetter=Everyone`.
+- [ ] A phone has no layout picker, so someone who says yes there can't switch back.
 - [ ] Confirm the unclear entries in the document before any import.
 
 ---

@@ -30,6 +30,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LifeEventPerson> LifeEventPeople => Set<LifeEventPerson>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
     public DbSet<StoryInvitePerson> StoryInvitePeople => Set<StoryInvitePerson>();
+    public DbSet<SavedLayout> SavedLayouts => Set<SavedLayout>();
     public DbSet<Problem> Problems => Set<Problem>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
 
@@ -369,6 +370,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         // ── PLACEMENT REQUEST ────────────────────────────────────────────────
+        modelBuilder.Entity<SavedLayout>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.HasOne<Family>().WithMany().HasForeignKey(l => l.FamilyId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(l => new { l.FamilyId, l.CreatedAt });
+        });
+
         modelBuilder.Entity<PlacementRequest>(e =>
         {
             e.HasKey(r => r.Id);

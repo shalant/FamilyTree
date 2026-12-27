@@ -605,6 +605,42 @@ public class CrossTenantMatrixTests
         json.Should().NotContain("private bio");
     }
 
+    // ── SavedLayoutService (2026-12-27) ─────────────────────────────────────────
+
+    private static SavedLayoutService SavedLayoutSvc(World w, ICurrentUserService u) =>
+        new(w.Db, u, NullLogger<SavedLayoutService>.Instance);
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task SavedLayout_AnotherFamilysAndTheSuperUsers_AreNotSeen(Caller c)
+    {
+        var w = await SeedAsync();
+        var places = new Dictionary<Guid, double> { [w.B1] = 1 };
+        var theirs = (await SavedLayoutSvc(w, w.MemberB).SaveAsync(places, 1, 2)).Data;
+        var superUsers = (await SavedLayoutSvc(w, w.SuperUser).SaveAsync(places, 1, 2)).Data;
+
+        var svc = SavedLayoutSvc(w, w.As(c));
+        (await svc.GetLatestAsync()).Data.Should().BeNull();
+        (await svc.GetAsync(theirs)).Data.Should().BeNull();
+        (await svc.GetAsync(superUsers)).Data.Should().BeNull();
+
+        // Saving their own leaves the others' alone.
+        for (var i = 0; i < SavedLayoutService.KeptPerTree + 3; i++) await svc.SaveAsync(places, 1, 2);
+        (await SavedLayoutSvc(w, w.MemberB).GetAsync(theirs)).Data!.Places.Should().ContainKey(w.B1);
+        (await SavedLayoutSvc(w, w.SuperUser).GetLatestAsync()).Data!.Id.Should().Be(superUsers);
+        await using var ctx = w.Db.CreateDbContext();
+        (await ctx.SavedLayouts.CountAsync(l => l.FamilyId == w.FamilyA)).Should().Be(SavedLayoutService.KeptPerTree);
+    }
+
+    [Fact]
+    public async Task SavedLayout_AnAccountWithNoFamily_GetsNothing_NotTheSuperUsers()
+    {
+        var w = await SeedAsync();
+        await SavedLayoutSvc(w, w.SuperUser).SaveAsync(new Dictionary<Guid, double> { [w.B1] = 1 }, 1, 2);
+        var svc = SavedLayoutSvc(w, new FakeCurrentUserService { UserId = w.UserA });
+        (await svc.GetLatestAsync()).Data.Should().BeNull();
+        (await svc.SaveAsync(new Dictionary<Guid, double>(), 1, 2)).Success.Should().BeFalse();
+    }
+
     // ── DashboardService ────────────────────────────────────────────────────────
     // Until 2026-11-24 every Admin saw site-wide counts and the latest audit entries of every family.
 
