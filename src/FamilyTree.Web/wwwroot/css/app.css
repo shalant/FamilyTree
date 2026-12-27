@@ -2417,8 +2417,6 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
    tab styling (centered, fixed-width-100%) is built for a horizontal strip —
    left-align the icon+label and give the rail a fixed column width instead of
    stretching to fill whatever space MudTabs hands it. */
-.ft-admin-tabs .mud-tabs-tabbar { width: 200px; flex-shrink: 0; }
-.ft-admin-tabs .mud-tab { justify-content: flex-start; text-align: left; }
 .ft-admin-nav-row { cursor: pointer; border-radius: 8px; transition: background-color 0.1s; }
 .ft-admin-nav-row:hover { background: var(--ft-green-50); }
 
@@ -2526,10 +2524,6 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
        mobile width rather than introducing a second off-canvas drawer pattern
        alongside the main AppBar's hamburger — this is the same layout the page
        already used (and still works) before the desktop rail was added. */
-    .ft-admin-tabs .mud-tabs-vertical { flex-direction: column !important; }
-    .ft-admin-tabs .mud-tabs-tabbar { width: 100% !important; }
-    .ft-admin-tabs .mud-tabs-tabbar-inner { flex-direction: row !important; }
-    .ft-admin-tabs .mud-tab { justify-content: center; text-align: center; }
 
     /* ── Auth pages/overlay (Login, Register, Forgot/Reset password, Story respond) ──
        Vertical centering via .intro-glass's `margin: auto 0` works well on desktop,
@@ -2849,10 +2843,6 @@ body:has(.ft-person-form) { overflow: visible; }
     background: var(--ft-surface);
     border-top: 1px solid var(--ft-line-border);
     box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08);
-}
-@media (max-width: 600px) {
-    /* Two pickers side by side don't fit a phone. */
-    .ft-person-form .ft-relationships-grid { grid-template-columns: 1fr !important; }
 }
 
 /* ── Canvas polish (2026-11-17) ────────────────────────────────────────────── */
@@ -3578,3 +3568,115 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-album-note { margin: 40px 0 0; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
 /* A link to this section stops below the fixed top bar. */
 #made-by { scroll-margin-top: 80px; }
+
+/* ── The page is the hill (Add / Edit person and Admin, 2026-12-27) ────────── */
+:root {
+    --ft-hill-pine: #205446;
+    --ft-hill-teal: #2f6b5a;
+    --ft-paper-wood: #d9572b;
+    --ft-paper-gold: #e0a93b;
+    --ft-paper-sage: #8db26b;
+    --ft-paper-orange: #c97b3a;
+    --ft-paper-teal: #5f9e78;
+    --ft-paper-cream: #f3d27a;
+    --ft-paper-clay: #d58a4b;
+}
+[data-theme="dark"] {
+    --ft-hill-pine: #16352c;
+    --ft-hill-teal: #21493e;
+}
+.ft-form-page--hill, [data-theme="dark"] .ft-form-page--hill { background: var(--ft-surface); }
+.ft-hill-column { max-width: 960px; margin: 0 auto; padding: 24px 20px 0; }
+
+.ft-pagehill { position: relative; overflow: hidden; height: 330px; background: var(--ft-hill-pine); }
+.ft-pagehill__back, .ft-pagehill__front { position: absolute; left: 0; bottom: -1px; width: 100%; }
+.ft-pagehill__back { height: 170px; fill: var(--ft-hill-teal); }
+.ft-pagehill__front { height: 110px; fill: var(--ft-surface); }
+.ft-pagehill__tree {
+    position: absolute;
+    right: max(16px, calc(50% - 560px));
+    bottom: 14px;
+    width: 290px;
+    height: 290px;
+}
+.ft-pagehill__wood { fill: none; stroke: var(--ft-paper-wood); stroke-linecap: round; }
+.ft-pagehill__words { position: relative; max-width: 960px; margin: 0 auto; padding: 48px 20px 0; color: #fff; }
+.ft-pagehill__title {
+    max-width: 560px;
+    margin: 0;
+    font: 600 clamp(32px, 6vw, 48px)/1.1 var(--ft-font-display);
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+/* Routes moves focus to the h1 for screen readers; a heading isn't a control, so no box round it. */
+.ft-pagehill__title:focus,
+.ft-pagehill__title:focus-visible { outline: none !important; }
+.ft-pagehill__subtitle { margin: 8px 0 0; font-size: 18px; color: #e4ecd9; }
+
+.ft-pagehill__leaves { position: absolute; inset: 0; pointer-events: none; }
+.ft-pagehill__leaf {
+    --size: 46px;
+    position: absolute;
+    left: var(--x);
+    bottom: var(--y);
+    display: grid;
+    place-items: center;
+    width: var(--size);
+    height: var(--size);
+    margin-left: calc(var(--size) / -2);
+    border-radius: 50% 9% 50% 9%;
+    font-size: calc(var(--size) * 0.33);
+    font-weight: 600;
+    background: var(--leaf);
+    color: #1c2b12;
+}
+.ft-pagehill__leaf--self { --size: 88px; }
+.ft-pagehill__leaf--partner { --size: 54px; }
+.ft-pagehill__leaf--small { --size: 38px; }
+.ft-pagehill__leaf--gold { --leaf: var(--ft-paper-gold); }
+.ft-pagehill__leaf--sage { --leaf: var(--ft-paper-sage); }
+.ft-pagehill__leaf--orange { --leaf: var(--ft-paper-wood); }
+.ft-pagehill__leaf--teal { --leaf: var(--ft-paper-teal); }
+.ft-pagehill__leaf--cream { --leaf: var(--ft-paper-cream); }
+.ft-pagehill__leaf--clay { --leaf: var(--ft-paper-clay); }
+.ft-leaf-fill--gold { fill: var(--ft-paper-gold); }
+.ft-leaf-fill--sage { fill: var(--ft-paper-sage); }
+.ft-leaf-fill--orange { fill: var(--ft-paper-orange); }
+.ft-leaf-fill--teal { fill: var(--ft-paper-teal); }
+.ft-leaf-fill--cream { fill: var(--ft-paper-cream); }
+
+/* The form on the plain page under the hill. */
+.ft-person-form { display: flex; flex-direction: column; gap: 30px; font-family: var(--ft-font-body); }
+.ft-form-heading { margin: 0 0 12px; font: 600 23px/1.2 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-form-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 30px 44px; align-items: start; }
+.ft-form-columns > div { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+.ft-relationships-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 16px; }
+
+@media (max-width: 600px) {
+    .ft-pagehill { height: 310px; }
+    .ft-pagehill__words { padding-top: 28px; }
+    .ft-pagehill__title, .ft-pagehill__subtitle { max-width: 68%; }
+    .ft-pagehill__tree { width: 150px; height: 150px; right: -28px; bottom: 76px; }
+    .ft-pagehill__leaf { --size: 32px; left: var(--mx); bottom: var(--my); }
+    .ft-pagehill__leaf--self { --size: 60px; }
+    .ft-pagehill__leaf--partner { --size: 38px; }
+    .ft-pagehill__leaf--small { --size: 28px; }
+}
+.ft-hill-column--wide { max-width: 1100px; }
+.ft-waiting-items { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-bottom: 24px; }
+.ft-waiting-item {
+    flex: 1 1 240px;
+    display: flex;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.ft-waiting-item__leaf { flex: none; width: 18px; height: 18px; margin-top: 6px; border-radius: 50% 9% 50% 9%; background: var(--leaf); }
+.ft-waiting-item__title { display: block; font: 600 22px/1.25 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-waiting-item__note { display: block; font-size: 14px; color: var(--ft-text-secondary); }

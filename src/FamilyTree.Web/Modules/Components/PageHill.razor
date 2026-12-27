@@ -1,0 +1,71 @@
+@using System.Globalization
+
+@* The top of "the page is the hill" pages (mock-up look 17): dark green with the cut-paper tree, its
+   lower edge one curve that is also the edge of the page, with leaves standing on it. *@
+<header class="ft-pagehill">
+    <svg class="ft-pagehill__back" aria-hidden="true" viewBox="0 0 1000 110" preserveAspectRatio="none">
+        <path d="M0 70C160 20 330 24 520 62 700 96 830 10 1000 34V110H0Z" />
+    </svg>
+    <svg class="ft-pagehill__tree" aria-hidden="true" viewBox="0 0 300 300">
+        <g class="ft-pagehill__wood">
+            <path stroke-width="16" d="M150 308C153 250 146 200 150 120" />
+            <path stroke-width="8" d="M150 215C120 190 80 190 56 180M150 205C185 180 220 186 246 180M150 165C120 140 90 130 62 122M150 160C180 135 210 128 240 118M150 130C140 105 120 90 104 76M150 130C160 105 180 90 200 74" />
+        </g>
+        @foreach (var (x, y, size, turn, tone) in TreeLeaves)
+        {
+            <path class="ft-leaf-fill--@tone" transform="translate(@x @y) rotate(@turn) scale(@size)"
+                  d="M0-60C34-34 34 26 0 60-34 26-34-34 0-60Z" />
+        }
+    </svg>
+    <svg class="ft-pagehill__front" aria-hidden="true" viewBox="0 0 1000 110" preserveAspectRatio="none">
+        <path d="@Curve" />
+    </svg>
+    @* Decorative: the same people are named in the form and the same counts in the page below. *@
+    <div class="ft-pagehill__leaves" aria-hidden="true">
+        @foreach (var leaf in Leaves)
+        {
+            <span class="ft-pagehill__leaf ft-pagehill__leaf--@leaf.Tone @(leaf.Size)" style="@Place(leaf.X)">@leaf.Text</span>
+        }
+    </div>
+    <div class="ft-pagehill__words">
+        <h1 class="ft-pagehill__title">@Title</h1>
+        @if (!string.IsNullOrEmpty(Subtitle))
+        {
+            <p class="ft-pagehill__subtitle">@Subtitle</p>
+        }
+        @ChildContent
+    </div>
+</header>
+
+@code {
+    /// <summary>X is how far across the curve the leaf stands, 0 to 1. Size is a CSS class or empty.</summary>
+    public record Leaf(double X, string Tone, string Text = "", string Size = "");
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public IReadOnlyList<Leaf> Leaves { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Height of the curve at x, in the 110-high box it is drawn in.
+    private static double Height(double x) => 70 + 20 * Math.Sin(x * 7.2 + .4) + 8 * Math.Sin(x * 15 + 1);
+
+    private static readonly string Curve = "M" + string.Join(" L", Enumerable.Range(0, 101)
+        .Select(i => string.Create(CultureInfo.InvariantCulture, $"{i * 10} {Height(i / 100.0):0.0}"))) + " L1000 111 L0 111Z";
+
+    // A phone is too narrow for the desktop spacing, so there the leaves spread over the whole width;
+    // each gets the curve's height at both places.
+    private static string Place(double x)
+    {
+        var phone = Math.Clamp((x - .36) * 1.9, .03, .93);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"--x:{x * 100:0.0}%; --y:{110 - Height(x) - 3:0}px; --mx:{phone * 100:0.0}%; --my:{110 - Height(phone) - 3:0}px");
+    }
+
+    // Strings, so a decimal size never follows the server's culture into the SVG.
+    private static readonly (string X, string Y, string Size, string Turn, string Tone)[] TreeLeaves =
+    [
+        ("150", "42", "1", "0", "gold"), ("98", "66", ".95", "-32", "sage"), ("206", "62", ".95", "30", "orange"),
+        ("48", "118", ".9", "-68", "gold"), ("256", "116", ".9", "66", "teal"), ("104", "140", ".75", "-55", "teal"),
+        ("200", "140", ".75", "52", "cream"), ("44", "182", ".75", "-104", "orange"), ("258", "182", ".75", "104", "sage"),
+    ];
+}

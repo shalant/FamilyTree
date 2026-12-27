@@ -20,7 +20,7 @@ else
     </div>
 
     @* ── Stat cards ────────────────────────────────────────────── *@
-    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:16px; margin-bottom:28px;">
 
         <div class="ft-admin-stat" style="padding:18px 20px; border-radius:10px;
             background:var(--ft-surface-card);" @onclick='() => NavManager.NavigateTo("/admin", forceLoad: true)'>
@@ -102,7 +102,7 @@ else
     </div>
 
     @* ── Two-column body ───────────────────────────────────────── *@
-    <div style="display:grid; grid-template-columns:2fr 1fr; gap:20px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px;">
 
         @* Recent activity *@
         <MudPaper Elevation="0" Class="pa-4"
