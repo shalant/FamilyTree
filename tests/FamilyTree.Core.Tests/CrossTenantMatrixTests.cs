@@ -641,6 +641,24 @@ public class CrossTenantMatrixTests
         (await svc.SaveAsync(new Dictionary<Guid, double>(), 1, 2)).Success.Should().BeFalse();
     }
 
+    // ── FamilyFileImportService (2026-12-27) ────────────────────────────────────
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task FamilyFileImport_IsSuperUserOnly(Caller c)
+    {
+        var w = await SeedAsync();
+        var svc = new FamilyFileImportService(w.Db, w.As(c), new FakeAuditLogService(), NullLoggerFactory.Instance);
+        const string file = """{"people":[{"id":"00000000-0000-0000-0000-000000000001","firstName":"A","lastName":"B"}],"relationships":[]}""";
+
+        (await svc.GetTargetsAsync()).Success.Should().BeFalse();
+        (await svc.PreviewAsync(file, w.FamilyB, false)).Success.Should().BeFalse();
+        (await svc.ApplyAsync(file, w.FamilyB, false)).Success.Should().BeFalse();
+        (await svc.UndoAsync(new([w.B1], [w.RelB], []))).Success.Should().BeFalse();
+        await using var ctx = w.Db.CreateDbContext();
+        (await ctx.People.AnyAsync(p => p.Id == w.B1)).Should().BeTrue();
+        (await ctx.Relationships.AnyAsync(r => r.Id == w.RelB)).Should().BeTrue();
+    }
+
     // ── DashboardService ────────────────────────────────────────────────────────
     // Until 2026-11-24 every Admin saw site-wide counts and the latest audit entries of every family.
 

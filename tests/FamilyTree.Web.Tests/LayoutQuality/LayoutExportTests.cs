@@ -60,6 +60,7 @@ public class LayoutExportTests : ComponentTestBase
         Services.AddSingleton<ILayoutExportService>(new Export());
         JSInterop.Mode = JSRuntimeMode.Loose;
 
+        RenderComponent<MudBlazor.MudPopoverProvider>(); // the import panel has a dropdown
         var cut = RenderComponent<DashboardTab>();
         cut.WaitForElement(".ft-admin-dashboard-scope");
         cut.FindAll("button.ft-layout-export").Should().HaveCount(superUser ? 1 : 0);
@@ -77,6 +78,7 @@ public class LayoutExportTests : ComponentTestBase
     {
         Services.AddSingleton<IDashboardService>(new Stats(superUser));
         Services.AddSingleton<ILayoutExportService>(new Export());
+        RenderComponent<MudBlazor.MudPopoverProvider>(); // the import panel has a dropdown
         var cut = RenderComponent<DashboardTab>();
         cut.WaitForElement(".ft-admin-dashboard-scope");
         cut.FindAll("button.ft-layout-look").Should().HaveCount(superUser ? 1 : 0);
@@ -85,6 +87,42 @@ public class LayoutExportTests : ComponentTestBase
         await ClickAsync(cut.Find("button.ft-layout-look"));
 
         Services.GetRequiredService<LayoutImprover>().Decide().Should().Be(LayoutImprover.Why.Asked);
+    }
+
+    [Fact]
+    public async Task ImportingAFile_ShowsWhatItWouldDo_AndAddsOnlyWhenAsked()
+    {
+        var import = new Import();
+        Services.AddSingleton<IDashboardService>(new Stats(true));
+        Services.AddSingleton<ILayoutExportService>(new Export());
+        Services.AddSingleton<IFamilyFileImportService>(import);
+        RenderComponent<MudBlazor.MudPopoverProvider>(); // the import panel has a dropdown
+        var cut = RenderComponent<DashboardTab>();
+        cut.WaitForElement(".ft-family-import");
+
+        cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>()
+            .UploadFiles(InputFileContent.CreateFromText("{}", "family.json"));
+
+        cut.WaitForElement(".ft-import-preview").TextContent.Should().Contain("Cyril Page");
+        import.Applied.Should().Be(0);
+        await ClickAsync(cut.Find("button.ft-import-apply"));
+        import.Applied.Should().Be(1);
+        cut.WaitForElement(".ft-import-result").TextContent.Should().Contain("Added 1 people");
+    }
+
+    private sealed class Import : IFamilyFileImportService
+    {
+        public int Applied;
+        public Task<ServiceResponse<List<ImportTarget>>> GetTargetsAsync(CancellationToken ct = default) =>
+            Task.FromResult(ServiceResponse<List<ImportTarget>>.Ok([]));
+        public Task<ServiceResponse<FileImportPreview>> PreviewAsync(string json, Guid? familyId, bool includeUnconfirmed, CancellationToken ct = default) =>
+            Task.FromResult(ServiceResponse<FileImportPreview>.Ok(new(["Cyril Page"], [], 0, 0, [], [])));
+        public Task<ServiceResponse<FileImportResult>> ApplyAsync(string json, Guid? familyId, bool includeUnconfirmed, CancellationToken ct = default)
+        {
+            Applied++;
+            return Task.FromResult(ServiceResponse<FileImportResult>.Ok(new([Guid.NewGuid()], [], [])));
+        }
+        public Task<ServiceResponse> UndoAsync(FileImportResult added, CancellationToken ct = default) => Task.FromResult(ServiceResponse.Ok());
     }
 
     private sealed class Export : ILayoutExportService

@@ -50,6 +50,8 @@ public abstract class ComponentTestBase : TestContext
         Services.AddSingleton<TreeChangeSignal>();
         Services.AddSingleton<SiteActivity>();
         Services.AddSingleton<LayoutImprover>();
+        Services.AddSingleton<FamilyTree.Core.Services.IFamilyFileImportService>(new FamilyTree.Core.Services.FamilyFileImportService(
+            null!, CurrentUser, null!, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)); // refuses all but the super-user before touching the database
 
         // Mock StoryInviteService
         //Services.AddSingleton<IStoryInviteService, FakeStoryInviteService>();
