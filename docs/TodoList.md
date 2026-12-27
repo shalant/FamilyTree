@@ -2,6 +2,23 @@
 
 ---
 
+## Layout v6 for large trees (2026-12-27, branch `feat/layout-v6-large-trees`)
+
+Goal: a relative's 89-person document joined to the live tree (150 people) drawn as well as possible.
+Details and scores: ADR 004, "Large trees".
+
+- [x] Private test files built from the document (gitignored), alone and joined to the live tree.
+- [x] Second search above 80 people that moves whole branches. 150 people: 8 crossings to 5, strangers
+      between siblings 9 to 0. 80 people and under: unchanged.
+- [x] Scoring one drawing made faster, with identical results.
+- [x] Made-up 156-person family in the repo (`large-three-families`), with ratchet limits and a regression test.
+- [ ] Look at it as "Newest" in the super-user's picker once the tree has more than 80 people, then cut v6.
+- [ ] Before the family gets v6: the search takes several times as long as v5's and visitors wait for it.
+      Show the previous drawing until the new one is ready.
+- [ ] Confirm the unclear entries in the document before any import.
+
+---
+
 ## Export the tree from Admin (2026-12-27, branch `feat/export-tree-for-layout`, asked by the user)
 
 - [x] Admin > Dashboard has "Export tree for layout testing" for the super-user: their own family as a

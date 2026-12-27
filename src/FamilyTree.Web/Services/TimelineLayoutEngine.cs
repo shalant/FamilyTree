@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using FamilyTree.Shared.DTOs;
 using FamilyTree.Shared.DTOs.Person;
 using static FamilyTree.Web.Services.FamilyTreeLayoutEngine;
@@ -67,6 +68,13 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int SearchTries = 1500;  // drawings scored per starting order, at most
     private const double MinGain = 5;      // a change must make the drawing at least this much better
     private const double ClearlyBetter = 50; // how much the second starting order must win by
+    // Above this many people v5's search leaves a clearly worse drawing than need be (17,469 against
+    // about 11,000 at 150 people); below it, it was within 4% of anything a far longer search found.
+    private const int LargeTree = 80;
+    private const int LargeRounds = 4;
+    private const int LargeTries = 4000;     // drawings tried per round
+    private const double Wander = 300;       // how much worse a step may be, at the start of a round
+    private const double MuchBetter = 0.95;  // otherwise v5's drawing stays, so people don't move for little
     private const int RelaxIterations = 60;
     private const int PolishIterations = 150;
 
@@ -271,17 +279,32 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             return count;
         }
 
-        private double Alone(int u, double y)
+        private double Alone(int u, double y, List<int> near)
         {
             double cost = 0;
-            for (var n = 0; n < _nx.Length; n++)
+            foreach (var n in near)
             {
-                if (_nx[n] + _nr[n] + _nw[n] <= _left[u] || _nx[n] - _nr[n] - _nw[n] >= _right[u]) continue;
                 var dy = y - _ny[n];
                 if (Math.Abs(dy) < _nr[n] + 4 && _nx[n] > _left[u] - _nr[n] && _nx[n] < _right[u] + _nr[n]) cost += 3;
                 else if (dy > _nr[n] + 3 && dy < _nr[n] + 34 && _nx[n] + _nw[n] > _left[u] && _nx[n] - _nw[n] < _right[u]) cost += 2;
             }
             return cost;
+        }
+
+        // The people and other families that a bar could touch at any of its heights.
+        private readonly List<int>[] _people = [.. Enumerable.Range(0, units).Select(_ => new List<int>())],
+            _others = [.. Enumerable.Range(0, units).Select(_ => new List<int>())];
+
+        private void FindNear(int u)
+        {
+            _people[u].Clear();
+            _others[u].Clear();
+            var (high, low) = (_base[u] - (Levels - 1) * Step, _base[u]);
+            for (var n = 0; n < _nx.Length; n++)
+                if (_nx[n] + _nr[n] + _nw[n] > _left[u] && _nx[n] - _nr[n] - _nw[n] < _right[u]
+                    && _ny[n] + _nr[n] + 34 > high && _ny[n] - _nr[n] - 4 < low) _people[u].Add(n);
+            for (var v = 0; v < _n; v++)
+                if (v != u && _right[u] >= _left[v] - 1 && _right[v] >= _left[u] - 1) _others[u].Add(v);
         }
 
         public void Route()
@@ -294,6 +317,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 var c = (_right[b] - _left[b]).CompareTo(_right[a] - _left[a]);
                 return c != 0 ? c : a.CompareTo(b);
             });
+            foreach (var u in order) if (HasBar(u)) FindNear(u);
             for (var round = 0; round < 3; round++)
             {
                 var moved = false;
@@ -305,9 +329,12 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                     {
                         var y = _base[u] - level * Step;
                         if (level > 0 && y < _top[u] + Step) break;
-                        var cost = level * 0.05 + Alone(u, y);
-                        for (var v = 0; v < _n && cost < bestCost; v++)
-                            if (v != u) cost += Pair(u, y, v, BarY[v]);
+                        var cost = level * 0.05 + Alone(u, y, _people[u]);
+                        foreach (var v in _others[u])
+                        {
+                            if (cost >= bestCost) break;
+                            cost += Pair(u, y, v, BarY[v]);
+                        }
                         if (cost < bestCost - 1e-9) (best, bestCost) = (y, cost);
                         if (level == 0 && cost == 0) break;
                     }
@@ -399,18 +426,27 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             return lineY <= bottom + 5 ? lineY : bottom;
         }
 
-        public double Cost(double[] x)
+        // Gives up as soon as the drawing is certain to score worse than `limit`, before the
+        // slow part (routing the bars and comparing every line), and returns what it has so far.
+        public double Cost(double[] x, double limit)
         {
             _flat.Clear();
             _upright.Clear();
             _router.Reset();
             for (var i = 0; i < _comp.Length; i++) _router.SetNode(i, x[_comp[i]], _y[_comp[i]], _size[_comp[i]], _name[_comp[i]]);
-            return Families(x) + Links(x) + Lines() + People(x) + Siblings(x);
+            var families = PlaceFamilies(x);
+            var siblings = Siblings(x);
+            if (families + siblings + Length * _barLength > limit) return families + siblings + Length * _barLength;
+            DrawFamilies(x);
+            return families + Links(x) + Lines() + People(x) + siblings;
         }
 
-        private double Families(double[] x)
+        private double _barLength;
+
+        private double PlaceFamilies(double[] x)
         {
             double cost = 0;
+            _barLength = 0;
             for (var u = 0; u < _units.Count; u++)
             {
                 var (a, b, kids) = _units[u];
@@ -438,9 +474,20 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                     bar = Math.Min(bar, _dropY[u][k] - 18);
                     kidSum += x[kids[k]];
                 }
-                if (kids.Length > 0) cost += OffCentre * Math.Abs(kidSum / kids.Length - stemX);
+                if (kids.Length > 0)
+                {
+                    cost += OffCentre * Math.Abs(kidSum / kids.Length - stemX);
+                    var (l, r) = (stemX, stemX);
+                    foreach (var at in _dropX[u]) (l, r) = (Math.Min(l, at), Math.Max(r, at));
+                    _barLength += r - l;
+                }
                 _router.AddUnit(stemX, Math.Min(top, bar), bar, _dropX[u], _dropY[u]);
             }
+            return cost;
+        }
+
+        private void DrawFamilies(double[] x)
+        {
             _router.Route();
             for (var u = 0; u < _units.Count; u++)
             {
@@ -457,7 +504,6 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 }
                 if (r - l > 1) Flat(u, l, r, bar);
             }
-            return cost;
         }
 
         private double Links(double[] x)
@@ -480,30 +526,50 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         {
             double cost = 0;
             var family = _units.Count; // sibling links have later owners; they get their own router
-            foreach (var f in _flat)
+            // Sorted, so each line is compared only with those near it.
+            _flat.Sort((a, b) => a.Y1.CompareTo(b.Y1));
+            _upright.Sort((a, b) => a.X1.CompareTo(b.X1));
+            var flat = CollectionsMarshal.AsSpan(_flat);
+            var upright = CollectionsMarshal.AsSpan(_upright);
+            for (var i = 0; i < flat.Length; i++)
             {
+                ref var f = ref flat[i];
                 cost += Length * (f.X2 - f.X1);
-                foreach (var v in _upright)
-                    if (v.Owner != f.Owner && v.X1 > f.X1 + 0.01 && v.X1 < f.X2 - 0.01 && v.Y1 < f.Y1 - 0.01 && v.Y2 > f.Y1 + 0.01) cost += Crossing;
-            }
-            for (var i = 0; i < _flat.Count; i++)
-                for (var j = i + 1; j < _flat.Count; j++)
+                for (var k = FirstFrom(upright, f.X1); k < upright.Length && upright[k].X1 < f.X2 - 0.01; k++)
                 {
-                    var (a, b) = (_flat[i], _flat[j]);
-                    if (a.Owner != b.Owner && a.Owner < family && b.Owner < family && Math.Abs(a.Y1 - b.Y1) < 5
-                        && Math.Min(a.X2, b.X2) - Math.Max(a.X1, b.X1) > 2) cost += Merged;
+                    ref var v = ref upright[k];
+                    if (v.Owner != f.Owner && v.X1 > f.X1 + 0.01 && v.Y1 < f.Y1 - 0.01 && v.Y2 > f.Y1 + 0.01) cost += Crossing;
                 }
-            for (var i = 0; i < _upright.Count; i++)
-            {
-                cost += Length * (_upright[i].Y2 - _upright[i].Y1);
-                for (var j = i + 1; j < _upright.Count; j++)
+                if (f.Owner >= family) continue;
+                for (var j = i + 1; j < flat.Length && flat[j].Y1 - f.Y1 < 5; j++)
                 {
-                    var (a, b) = (_upright[i], _upright[j]);
-                    if (a.Owner != b.Owner && a.Owner < family && b.Owner < family && Math.Abs(a.X1 - b.X1) < 5
-                        && Math.Min(a.Y2, b.Y2) - Math.Max(a.Y1, b.Y1) > 2) cost += Merged;
+                    ref var b = ref flat[j];
+                    if (f.Owner != b.Owner && b.Owner < family && Math.Min(f.X2, b.X2) - Math.Max(f.X1, b.X1) > 2) cost += Merged;
+                }
+            }
+            for (var i = 0; i < upright.Length; i++)
+            {
+                ref var a = ref upright[i];
+                cost += Length * (a.Y2 - a.Y1);
+                if (a.Owner >= family) continue;
+                for (var j = i + 1; j < upright.Length && upright[j].X1 - a.X1 < 5; j++)
+                {
+                    ref var b = ref upright[j];
+                    if (a.Owner != b.Owner && b.Owner < family && Math.Min(a.Y2, b.Y2) - Math.Max(a.Y1, b.Y1) > 2) cost += Merged;
                 }
             }
             return cost;
+        }
+
+        private static int FirstFrom(ReadOnlySpan<Seg> sorted, double x)
+        {
+            var (lo, hi) = (0, sorted.Length);
+            while (lo < hi)
+            {
+                var mid = (lo + hi) / 2;
+                if (sorted[mid].X1 < x) lo = mid + 1; else hi = mid;
+            }
+            return lo;
         }
 
         // Lines through people or their names, and the width they take up.
@@ -515,14 +581,18 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 var (px, py, r) = (x[n], _y[n], _size[n] / 2.0);
                 (minX, maxX) = (Math.Min(minX, px), Math.Max(maxX, px));
                 var (nl, nr, nt, nb) = (px - _name[n] / 2 + 1, px + _name[n] / 2 - 1, py + r + 6, py + r + 4 + _labelHeight[n]);
-                foreach (var f in _flat)
+                foreach (ref readonly var f in CollectionsMarshal.AsSpan(_flat))
                 {
+                    if (f.Y1 < py - r) continue;
+                    if (f.Y1 > nb) break; // sorted downwards
                     if (f.X2 < px - 45 || f.X1 > px + 45) continue;
                     if (Math.Abs(f.Y1 - py) < r - 2 && f.X1 < px - r - 5 && f.X2 > px + r + 5) cost += ThroughPerson;
                     else if (f.Y1 > nt && f.Y1 < nb && f.X1 < nr && f.X2 > nl) cost += ThroughName;
                 }
-                foreach (var v in _upright)
+                var upright = CollectionsMarshal.AsSpan(_upright);
+                for (var k = FirstFrom(upright, px - 45); k < upright.Length && upright[k].X1 < px + 45; k++)
                 {
+                    ref var v = ref upright[k];
                     if (Math.Abs(v.X1 - px) >= 45) continue;
                     if (Math.Abs(v.X1 - px) < r - 2 && v.Y1 < py - r - 5 && v.Y2 > py + r + 5) cost += ThroughPerson;
                     else if (v.X1 > nl && v.X1 < nr && v.Y1 < nb && v.Y2 > nt) cost += ThroughName;
@@ -1059,7 +1129,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         else
         {
             var judge = new DrawingJudge(g, comp, y, sizes);
-            rows = OrderLayers(g, comp, blocks, blockOf, years, r => judge.Cost(solver.Solve(r)));
+            rows = OrderLayers(g, comp, blocks, blockOf, years, (r, limit) =>
+            {
+                var at = solver.Solve(r);
+                return (judge.Cost(at, limit), at);
+            });
             if (Arrangements.Count >= ArrangementsKept) Arrangements.Clear();
             Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
         }
@@ -1139,7 +1213,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // sweeps down and up, turning couples so each partner faces their own parents, then try
     // small changes one at a time. `cost` scores the drawing each order would give; the
     // cheapest wins.
-    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, Func<Dictionary<int, List<int>>, double> cost)
+    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, Func<Dictionary<int, List<int>>, double, (double Score, double[] X)> cost)
     {
         var inComp = new HashSet<int>(comp);
         var rows = blocks.Select(b => b.Layer).Distinct().ToDictionary(l => l, _ => new List<int>());
@@ -1378,7 +1452,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             if (!scores.TryGetValue(arrangement, out var score))
             {
                 tries--;
-                scores[arrangement] = score = cost(rows);
+                scores[arrangement] = score = cost(rows, double.MaxValue).Score;
             }
             if (score >= best.Score - MinGain) return false;
             best = Snapshot(score);
@@ -1433,6 +1507,81 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             }
             return false;
         }
+        // Whole branches: everyone reached through one parent-child or sibling link when cutting
+        // it splits the tree, the smaller side. Moving a branch one block at a time makes every
+        // step on the way score worse, so on a 150-person tree the search left a whole family
+        // standing between a wife and her husband's parents (2026-12-27).
+        var links = Enumerable.Range(0, blocks.Count).Select(_ => new HashSet<int>()).ToList();
+        void Link(int a, int b) { if (a != b) { links[a].Add(b); links[b].Add(a); } }
+        for (var b = 0; b < blocks.Count; b++)
+        {
+            foreach (var c in childBlocks[b]) Link(b, c);
+            // Brothers and sisters with a parent here already hang from that parent; linking them to
+            // each other too would leave no branch that a single cut can free.
+            foreach (var m in blocks[b].Members)
+                foreach (var s in g.Siblings[m].Where(s => inComp.Contains(s) && !g.Parents[s].Intersect(g.Parents[m]).Any())) Link(b, blockOf[s]);
+        }
+        var branches = new List<HashSet<int>>();
+        for (var a = 0; a < blocks.Count; a++)
+            foreach (var b in links[a].Where(b => b > a).Order())
+            {
+                var part = new HashSet<int> { a };
+                var stack = new Stack<int>(part);
+                while (stack.Count > 0)
+                {
+                    var at = stack.Pop();
+                    foreach (var n in links[at])
+                        if (!(at == a && n == b) && part.Add(n)) stack.Push(n);
+                }
+                if (part.Contains(b)) continue; // joined some other way too
+                if (part.Count * 2 > blocks.Count) part = [.. Enumerable.Range(0, blocks.Count).Where(n => !part.Contains(n))];
+                if (part.Count > 1) branches.Add(part);
+            }
+        // Lifts a branch out and sets it down at one place across the tree, as it is or turned
+        // round. No place: turned where it stands.
+        void MoveBranch(HashSet<int> branch, bool turn, double? place, double[] centre)
+        {
+            foreach (var l in layers)
+            {
+                var mine = rows[l].Where(branch.Contains).ToList();
+                if (mine.Count == 0) continue;
+                if (turn) mine.Reverse();
+                if (place is null)
+                {
+                    var next = 0;
+                    rows[l] = [.. rows[l].Select(b => branch.Contains(b) ? mine[next++] : b)];
+                }
+                else
+                {
+                    var rest = rows[l].Where(b => !branch.Contains(b)).ToList();
+                    rows[l] = [.. rest.Where(b => centre[b] < place), .. mine, .. rest.Where(b => centre[b] >= place)];
+                }
+            }
+            if (turn) foreach (var b in branch) blocks[b].Members.Reverse();
+            Reindex();
+        }
+
+        // Sets a branch down right beside another one, in every row the two share; in the other rows,
+        // level with that branch's edge.
+        void MoveBeside(HashSet<int> branch, HashSet<int> other, bool turn, bool before, double[] centre)
+        {
+            var edge = other.Where(b => !branch.Contains(b)).Select(b => centre[b]).DefaultIfEmpty(0);
+            var place = before ? edge.Min() : edge.Max();
+            foreach (var l in layers)
+            {
+                var mine = rows[l].Where(branch.Contains).ToList();
+                if (mine.Count == 0) continue;
+                if (turn) mine.Reverse();
+                var rest = rows[l].Where(b => !branch.Contains(b)).ToList();
+                var at = before ? rest.FindIndex(other.Contains) : rest.FindLastIndex(other.Contains) + 1;
+                if (before ? at < 0 : at == 0) at = rest.Count(b => centre[b] < place);
+                rest.InsertRange(at, mine);
+                rows[l] = rest;
+            }
+            if (turn) foreach (var b in branch) blocks[b].Members.Reverse();
+            Reindex();
+        }
+
         void Improve()
         {
             for (var improved = true; improved && tries > 0;)
@@ -1452,6 +1601,66 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 }
             }
         }
+        // A large tree gets a second search (v6, 2026-12-27) that mostly moves whole branches,
+        // because Improve runs out of tries long before it runs out of ideas. It wanders: a change
+        // that scores a little worse is sometimes kept, less and less often, since two families can
+        // need several moves to change places. Several rounds, each from the best so far, did better
+        // than one long one. The random numbers have a fixed seed and the length is counted in
+        // drawings, not seconds, so a family always gets the same tree, on any machine.
+        (double Score, Dictionary<int, List<int>> Rows, List<List<int>> Members) Rearrange((double Score, Dictionary<int, List<int>> Rows, List<List<int>> Members) from)
+        {
+            double[] Centres(double[] x) => [.. blocks.Select(bl => bl.Members.Average(m => x[m]))];
+            var random = new Random(1);
+            var found = from;
+            for (var round = 0; round < LargeRounds; round++)
+            {
+                Load(found);
+                var now = found;
+                var here = Arrangement();
+                var centre = Centres(cost(rows, double.MaxValue).X);
+                for (var draw = 0; draw < LargeTries; draw++)
+                {
+                    Load(now);
+                    var branch = branches[random.Next(branches.Count)];
+                    var kind = random.Next(100);
+                    if (kind < 30)
+                    {
+                        var other = branches[random.Next(branches.Count)];
+                        if (branch.IsSupersetOf(other)) continue;
+                        MoveBeside(branch, other, random.Next(2) == 0, random.Next(2) == 0, centre);
+                    }
+                    else if (kind < 50) MoveBranch(branch, random.Next(2) == 0, centre[random.Next(blocks.Count)] + random.Next(2) - 0.5, centre);
+                    else if (kind < 60) MoveBranch(branch, true, null, centre);
+                    else if (kind < 70) blocks[random.Next(blocks.Count)].Members.Reverse();
+                    else
+                    {
+                        var b = random.Next(blocks.Count);
+                        var row = rows[blocks[b].Layer];
+                        var to = Math.Clamp(row.IndexOf(b) + random.Next(-4, 5), 0, row.Count - 1);
+                        row.Remove(b);
+                        row.Insert(to, b);
+                        Reindex();
+                    }
+                    GlueAll();
+                    if (random.Next(100) < 40)
+                    {
+                        var layer = layers[random.Next(layers.Count)];
+                        if (random.Next(2) == 0) foreach (var l in layers.Where(l => l > layer)) SortBy(l, up: true);
+                        else foreach (var l in Enumerable.Reverse(layers).Where(l => l < layer)) SortBy(l, up: false);
+                    }
+                    var there = Arrangement();
+                    if (there == here) continue;
+                    // How much worse it may be: up to a few hundred at first, almost nothing at the end.
+                    var limit = now.Score - Wander * Math.Pow(0.02, (double)draw / LargeTries) * Math.Log(1 - random.NextDouble());
+                    var (score, x) = cost(rows, limit);
+                    if (score > limit) continue;
+                    (now, here, centre) = (Snapshot(score), there, Centres(x));
+                    if (score < found.Score) found = now;
+                }
+            }
+            return found.Score < from.Score * MuchBetter ? found : from;
+        }
+
         // Both starts are improved, not just the better one: small changes can't always get from
         // one to the other, and on the live tree (2026-12-24) the worse start ended up better. It
         // has to win clearly, though: many trees have two arrangements about as good, and adding
@@ -1464,6 +1673,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             Improve();
             if (best.Score < chosen.Score - ClearlyBetter) chosen = best;
         }
+        if (comp.Count > LargeTree && branches.Count > 0) chosen = Rearrange(chosen);
         Load(chosen);
         return rows;
     }
@@ -1528,6 +1738,8 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         private readonly (int F, double Share)[][] _asParent;
         private readonly (int Me, int Sib)[][] _siblings;
         private readonly bool[,] _collide;
+        private readonly double[] _parentMean, _kidMean;
+        private readonly int[][] _parentIn, _kidIn;
         private readonly List<(int L, int R, double D)> _cons = [];
 
         public XSolver(Graph g, List<Block> blocks, Dictionary<int, int> blockOf, List<Family> families)
@@ -1541,6 +1753,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             _width = [.. blocks.Select(b => b.Width)];
             _famParents = [.. families.Select(f => f.Parents.ToArray())];
             _famKids = [.. families.Select(f => f.Children.ToArray())];
+
+            (_parentMean, _kidMean) = (new double[families.Count], new double[families.Count]);
+            int[][] FamiliesOf(int[][] people) => [.. Enumerable.Range(0, _nb)
+                .Select(b => Enumerable.Range(0, people.Length).Where(f => people[f].Any(m => _blockOf[m] == b)).ToArray())];
+            (_parentIn, _kidIn) = (FamiliesOf(_famParents), FamiliesOf(_famKids));
 
             var asChild = Enumerable.Range(0, _nb).Select(_ => new List<(int, int)>()).ToArray();
             var asParent = Enumerable.Range(0, _nb).Select(_ => new List<(int, double)>()).ToArray();
@@ -1587,18 +1804,29 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             return sum / people.Length;
         }
 
+        // The search solves positions thousands of times, so each family's centre is worked out
+        // once and kept until someone in it moves.
+        private double ParentMean(int f) => double.IsNaN(_parentMean[f]) ? _parentMean[f] = Mean(_famParents[f]) : _parentMean[f];
+        private double KidMean(int f) => double.IsNaN(_kidMean[f]) ? _kidMean[f] = Mean(_famKids[f]) : _kidMean[f];
+
+        private void ForgetMeans()
+        {
+            Array.Fill(_parentMean, double.NaN);
+            Array.Fill(_kidMean, double.NaN);
+        }
+
         private double Target(int b)
         {
             double sum = 0, weight = 0;
             foreach (var (f, ch) in _asChild[b])
             {
-                sum += Mean(_famParents[f]) - _off[ch];
+                sum += ParentMean(f) - _off[ch];
                 weight += 1;
             }
             foreach (var (f, share) in _asParent[b])
             {
                 var kids = _famKids[f];
-                sum += (_bx[b] + (Mean(kids) - Mean(_famParents[f])) / share) * kids.Length;
+                sum += (_bx[b] + (KidMean(f) - ParentMean(f)) / share) * kids.Length;
                 weight += kids.Length;
             }
             foreach (var (me, sib) in _siblings[b])
@@ -1614,6 +1842,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             var t = new double[_nb];
             for (var it = 0; it < RelaxIterations; it++)
             {
+                ForgetMeans();
                 for (var b = 0; b < _nb; b++) t[b] = Target(b);
                 for (var b = 0; b < _nb; b++) _bx[b] += 0.5 * (t[b] - _bx[b]);
                 for (var p = 0; p < 4; p++)
@@ -1629,24 +1858,41 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         // Then coordinate descent within the room the neighbours leave, until it settles.
         private void EnforceAndPolish(IEnumerable<int> order)
         {
-            var preds = new List<(int, double)>[_nb];
-            var succs = new List<(int, double)>[_nb];
+            // "A left of C" says nothing new when some B is right of A and left of C, and there are
+            // many such pairs; only the ones that matter are walked, with the same result.
+            var words = (_nb + 63) / 64;
+            var after = new ulong[_nb * words];
+            foreach (var (l, r, _) in _cons) after[l * words + r / 64] |= 1UL << (r % 64);
+            var implied = new ulong[words];
+            var (preds, succs) = (new List<int>[_nb], new List<int>[_nb]);
             for (var b = 0; b < _nb; b++) (preds[b], succs[b]) = ([], []);
-            foreach (var (l, r, d) in _cons) { preds[r].Add((l, d)); succs[l].Add((r, d)); }
+            for (var l = 0; l < _nb; l++)
+            {
+                Array.Clear(implied);
+                for (var m = 0; m < _nb; m++)
+                    if ((after[l * words + m / 64] >> (m % 64) & 1) != 0)
+                        for (var w = 0; w < words; w++) implied[w] |= after[m * words + w];
+                for (var r = 0; r < _nb; r++)
+                    if (((after[l * words + r / 64] & ~implied[r / 64]) >> (r % 64) & 1) != 0) { preds[r].Add(l); succs[l].Add(r); }
+            }
             foreach (var b in order)
-                foreach (var (l, d) in preds[b]) _bx[b] = Math.Max(_bx[b], _bx[l] + d);
+                foreach (var l in preds[b]) _bx[b] = Math.Max(_bx[b], _bx[l] + (_width[l] + NodeSpacingX));
+            ForgetMeans();
             for (var it = 0; it < PolishIterations; it++)
             {
                 double moved = 0;
                 for (var b = 0; b < _nb; b++)
                 {
                     double lo = double.NegativeInfinity, hi = double.PositiveInfinity;
-                    foreach (var (l, d) in preds[b]) lo = Math.Max(lo, _bx[l] + d);
-                    foreach (var (r, d) in succs[b]) hi = Math.Min(hi, _bx[r] - d);
+                    foreach (var l in preds[b]) lo = Math.Max(lo, _bx[l] + (_width[l] + NodeSpacingX));
+                    foreach (var r in succs[b]) hi = Math.Min(hi, _bx[r] - (_width[b] + NodeSpacingX));
                     if (lo > hi) continue;
                     var to = Math.Clamp(Target(b), lo, hi);
+                    if (to == _bx[b]) continue;
                     moved = Math.Max(moved, Math.Abs(to - _bx[b]));
                     _bx[b] = to;
+                    foreach (var f in _parentIn[b]) _parentMean[f] = double.NaN;
+                    foreach (var f in _kidIn[b]) _kidMean[f] = double.NaN;
                 }
                 if (moved < 0.01) break;
             }

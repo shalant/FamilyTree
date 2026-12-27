@@ -584,6 +584,43 @@ through people (3) and its worst family 600 off-centre (920); `realistic-ego-cen
 Tried and dropped: shuffled starting orders (4 to 10 times the time, no fewer crossings on the live
 tree) and moving whole branches at once (a 1% better score on the generated families, nothing on the live tree).
 
+## Large trees (2026-12-27, v6, not yet cut)
+
+A relative's document joined to the live tree makes 150 people, and v5 fell apart on it: its search
+gives up after 1,500 drawings per starting order, long before it runs out of improvements. Moving one
+couple at a time also can't bring two families past each other, since every step on the way scores worse.
+
+Above 80 people (`LargeTree`) `OrderLayers` now runs a second search, `Rearrange`, from v5's result.
+Most of its moves lift out a whole branch (everyone reached through one link that splits the tree) and
+set it down beside another branch, elsewhere, or turned round. A slightly worse drawing is sometimes
+kept, less and less often, over 4 rounds of 4,000 drawings. The best one replaces v5's only if it scores
+at least 5% better. The random numbers have a fixed seed and the length is counted in drawings, not
+seconds, so the same family always gets the same tree. At 80 people and under nothing changes:
+checked on all 16 fixtures and live exports of that size with 12 or more people.
+
+| | v5 | v6 |
+|---|---|---|
+| Real tree joined with the document, 150 people: crossings | 8 | 5 |
+| lines through people / names | 2 / 5 | 1 / 4 |
+| strangers between siblings | 9 | 0 |
+| `large-three-families` (made up, 156): crossings / names / strangers | 5 / 4 / 4 | 1 / 1 / 0 |
+| Made up, 204 people: crossings / through people / names / strangers | 23 / 6 / 8 / 31 | 1 / 0 / 1 / 2 |
+| Made up, 258 people | 33 / 19 / 13 / 37 | 11 / 0 / 2 / 7 |
+
+One score is worse on the real tree: 1 line lies along another family's (v5: 0).
+
+The solver, bar router and judge were made faster without changing any drawing (family centres
+remembered, implied spacing rules skipped, lines sorted, a drawing dropped once it is sure to be worse).
+
+Cost: with several runs going at once on a laptop, 150 people took about 16 s against 4 s, and 258 took
+39 s against 12 s, once per change to the family. The live server is slower, and `LayoutGate` makes a
+visitor wait for a search in progress. **Solve that before the family is switched to v6**, for example by
+showing the previous drawing until the new one is ready.
+
+Tried and dropped: unfolding the tree outwards from each couple as another starting order (scored far
+worse to begin with and ended about the same), one long round instead of four, and a last pass of
+single moves (under 1%).
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the
