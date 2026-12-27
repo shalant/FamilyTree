@@ -43,3 +43,8 @@ public class E2ePhotosCollection : ICollectionFixture<InviteOnlyAppFixture>;
 // Slows the connection down, so it has a process to itself.
 [CollectionDefinition("E2E-Typing")]
 public class E2eTypingCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Its sign-in would be the shared app's sixth in 15 minutes, one more than the site allows
+// (found in CI, 2026-12-27: the next test never got past the sign-in page).
+[CollectionDefinition("E2E-Layouts")]
+public class E2eLayoutsCollection : ICollectionFixture<E2eAppFixture>;

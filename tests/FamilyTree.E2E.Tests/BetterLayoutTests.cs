@@ -4,6 +4,7 @@ using static Microsoft.Playwright.Assertions;
 namespace FamilyTree.E2E.Tests;
 
 // The background search found a better drawing (2026-12-27): asked about once, used if wanted.
+[Collection("E2E-Layouts")]
 public class BetterLayoutTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 {
     [Fact]
