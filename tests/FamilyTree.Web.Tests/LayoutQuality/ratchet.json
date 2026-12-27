@@ -264,5 +264,16 @@
     "familyOffCentreMax": 399,
     "width": 2320,
     "connectorLength": 11407
+  },
+  "fixture large-three-families": {
+    "partnerGapMax": 200,
+    "crossings": 1,
+    "linesThroughNodes": 0,
+    "linesThroughNames": 1,
+    "nodeOverlaps": 0,
+    "mergedLines": 0,
+    "familyOffCentreMax": 1180,
+    "width": 7097,
+    "connectorLength": 34834
   }
 }

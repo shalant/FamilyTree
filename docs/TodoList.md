@@ -2,18 +2,19 @@
 
 ---
 
-## Layout v6 for large trees (2026-12-27, branch `feat/layout-v6-large-trees`, unfinished, not for merging yet)
+## Layout v6 for large trees (2026-12-27, branch `feat/layout-v6-large-trees`)
 
 Goal: a relative's 89-person document joined to the live tree (150 people) drawn as well as possible.
-v5 is near its best at 77 people but not at 150: 8 crossings, 2 lines through people, 5 through names.
+Details and scores: ADR 004, "Large trees".
 
 - [x] Private test files built from the document (gitignored), alone and joined to the live tree.
-- [x] The search can turn or move a whole branch at once. Penalty at 150 people 17,469 to 14,261 for the same
-      1,500 tries; 11,641 with 15,000 tries, and still falling.
-- [ ] Make scoring one drawing much faster, so more can be tried: 15,000 take over 30 seconds.
-- [ ] Arrange each branch well on its own, then fit the branches together.
-- [ ] At 69 people the branch moves drew 2 crossings where v5 drew 1: no smaller tree may get worse.
-- [ ] Run both layout suites, the ratchet and the 500 generated families; add large made-up families.
+- [x] Second search above 80 people that moves whole branches. 150 people: 8 crossings to 5, strangers
+      between siblings 9 to 0. 80 people and under: unchanged.
+- [x] Scoring one drawing made faster, with identical results.
+- [x] Made-up 156-person family in the repo (`large-three-families`), with ratchet limits and a regression test.
+- [ ] Look at it as "Newest" in the super-user's picker once the tree has more than 80 people, then cut v6.
+- [ ] Before the family gets v6: the search takes several times as long as v5's and visitors wait for it.
+      Show the previous drawing until the new one is ready.
 - [ ] Confirm the unclear entries in the document before any import.
 
 ---
