@@ -171,6 +171,7 @@ builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
 builder.Services.AddHttpClient<IIpLocator, IpWhoIsLocator>(http => http.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IDataIntegrityService, DataIntegrityService>();
 builder.Services.AddScoped<IDataCheckService, DataCheckService>();
+builder.Services.AddScoped<ILayoutExportService, LayoutExportService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<ThemeService>();
 builder.Services.AddScoped<ViewPreferences>();

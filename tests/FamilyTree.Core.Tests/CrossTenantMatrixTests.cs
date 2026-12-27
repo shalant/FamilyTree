@@ -569,6 +569,42 @@ public class CrossTenantMatrixTests
             .SelectMany(f => f.People).Select(p => p.PersonId).Should().Contain(slip);
     }
 
+    // ── LayoutExportService (2026-12-27) ────────────────────────────────────────
+
+    private static LayoutExportService LayoutExportSvc(World w, ICurrentUserService u) =>
+        new(w.Db, u, NullLogger<LayoutExportService>.Instance);
+
+    private static async Task LinkAsync(World w, Guid userId, Guid personId)
+    {
+        await using var ctx = w.Db.CreateDbContext();
+        (await ctx.Users.FirstAsync(u => u.Id == userId)).PersonId = personId;
+        await ctx.SaveChangesAsync();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LayoutExport_ExportAsync_IsSuperUserOnly(Caller c)
+    {
+        var w = await SeedAsync();
+        await LinkAsync(w, w.UserA, w.B1);
+        var r = await LayoutExportSvc(w, w.As(c)).ExportAsync();
+        r.Success.Should().BeFalse();
+        r.Data.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LayoutExport_ExportAsync_IsTheSuperUsersOwnFamilyOnly()
+    {
+        var w = await SeedAsync();
+        (await LayoutExportSvc(w, w.SuperUser).ExportAsync()).Success.Should().BeFalse("no person is linked yet");
+
+        await LinkAsync(w, w.SuperUserId, w.B1);
+        var json = (await LayoutExportSvc(w, w.SuperUser).ExportAsync()).Data!;
+
+        json.Should().Contain(w.B1.ToString()).And.Contain(w.B2.ToString()).And.Contain($"\"anchor\":\"{w.B1}\"");
+        json.Should().NotContain(w.A1.ToString()).And.NotContain(w.A2.ToString()).And.NotContain(w.BDeleted.ToString());
+        json.Should().NotContain("private bio");
+    }
+
     // ── DashboardService ────────────────────────────────────────────────────────
     // Until 2026-11-24 every Admin saw site-wide counts and the latest audit entries of every family.
 

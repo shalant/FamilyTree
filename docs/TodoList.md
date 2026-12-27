@@ -2,7 +2,16 @@
 
 ---
 
-## The page is the hill (2026-12-27, branch `feat/page-is-the-hill`, chosen by the user)
+## Export the tree from Admin (2026-12-27, branch `feat/export-tree-for-layout`, asked by the user)
+
+- [x] Admin > Dashboard has "Export tree for layout testing" for the super-user: their own family as a
+      layout fixture, focus and anchor already set, instead of pasting SQL into the Azure portal.
+- [ ] Export before adding 10-15 relatives and after the layout jumbles, then fix the jumble in
+      `TimelineLayoutEngine` as a new version.
+
+---
+
+## The page is the hill (2026-12-27, #242, deployed, chosen by the user)
 
 - [x] Add person, Edit person and Admin use look 17: a tree hill at the top, the family on the curve, plain
       page below, in light and dark, checked by screenshot at desktop and 390px widths.
