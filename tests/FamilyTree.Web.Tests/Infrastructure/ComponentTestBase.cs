@@ -45,6 +45,12 @@ public abstract class ComponentTestBase : TestContext
         // TimeProvider for MudTextField
         Services.AddSingleton(TimeProvider.System);
 
+        // Never started, so it only holds what the Dashboard shows and asks.
+        Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        Services.AddSingleton<TreeChangeSignal>();
+        Services.AddSingleton<SiteActivity>();
+        Services.AddSingleton<LayoutImprover>();
+
         // Mock StoryInviteService
         //Services.AddSingleton<IStoryInviteService, FakeStoryInviteService>();
 

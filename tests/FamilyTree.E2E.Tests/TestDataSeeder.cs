@@ -175,6 +175,17 @@ public sealed class TestDataSeeder(string connectionString)
         await db.SaveChangesAsync();
     }
 
+    public async Task CreateSavedLayoutAsync(Guid familyId, Dictionary<Guid, double> places)
+    {
+        await using var db = NewContext();
+        db.SavedLayouts.Add(new SavedLayout
+        {
+            Id = Guid.NewGuid(), FamilyId = familyId, Places = System.Text.Json.JsonSerializer.Serialize(places),
+            Score = 1, ShownScore = 2, CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
     public async Task CreateParentLinkAsync(Guid parentId, Guid childId)
     {
         await using var db = NewContext();

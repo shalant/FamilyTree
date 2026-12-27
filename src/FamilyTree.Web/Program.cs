@@ -100,6 +100,12 @@ var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]
 
 builder.Services.AddSingleton<TreeChangeSignal>();
 builder.Services.AddHostedService<LayoutWarmer>();
+// Looks for a better drawing at night, or when several people were just added.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SiteActivity>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler>(s => s.GetRequiredService<SiteActivity>());
+builder.Services.AddSingleton<LayoutImprover>();
+builder.Services.AddHostedService(s => s.GetRequiredService<LayoutImprover>());
 builder.Services.AddSingleton<PhotoChangeSignal>();
 builder.Services.AddHostedService<PhotoThumbnailer>();
 builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
@@ -172,6 +178,7 @@ builder.Services.AddHttpClient<IIpLocator, IpWhoIsLocator>(http => http.Timeout 
 builder.Services.AddScoped<IDataIntegrityService, DataIntegrityService>();
 builder.Services.AddScoped<IDataCheckService, DataCheckService>();
 builder.Services.AddScoped<ILayoutExportService, LayoutExportService>();
+builder.Services.AddScoped<ISavedLayoutService, SavedLayoutService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<ThemeService>();
 builder.Services.AddScoped<ViewPreferences>();

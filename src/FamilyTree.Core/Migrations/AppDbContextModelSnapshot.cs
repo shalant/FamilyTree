@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225234611_AddMediumOriginalUrl";
+    public override string LastMigrationId => "20261227191638_AddSavedLayouts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -731,6 +731,35 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Relationships");
             });
 
+        modelBuilder.Entity("FamilyTree.Core.Models.SavedLayout", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<Guid?>("FamilyId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Places")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<double>("Score")
+                    .HasColumnType("float");
+
+                b.Property<double>("ShownScore")
+                    .HasColumnType("float");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FamilyId", "CreatedAt");
+
+                b.ToTable("SavedLayouts");
+            });
+
         modelBuilder.Entity("FamilyTree.Core.Models.Story", b =>
             {
                 b.Property<Guid>("Id")
@@ -1353,6 +1382,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("PersonA");
 
                 b.Navigation("PersonB");
+            });
+
+        modelBuilder.Entity("FamilyTree.Core.Models.SavedLayout", b =>
+            {
+                b.HasOne("FamilyTree.Core.Models.Family", null)
+                    .WithMany()
+                    .HasForeignKey("FamilyId")
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
         modelBuilder.Entity("FamilyTree.Core.Models.Story", b =>

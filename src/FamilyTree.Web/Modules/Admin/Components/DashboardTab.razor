@@ -6,6 +6,7 @@
 @using FamilyTree.Web.Services
 @inject IDashboardService DashboardService
 @inject ILayoutExportService LayoutExport
+@inject LayoutImprover LayoutImprover
 @inject IJSRuntime JS
 @inject NavigationManager NavManager
 
@@ -220,6 +221,13 @@ else
                         <div style="font-size:13px; color:var(--ft-text-secondary); margin-top:8px;">
                             Your family's names, birth dates and links. Keep the file private.
                         </div>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-layout-look" Style="margin-top:14px"
+                                   StartIcon="@Icons.Material.Outlined.AutoFixHigh" OnClick="LookForLayout">
+                            Look for a better layout now
+                        </MudButton>
+                        <div style="font-size:13px; color:var(--ft-text-secondary); margin-top:8px;">
+                            @LastLook It also looks at night, when nobody is on the site.
+                        </div>
                     </div>
                 }
             </div>
@@ -246,6 +254,16 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadDashboardAsync();
+    }
+
+    private string LastLook => LayoutImprover.Looking ? "Looking now."
+        : LayoutImprover.Last is not { } last ? "Hasn't looked since the site last restarted."
+        : $"Last looked {_time.Local(last.At):d MMM, h:mm tt}: {(last.Gain > 0 ? $"found one {last.Gain:P0} better." : "nothing clearly better.")}";
+
+    private void LookForLayout()
+    {
+        LayoutImprover.Ask();
+        ToastService.Success("Looking for a better layout. If there is one, the tree will ask you about it in a few minutes.");
     }
 
     private bool _exporting;

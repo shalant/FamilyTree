@@ -621,6 +621,28 @@ Tried and dropped: unfolding the tree outwards from each couple as another start
 worse to begin with and ended about the same), one long round instead of four, and a last pass of
 single moves (under 1%).
 
+## Looking for a better drawing overnight (2026-12-27)
+
+A long search finds more than a visitor can wait for, so `LayoutImprover` runs it in the background:
+
+- **When:** between 1 and 5 am Central (`Layout:NightStart`, `Layout:NightEnd`) if the tree has changed
+  and nobody has touched the site for 15 minutes; it pauses if someone comes back. For about a minute
+  and a half of work, at half speed, soon after five people have been added, so whoever added them may
+  see the result, or when the super-user asks (Admin, Dashboard). It never polls the database.
+- **What:** `TimelineLayoutEngine.FindBetter` starts from what people see now, in runs of six rounds, then
+  afresh. A result counts only if it scores 5% better **and has no more tangled lines** (crossings, merged
+  lines, lines through people or names): on the real 69-person tree one scored 6% better with 3 crossings
+  instead of 1.
+- **Then:** it is saved (`SavedLayouts`, places by person id, no names, the newest ten per tree) and offered
+  in a dialog, once per browser. Saying yes adds an "Improved" choice to the layout picker and selects it.
+- **Afterwards:** `ComputeKept` draws the chosen one without searching. People added later are fitted in
+  beside their relatives and everyone else keeps their order.
+
+Only the super-user is asked until `Layout:OfferBetter` is `Everyone`.
+
+Measured from v5's drawing, 45 s per run, two runs each: 69 people 4783 to 4131 and 4765; 77 people 4801 to
+4767 both times, so nothing would be offered; 150 people 19042 to 9744 and 10034 (crossings 8 to 3 and 4).
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the

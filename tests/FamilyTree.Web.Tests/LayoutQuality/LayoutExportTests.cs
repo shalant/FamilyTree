@@ -1,4 +1,5 @@
 using Bunit;
+using FamilyTree.Web.Services;
 using FamilyTree.Core.Models;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared;
@@ -69,6 +70,21 @@ public class LayoutExportTests : ComponentTestBase
         var call = JSInterop.Invocations["ftDownloadFile"].Should().ContainSingle().Subject;
         call.Arguments[0].Should().BeOfType<string>().Which.Should().MatchRegex(@"^live-\d{4}-\d\d-\d\d-\d{4}\.json$");
         call.Arguments[1].Should().Be("{}");
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task LookForABetterLayout_IsForTheSuperUser_AndAsksForOne(bool superUser)
+    {
+        Services.AddSingleton<IDashboardService>(new Stats(superUser));
+        Services.AddSingleton<ILayoutExportService>(new Export());
+        var cut = RenderComponent<DashboardTab>();
+        cut.WaitForElement(".ft-admin-dashboard-scope");
+        cut.FindAll("button.ft-layout-look").Should().HaveCount(superUser ? 1 : 0);
+        if (!superUser) return;
+
+        await ClickAsync(cut.Find("button.ft-layout-look"));
+
+        Services.GetRequiredService<LayoutImprover>().Decide().Should().Be(LayoutImprover.Why.Asked);
     }
 
     private sealed class Export : ILayoutExportService
