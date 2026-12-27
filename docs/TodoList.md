@@ -2,6 +2,22 @@
 
 ---
 
+## Layout v6 for large trees (2026-12-27, branch `feat/layout-v6-large-trees`, unfinished, not for merging yet)
+
+Goal: a relative's 89-person document joined to the live tree (150 people) drawn as well as possible.
+v5 is near its best at 77 people but not at 150: 8 crossings, 2 lines through people, 5 through names.
+
+- [x] Private test files built from the document (gitignored), alone and joined to the live tree.
+- [x] The search can turn or move a whole branch at once. Penalty at 150 people 17,469 to 14,261 for the same
+      1,500 tries; 11,641 with 15,000 tries, and still falling.
+- [ ] Make scoring one drawing much faster, so more can be tried: 15,000 take over 30 seconds.
+- [ ] Arrange each branch well on its own, then fit the branches together.
+- [ ] At 69 people the branch moves drew 2 crossings where v5 drew 1: no smaller tree may get worse.
+- [ ] Run both layout suites, the ratchet and the 500 generated families; add large made-up families.
+- [ ] Confirm the unclear entries in the document before any import.
+
+---
+
 ## Export the tree from Admin (2026-12-27, branch `feat/export-tree-for-layout`, asked by the user)
 
 - [x] Admin > Dashboard has "Export tree for layout testing" for the super-user: their own family as a

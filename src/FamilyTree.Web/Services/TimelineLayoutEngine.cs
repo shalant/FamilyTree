@@ -1433,11 +1433,67 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             }
             return false;
         }
+        // Whole branches: everyone reached through one parent-child or sibling link when cutting
+        // it splits the tree, the smaller side. Moving a branch one block at a time makes every
+        // step on the way score worse, so on a 150-person tree the search left a whole family
+        // standing between a wife and her husband's parents (2026-12-27).
+        var links = Enumerable.Range(0, blocks.Count).Select(_ => new HashSet<int>()).ToList();
+        void Link(int a, int b) { if (a != b) { links[a].Add(b); links[b].Add(a); } }
+        for (var b = 0; b < blocks.Count; b++)
+        {
+            foreach (var c in childBlocks[b]) Link(b, c);
+            // Brothers and sisters with a parent here already hang from that parent; linking them to
+            // each other too would leave no branch that a single cut can free.
+            foreach (var m in blocks[b].Members)
+                foreach (var s in g.Siblings[m].Where(s => inComp.Contains(s) && !g.Parents[s].Intersect(g.Parents[m]).Any())) Link(b, blockOf[s]);
+        }
+        var branches = new List<HashSet<int>>();
+        for (var a = 0; a < blocks.Count; a++)
+            foreach (var b in links[a].Where(b => b > a).Order())
+            {
+                var part = new HashSet<int> { a };
+                var stack = new Stack<int>(part);
+                while (stack.Count > 0)
+                {
+                    var at = stack.Pop();
+                    foreach (var n in links[at])
+                        if (!(at == a && n == b) && part.Add(n)) stack.Push(n);
+                }
+                if (part.Contains(b)) continue; // joined some other way too
+                if (part.Count * 2 > blocks.Count) part = [.. Enumerable.Range(0, blocks.Count).Where(n => !part.Contains(n))];
+                if (part.Count > 1) branches.Add(part);
+            }
+        // Turned round where it stands, or taken to either end of the tree, as it is or turned.
+        void MoveBranch(HashSet<int> branch, bool turn, int end)
+        {
+            foreach (var l in layers)
+            {
+                var mine = rows[l].Where(branch.Contains).ToList();
+                if (mine.Count == 0) continue;
+                if (turn) mine.Reverse();
+                if (end == 0)
+                {
+                    var next = 0;
+                    rows[l] = [.. rows[l].Select(b => branch.Contains(b) ? mine[next++] : b)];
+                }
+                else
+                {
+                    var rest = rows[l].Where(b => !branch.Contains(b));
+                    rows[l] = end < 0 ? [.. mine, .. rest] : [.. rest, .. mine];
+                }
+            }
+            if (turn) foreach (var b in branch) blocks[b].Members.Reverse();
+            Reindex();
+        }
+
         void Improve()
         {
             for (var improved = true; improved && tries > 0;)
             {
                 improved = false;
+                foreach (var branch in branches)
+                    foreach (var (turn, end) in new[] { (true, 0), (false, -1), (false, 1), (true, -1), (true, 1) })
+                        improved |= Try(() => MoveBranch(branch, turn, end), int.MinValue);
                 for (var b = 0; b < blocks.Count; b++)
                 {
                     var (block, layer) = (b, blocks[b].Layer);
