@@ -362,6 +362,8 @@ On startup, if `SuperUser:Email` config is set, that `AppUser` is promoted to `I
 
 ## Theme System
 
+**The page is the hill (2026-12-27, chosen by the user from mock-up look 17).** Add person, Edit person and Admin open on `PageHill`: dark green, the cut-paper tree, one curve that is also the edge of the page, and leaves standing on it; below it the page is plain, with no cards. On Edit person the leaves are the saved parents, the person, partners and children (decorative: the form names the same people). On Admin they stand for what is waiting (stories to approve, people to place, data check findings), each also listed under the hill and opening its tab. The colours are in `app.css` ("The page is the hill"). Look 21, "hills that open", was built first and is kept on the branch `feat/hills-that-open` for a possible "heavy graphics" setting; don't delete it.
+
 **Fonts (2026-12-26).** `--ft-font-display` (Lora) and `--ft-font-body` (Inter) are loaded from Google Fonts by `App/App.razor`; `ArborKinTheme` names the body font for MudBlazor. Use the tokens in pages, never a font name. Changing a token means changing the `<link>` too (`BrandFontTests`): until this date only Roboto was loaded, so visitors saw Georgia and the system font. `SvgExportService` keeps Georgia and Arial, since an exported file has no web fonts.
 
 `ThemeService` (singleton) manages dark/light mode and persists the preference to `localStorage` via `IJSRuntime`. MudBlazor theme provider + custom CSS variables (`--ft-green-600`, `--ft-surface`, etc.). All pages use `@rendermode InteractiveServer`.

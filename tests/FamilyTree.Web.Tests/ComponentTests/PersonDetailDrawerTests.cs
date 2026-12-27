@@ -87,8 +87,9 @@ class FakeStoryService : IStoryService
     public Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
-    public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default)
-        => throw new NotImplementedException();
+    public List<StoryDto> All { get; } = [];
+    public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) =>
+        Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(All));
     public Task<ServiceResponse<StoryDto>> CreateAsync(StoryUpsertDto dto, CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default)

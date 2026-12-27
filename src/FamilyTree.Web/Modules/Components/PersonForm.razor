@@ -15,14 +15,11 @@
 @inject FamilyTree.Web.Services.ToastService Toast
 @inject FamilyTree.Web.Services.IUploadFailureReporter UploadFailures
 
-<MudStack Spacing="4" Class="ft-person-form" Style="margin:auto; max-width:680px; font-family:var(--ft-font-body);">
+<div class="ft-person-form">
 
-    <!-- Identity Card -->
-    <MudPaper Elevation="0" Class="pa-5" Style="background:var(--ft-surface-card); border-radius:12px;">
-        <MudText Typo="Typo.h5" Class="mb-4" Style="font-family:var(--ft-font-display); color:var(--ft-green-800);">Identity</MudText>
-
+    <section class="ft-form-section" aria-label="Name and dates">
         <MudGrid Spacing="3">
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">First name <span class="ft-required">*</span></div>
                 <MudTextField @bind-Value="_firstName"
                               Placeholder="e.g. Margaret"
@@ -33,7 +30,7 @@
                               Variant="Variant.Outlined"
                               aria-label="First name" />
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">Last name <span class="ft-required">*</span></div>
                 <MudTextField @bind-Value="_lastName"
                               Placeholder="e.g. Rosenberg"
@@ -44,25 +41,25 @@
                               Variant="Variant.Outlined"
                               aria-label="Last name" />
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">Middle name</div>
                 <MudTextField @bind-Value="_middleName"
                               Placeholder="Middle name"
                               Variant="Variant.Outlined"
                               aria-label="Middle name" />
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">Maiden name</div>
                 <MudTextField @bind-Value="_maidenName"
                               Placeholder="Birth surname"
                               Variant="Variant.Outlined"
                               aria-label="Maiden name" />
             </MudItem>
-            <MudItem xs="12" sm="5">
+            <MudItem xs="12" sm="5" md="3">
                 <div class="ft-field-label">Date of birth</div>
                 <KnownDateField @ref="_birthField" @bind-Value="_birthDate" Label="Date of birth" />
             </MudItem>
-            <MudItem xs="12" sm="7">
+            <MudItem xs="12" sm="7" md="3">
                 <div class="ft-field-label">Place of birth</div>
                 <MudTextField @bind-Value="_birthPlace"
                               Placeholder="City, State / Country"
@@ -71,7 +68,7 @@
                               Variant="Variant.Outlined"
                               aria-label="Place of birth" />
             </MudItem>
-            <MudItem xs="12" sm="5">
+            <MudItem xs="12" sm="5" md="3">
                 <div class="ft-field-label">Date of death</div>
                 <KnownDateField @ref="_deathField" @bind-Value="_deathDate" Label="Date of death" />
                 @if (_deathDate is null)
@@ -80,7 +77,7 @@
                                  Label="Has died, date not known" />
                 }
             </MudItem>
-            <MudItem xs="12" sm="7">
+            <MudItem xs="12" sm="7" md="3">
                 <div class="ft-field-label">Place of death</div>
                 <MudTextField @bind-Value="_deathPlace"
                               Placeholder="City, State / Country"
@@ -89,7 +86,7 @@
                               Variant="Variant.Outlined"
                               aria-label="Place of death" />
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">Gender</div>
                 <MudSelect @bind-Value="_gender" Placeholder="Not specified" Variant="Variant.Outlined"
                     aria-label="Gender">
@@ -99,7 +96,7 @@
                     <MudSelectItem Value="@((Gender?)Gender.Other)">Other</MudSelectItem>
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6">
+            <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">Email</div>
                 <MudTextField @bind-Value="_email"
                               Placeholder="name@example.com"
@@ -110,11 +107,152 @@
                               aria-label="Email" />
             </MudItem>
         </MudGrid>
-    </MudPaper>
+    </section>
 
+    <div class="ft-form-columns">
+    <div>
+    @if (LockRelationships)
+    {
+        <div class="ft-relationships-hint">Family links are managed by an admin.</div>
+    }
+    else
+    {
+    <!-- Relationships Card -->
+    <section class="ft-form-section">
+        @* The five pickers used to sit open between the name and the notes, so adding someone by name
+           alone meant scrolling past all of them (UX/UI review F1, 2026-11-17). They are folded away
+           until asked for, and open from the start when the person already has relationships. *@
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+                <h2 class="ft-form-heading">Family</h2>
+                <div class="ft-relationships-hint">
+                    @if (_showRelationships)
+                    {
+                        <span>Optional. Link this person to parents, partners, siblings and children.</span>
+                    }
+                    else if (RelationshipCount > 0)
+                    {
+                        <span>@RelationshipCount @(RelationshipCount == 1 ? "connection" : "connections") added</span>
+                    }
+                    else
+                    {
+                        <span>Optional. You can link parents, partners, siblings and children now or later.</span>
+                    }
+                </div>
+            </div>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium"
+                       Class="ft-relationships-toggle"
+                       StartIcon="@(_showRelationships ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.AccountTree)"
+                       OnClick="ToggleRelationships">
+                @(_showRelationships ? "Hide" : (RelationshipCount > 0 ? "Show relationships" : "Add relationships"))
+            </MudButton>
+        </div>
+
+        @if (_showRelationships)
+        {
+        <div class="ft-relationships-grid">
+
+            <!-- Parents -->
+            <div>
+                <div class="ft-field-label">Parents</div>
+                <PersonPicker Label="Parents" People="@Choices(_parentIds)" Everyone="@Everyone" Drafts="_drafts"
+                              OnPicked="@(p => _parentIds.Add(p.Id))" />
+                @foreach (var person in _parentIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _parentIds.Remove(person.Id))" />
+                }
+            </div>
+
+            <!-- Spouses -->
+            <div>
+                <div class="ft-field-label">Spouses / partners</div>
+                <PersonPicker Label="Spouses / partners" People="@Choices(_spouseIds)" Everyone="@Everyone" Drafts="_drafts"
+                              OnPicked="@(p => _spouseIds.Add(p.Id))" />
+                @foreach (var person in _spouseIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _spouseIds.Remove(person.Id))" />
+                }
+
+                @foreach (var id in _spouseIds.Where(id => Find(id) is not null))
+                {
+                    <div class="ft-wedding-date" @key="id">
+                        <div class="ft-field-label">When did they marry @(Find(id)!.FirstName)?</div>
+                        <KnownDateField @ref="_weddingFields[id]" Label="@($"Wedding date with {Find(id)!.FullName}")"
+                                        Value="@_weddings.GetValueOrDefault(id)" ValueChanged="@(d => _weddings[id] = d)" />
+                    </div>
+                }
+            </div>
+
+            <!-- Former partners -->
+            <div>
+                <div class="ft-field-label">Former partners</div>
+                <PersonPicker Label="Former partners" People="@Choices(_formerSpouseIds, _spouseIds)" Everyone="@Everyone" Drafts="_drafts"
+                              OnPicked="@(p => _formerSpouseIds.Add(p.Id))" />
+                @foreach (var person in _formerSpouseIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" Muted="true" OnRemove="@(() => _formerSpouseIds.Remove(person.Id))" />
+                }
+
+                @foreach (var id in _formerSpouseIds.Where(id => Find(id) is not null))
+                {
+                    <div class="ft-wedding-date" @key="id">
+                        <div class="ft-field-label">When did they marry @(Find(id)!.FirstName)?</div>
+                        <KnownDateField @ref="_weddingFields[id]" Label="@($"Wedding date with {Find(id)!.FullName}")"
+                                        Value="@_weddings.GetValueOrDefault(id)" ValueChanged="@(d => _weddings[id] = d)" />
+                    </div>
+                }
+            </div>
+
+            <!-- Siblings -->
+            <div>
+                <div class="ft-field-label">Siblings</div>
+                <PersonPicker Label="Siblings" People="@Choices(_siblingIds)" Everyone="@Everyone" Drafts="_drafts"
+                              LastName="@_lastName" OnPicked="@(p => _siblingIds.Add(p.Id))" />
+                @foreach (var person in _siblingIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _siblingIds.Remove(person.Id))" />
+                }
+            </div>
+
+            <!-- Children: full width -->
+            <div>
+                <div class="ft-field-label">Children</div>
+                <PersonPicker Label="Children" People="@Choices(_childIds)" Everyone="@Everyone" Drafts="_drafts"
+                              LastName="@_lastName" OnPicked="@(p => _childIds.Add(p.Id))" />
+                @foreach (var person in _childIds.Select(Find).OfType<PersonDto>())
+                {
+                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _childIds.Remove(person.Id))" />
+                }
+
+                @* Never ticked for them: a partner isn't necessarily a parent. *@
+                @foreach (var child in NewChildren)
+                {
+                    @foreach (var partner in PartnersWhoCouldAlsoBeParent(child))
+                    {
+                        <div class="ft-also-parent" @key="(child.Id, partner.Id)">
+                            <MudCheckBox T="bool" Color="Color.Primary" Dense="true"
+                                         Value="_alsoParent.Contains((child.Id, partner.Id))"
+                                         ValueChanged="@(on => SetAlsoParent(child.Id, partner.Id, on))"
+                                         Label="@($"{child.FullName} is also {partner.FullName}'s child")" />
+                        </div>
+                    }
+                }
+            </div>
+
+            @if (UsedDrafts.Any())
+            {
+                <div class="ft-relationships-hint">People marked "new" join the tree when you save.</div>
+            }
+        </div>
+        }
+    </section>
+    }
+
+    </div>
+    <div>
     <!-- Photos Card -->
-    <MudPaper Elevation="0" Class="pa-5" Style="background:var(--ft-surface-card); border-radius:12px;">
-        <MudText Typo="Typo.h5" Class="mb-4" Style="font-family:var(--ft-font-display); color:var(--ft-green-800);">Photos</MudText>
+    <section class="ft-form-section">
+        <h2 class="ft-form-heading">Photos</h2>
 
         <MudStack Spacing="3">
             <!-- Profile photo preview row -->
@@ -299,148 +437,11 @@
                 <MudText Typo="Typo.caption" Style="color:var(--mud-palette-error);">@_uploadError</MudText>
             }
         </MudStack>
-    </MudPaper>
-
-    @if (LockRelationships)
-    {
-        <div class="ft-relationships-hint">Family links are managed by an admin.</div>
-    }
-    else
-    {
-    <!-- Relationships Card -->
-    <MudPaper Elevation="0" Class="pa-5" Style="background:var(--ft-surface-card); border-radius:12px;">
-        @* The five pickers used to sit open between the name and the notes, so adding someone by name
-           alone meant scrolling past all of them (UX/UI review F1, 2026-11-17). They are folded away
-           until asked for, and open from the start when the person already has relationships. *@
-        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-            <div>
-                <MudText Typo="Typo.h5" Style="font-family:var(--ft-font-display); color:var(--ft-green-800);">Relationships</MudText>
-                <div class="ft-relationships-hint">
-                    @if (_showRelationships)
-                    {
-                        <span>Optional. Link this person to parents, partners, siblings and children.</span>
-                    }
-                    else if (RelationshipCount > 0)
-                    {
-                        <span>@RelationshipCount @(RelationshipCount == 1 ? "connection" : "connections") added</span>
-                    }
-                    else
-                    {
-                        <span>Optional. You can link parents, partners, siblings and children now or later.</span>
-                    }
-                </div>
-            </div>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium"
-                       Class="ft-relationships-toggle"
-                       StartIcon="@(_showRelationships ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.AccountTree)"
-                       OnClick="ToggleRelationships">
-                @(_showRelationships ? "Hide" : (RelationshipCount > 0 ? "Show relationships" : "Add relationships"))
-            </MudButton>
-        </div>
-
-        @if (_showRelationships)
-        {
-        <div class="ft-relationships-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:16px;">
-
-            <!-- Parents -->
-            <div>
-                <div class="ft-field-label">Parents</div>
-                <PersonPicker Label="Parents" People="@Choices(_parentIds)" Everyone="@Everyone" Drafts="_drafts"
-                              OnPicked="@(p => _parentIds.Add(p.Id))" />
-                @foreach (var person in _parentIds.Select(Find).OfType<PersonDto>())
-                {
-                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _parentIds.Remove(person.Id))" />
-                }
-            </div>
-
-            <!-- Spouses -->
-            <div>
-                <div class="ft-field-label">Spouses / partners</div>
-                <PersonPicker Label="Spouses / partners" People="@Choices(_spouseIds)" Everyone="@Everyone" Drafts="_drafts"
-                              OnPicked="@(p => _spouseIds.Add(p.Id))" />
-                @foreach (var person in _spouseIds.Select(Find).OfType<PersonDto>())
-                {
-                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _spouseIds.Remove(person.Id))" />
-                }
-
-                @foreach (var id in _spouseIds.Where(id => Find(id) is not null))
-                {
-                    <div class="ft-wedding-date" @key="id">
-                        <div class="ft-field-label">When did they marry @(Find(id)!.FirstName)?</div>
-                        <KnownDateField @ref="_weddingFields[id]" Label="@($"Wedding date with {Find(id)!.FullName}")"
-                                        Value="@_weddings.GetValueOrDefault(id)" ValueChanged="@(d => _weddings[id] = d)" />
-                    </div>
-                }
-            </div>
-
-            <!-- Former partners -->
-            <div>
-                <div class="ft-field-label">Former partners</div>
-                <PersonPicker Label="Former partners" People="@Choices(_formerSpouseIds, _spouseIds)" Everyone="@Everyone" Drafts="_drafts"
-                              OnPicked="@(p => _formerSpouseIds.Add(p.Id))" />
-                @foreach (var person in _formerSpouseIds.Select(Find).OfType<PersonDto>())
-                {
-                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" Muted="true" OnRemove="@(() => _formerSpouseIds.Remove(person.Id))" />
-                }
-
-                @foreach (var id in _formerSpouseIds.Where(id => Find(id) is not null))
-                {
-                    <div class="ft-wedding-date" @key="id">
-                        <div class="ft-field-label">When did they marry @(Find(id)!.FirstName)?</div>
-                        <KnownDateField @ref="_weddingFields[id]" Label="@($"Wedding date with {Find(id)!.FullName}")"
-                                        Value="@_weddings.GetValueOrDefault(id)" ValueChanged="@(d => _weddings[id] = d)" />
-                    </div>
-                }
-            </div>
-
-            <!-- Siblings -->
-            <div>
-                <div class="ft-field-label">Siblings</div>
-                <PersonPicker Label="Siblings" People="@Choices(_siblingIds)" Everyone="@Everyone" Drafts="_drafts"
-                              LastName="@_lastName" OnPicked="@(p => _siblingIds.Add(p.Id))" />
-                @foreach (var person in _siblingIds.Select(Find).OfType<PersonDto>())
-                {
-                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _siblingIds.Remove(person.Id))" />
-                }
-            </div>
-
-            <!-- Children: full width -->
-            <div style="grid-column:1/-1;">
-                <div class="ft-field-label">Children</div>
-                <PersonPicker Label="Children" People="@Choices(_childIds)" Everyone="@Everyone" Drafts="_drafts"
-                              LastName="@_lastName" OnPicked="@(p => _childIds.Add(p.Id))" />
-                @foreach (var person in _childIds.Select(Find).OfType<PersonDto>())
-                {
-                    <PersonChip @key="@($"chip-{person.Id}")" Person="person" New="_drafts.IsUnsaved(person.Id)" OnRemove="@(() => _childIds.Remove(person.Id))" />
-                }
-
-                @* Never ticked for them: a partner isn't necessarily a parent. *@
-                @foreach (var child in NewChildren)
-                {
-                    @foreach (var partner in PartnersWhoCouldAlsoBeParent(child))
-                    {
-                        <div class="ft-also-parent" @key="(child.Id, partner.Id)">
-                            <MudCheckBox T="bool" Color="Color.Primary" Dense="true"
-                                         Value="_alsoParent.Contains((child.Id, partner.Id))"
-                                         ValueChanged="@(on => SetAlsoParent(child.Id, partner.Id, on))"
-                                         Label="@($"{child.FullName} is also {partner.FullName}'s child")" />
-                        </div>
-                    }
-                }
-            </div>
-
-            @if (UsedDrafts.Any())
-            {
-                <div class="ft-relationships-hint" style="grid-column:1/-1;">People marked "new" join the tree when you save.</div>
-            }
-        </div>
-        }
-    </MudPaper>
-    }
+    </section>
 
     <!-- Notes Card -->
-    <MudPaper Elevation="0" Class="pa-5" Style="background:var(--ft-surface-card); border-radius:12px;">
-        <MudText Typo="Typo.h5" Class="mb-4" Style="font-family:var(--ft-font-display); color:var(--ft-green-800);">Notes</MudText>
+    <section class="ft-form-section">
+        <h2 class="ft-form-heading">Notes</h2>
 
         <div class="ft-field-label">Biography, stories, context</div>
         <MudTextField @bind-Value="_notes"
@@ -448,7 +449,10 @@
                       Lines="4"
                       Variant="Variant.Outlined"
                       aria-label="Biography, stories, context" />
-    </MudPaper>
+    </section>
+
+    </div>
+    </div>
 
     @* Pinned to the bottom of the window: at the foot of this long form, Save was off screen and
        easy to miss (found live 2026-12-14). Anything Save has to say sits with it. *@
@@ -503,7 +507,7 @@
     </MudStack>
     </div>
 
-</MudStack>
+</div>
 
 @code {
     [Parameter] public PersonUpsertDto? Initial { get; set; }

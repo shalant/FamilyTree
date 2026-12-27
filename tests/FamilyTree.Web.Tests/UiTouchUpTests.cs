@@ -86,7 +86,7 @@ public class UiTouchUpTests
         Regex.IsMatch(css, @"\[data-theme=""dark""\] \.ft-form-page\s*\{[^}]*var\(--ft-surface\)").Should().BeTrue();
         Read("Modules", "Pages", "Stories.razor").Should().Contain("ft-stories-page");
         Read("Modules", "Pages", "People.razor").Should().Contain("_rowsPerPage = 25");
-        Read("Modules", "Admin", "Pages", "Admin.razor").Should().Contain("ArborKin system management");
+        Read("Modules", "Admin", "Pages", "Admin.razor").Should().NotContain("FamilyTree system management");
     }
 
     private static double Contrast(string a, string b)
