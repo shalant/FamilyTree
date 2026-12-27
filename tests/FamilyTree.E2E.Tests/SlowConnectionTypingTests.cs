@@ -79,7 +79,7 @@ public class SlowConnectionTypingTests(InviteOnlyAppFixture fixture) : E2eTestBa
         // Registered this late because Playwright throws if a routed socket is closed by leaving the page.
         await page.GotoAsync($"{Fixture.BaseUrl}/people/add");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Add relationships" }).ClickAsync();
+        await page.Locator(".ft-hill--sage .ft-hill__head").ClickAsync();
         var box = page.GetByPlaceholder("Search by name…").Last;
 
         delay = 250;

@@ -121,7 +121,9 @@ public class PlacementJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(f
         await Expect(admin.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
         await admin.GotoAsync($"{Fixture.BaseUrl}/admin");
         await admin.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await admin.GetByRole(AriaRole.Tab, new() { Name = "Users" }).ClickAsync();
+        var accounts = admin.Locator(".ft-hill--teal .ft-hill__head");
+        await Expect(accounts).ToContainTextAsync("1 waiting to be placed");
+        await accounts.ClickAsync();
         var waiting = admin.Locator(".ft-waiting");
         await Expect(waiting).ToContainTextAsync("I'm her granddaughter, through her son Mark");
         await waiting.ScrollIntoViewIfNeededAsync();

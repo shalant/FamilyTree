@@ -1,0 +1,39 @@
+@* The top of a "hills that open" page: its title beside the cut-paper tree. The tree's foot is
+   hidden by the first hill below. *@
+<header class="ft-hills-header">
+    <svg class="ft-paper-tree" aria-hidden="true" viewBox="0 0 300 300">
+        <g class="ft-paper-tree__wood">
+            <path stroke-width="16" d="M150 308C153 250 146 200 150 120" />
+            <path stroke-width="8" d="M150 215C120 190 80 190 56 180M150 205C185 180 220 186 246 180M150 165C120 140 90 130 62 122M150 160C180 135 210 128 240 118M150 130C140 105 120 90 104 76M150 130C160 105 180 90 200 74" />
+        </g>
+        @foreach (var (x, y, size, turn, tone) in Leaves)
+        {
+            <path class="ft-paper-leaf--@tone" transform="translate(@x @y) rotate(@turn) scale(@size)"
+                  d="M0-60C34-34 34 26 0 60-34 26-34-34 0-60Z" />
+        }
+    </svg>
+    <div class="ft-hills-column ft-hills-header__words">
+        <div class="ft-hills-header__text">
+            <h1 class="ft-hills-header__title">@Title</h1>
+            @if (!string.IsNullOrEmpty(Subtitle))
+            {
+                <p class="ft-hills-header__subtitle">@Subtitle</p>
+            }
+            @ChildContent
+        </div>
+    </div>
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Strings, so a decimal size never follows the server's culture into the SVG.
+    private static readonly (string X, string Y, string Size, string Turn, string Tone)[] Leaves =
+    [
+        ("150", "42", "1", "0", "gold"), ("98", "66", ".95", "-32", "sage"), ("206", "62", ".95", "30", "orange"),
+        ("48", "118", ".9", "-68", "gold"), ("256", "116", ".9", "66", "teal"), ("104", "140", ".75", "-55", "teal"),
+        ("200", "140", ".75", "52", "cream"), ("44", "182", ".75", "-104", "orange"), ("258", "182", ".75", "104", "sage"),
+    ];
+}

@@ -83,6 +83,7 @@ public class DateEntryTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.GotoAsync($"{Fixture.BaseUrl}/people/{person.Id}/edit");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.Locator(".ft-hill--sage .ft-hill__head").ClickAsync();
         var wedding = page.GetByLabel("Wedding date with Sadie Calendar", new() { Exact = true });
         await wedding.FillAsync("June 1945");
         await wedding.PressAsync("Tab");

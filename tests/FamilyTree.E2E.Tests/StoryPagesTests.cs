@@ -201,7 +201,7 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.GetByPlaceholder("e.g. Margaret").FillAsync("Clara");
         await page.GetByPlaceholder("e.g. Rosenberg").FillAsync("Bloom");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Add relationships" }).ClickAsync();
+        await page.Locator(".ft-hill--sage .ft-hill__head").ClickAsync();
         var children = page.GetByPlaceholder("Search by name…").Last;
         await page.GetByPlaceholder("Search by name…").Nth(1).ClickAsync();
         await page.Keyboard.TypeAsync("Viktor");

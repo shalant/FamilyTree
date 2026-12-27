@@ -21,7 +21,7 @@ public class PersonEditAccessTests : ComponentTestBase
 
         var cut = RenderComponent<PersonForm>(p => p.Add(x => x.LockRelationships, locked));
 
-        cut.FindAll(".ft-relationships-toggle").Should().HaveCount(locked ? 0 : 1);
+        cut.FindAll(".ft-relationships-grid").Should().HaveCount(locked ? 0 : 1);
         cut.Markup.Contains("Family links are managed by an admin.").Should().Be(locked);
     }
 }

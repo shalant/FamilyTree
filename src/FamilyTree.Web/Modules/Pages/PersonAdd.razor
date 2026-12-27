@@ -25,16 +25,14 @@
 }
 else
 {
-    <div class="ft-form-page">
-        <MudContainer MaxWidth="MaxWidth.Medium">
-            <div class="page-header">Add person</div>
-            <PersonForm @ref="_form"
-                        AllPeople="_allPeople"
-                        Initial="_initial"
-                        SubmitLabel="Add person"
-                        OnSubmit="HandleSubmit"
-                        OnCancel="@(() => Nav.NavigateTo("/people"))" />
-        </MudContainer>
+    <div class="ft-form-page ft-form-page--hills">
+        <HillsHeader Title="Add person" Subtitle="Only a name is needed. The rest can wait." />
+        <PersonForm @ref="_form"
+                    AllPeople="_allPeople"
+                    Initial="_initial"
+                    SubmitLabel="Add person"
+                    OnSubmit="HandleSubmit"
+                    OnCancel="@(() => Nav.NavigateTo("/people"))" />
     </div>
 }
 

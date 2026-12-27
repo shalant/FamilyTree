@@ -2,6 +2,18 @@
 
 ---
 
+## Hills that open (2026-12-27, branch `feat/hills-that-open`, chosen by the user)
+
+- [x] Add person, Edit person and Admin use the "hills that open" look: a cut-paper tree header, coloured
+      hills, one open at a time, in light and dark, checked by screenshot at desktop and 390px widths.
+- [x] Fixed on the way: the Admin counts ran off a phone screen.
+- [ ] After deploying: try adding and editing someone on a phone.
+- [ ] Decide whether People, Dashboard, Photos, Stories and Settings get the same look.
+- [ ] Admin Overview's "Deleted people" and "Users" rows look clickable and do nothing (they didn't before
+      this change either).
+
+---
+
 ## Brand fonts never loaded (2026-12-26, branch `fix/load-brand-fonts`)
 
 - [x] Fixed: the page loads Lora and Inter (it loaded only Roboto, so headings showed as Georgia and text as

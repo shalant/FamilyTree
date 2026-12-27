@@ -2417,8 +2417,6 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
    tab styling (centered, fixed-width-100%) is built for a horizontal strip —
    left-align the icon+label and give the rail a fixed column width instead of
    stretching to fill whatever space MudTabs hands it. */
-.ft-admin-tabs .mud-tabs-tabbar { width: 200px; flex-shrink: 0; }
-.ft-admin-tabs .mud-tab { justify-content: flex-start; text-align: left; }
 .ft-admin-nav-row { cursor: pointer; border-radius: 8px; transition: background-color 0.1s; }
 .ft-admin-nav-row:hover { background: var(--ft-green-50); }
 
@@ -2526,10 +2524,6 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
        mobile width rather than introducing a second off-canvas drawer pattern
        alongside the main AppBar's hamburger — this is the same layout the page
        already used (and still works) before the desktop rail was added. */
-    .ft-admin-tabs .mud-tabs-vertical { flex-direction: column !important; }
-    .ft-admin-tabs .mud-tabs-tabbar { width: 100% !important; }
-    .ft-admin-tabs .mud-tabs-tabbar-inner { flex-direction: row !important; }
-    .ft-admin-tabs .mud-tab { justify-content: center; text-align: center; }
 
     /* ── Auth pages/overlay (Login, Register, Forgot/Reset password, Story respond) ──
        Vertical centering via .intro-glass's `margin: auto 0` works well on desktop,
@@ -2832,7 +2826,6 @@ img.ft-photo { color: transparent; font-size: 0; }
     margin-top: 2px;
     line-height: 1.45;
 }
-.ft-relationships-toggle { text-transform: none !important; font-weight: 600; }
 .ft-photos-save-note { font-size: 12px; color: var(--ft-gray-500); margin-top: 3px; }
 /* html and body both set overflow (top of this file), which makes body a scroll box that never
    scrolls, so nothing inside it can stick. Undone here for the form pages only. */
@@ -2841,14 +2834,6 @@ body:has(.ft-person-form) { overflow: visible; }
     position: sticky;
     bottom: 0;
     z-index: 10;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    /* No side padding: Save lines up with the card edge and the Delete button below it. */
-    padding: 10px 0;
-    background: var(--ft-surface);
-    border-top: 1px solid var(--ft-line-border);
-    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08);
 }
 @media (max-width: 600px) {
     /* Two pickers side by side don't fit a phone. */
@@ -3578,3 +3563,138 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-album-note { margin: 40px 0 0; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
 /* A link to this section stops below the fixed top bar. */
 #made-by { scroll-margin-top: 80px; }
+
+/* ── Hills that open (Add / Edit person and Admin, 2026-12-27) ─────────────── */
+:root {
+    --ft-hill-sky: #e4ecd9;
+    --ft-hill-gold: #e0a93b;  --ft-hill-gold-ink: #2e2205;
+    --ft-hill-sage: #8db26b;  --ft-hill-sage-ink: #16230d;
+    --ft-hill-teal: #2f6b5a;  --ft-hill-teal-ink: #ffffff;
+    --ft-hill-clay: #d58a4b;  --ft-hill-clay-ink: #241206;
+    --ft-hill-pine: #205446;
+    --ft-paper-wood: #d9572b;
+    --ft-paper-gold: #e0a93b;
+    --ft-paper-sage: #8db26b;
+    --ft-paper-orange: #c97b3a;
+    --ft-paper-teal: #5f9e78;
+    --ft-paper-cream: #f3d27a;
+}
+[data-theme="dark"] {
+    --ft-hill-sky: #16241c;
+    --ft-hill-gold: #6e5116;  --ft-hill-gold-ink: #fff6dc;
+    --ft-hill-sage: #43592f;  --ft-hill-sage-ink: #eef6e6;
+    --ft-hill-teal: #21493e;  --ft-hill-teal-ink: #ffffff;
+    --ft-hill-clay: #754420;  --ft-hill-clay-ink: #fff0e2;
+    --ft-hill-pine: #132f27;
+}
+.ft-form-page--hills { padding-bottom: 0; }
+.ft-hills-column { max-width: 1016px; margin: 0 auto; padding: 0 28px; }
+.ft-hills-header {
+    position: relative;
+    overflow: hidden;
+    min-height: 270px;
+    background: var(--ft-hill-sky);
+}
+.ft-hills-header__words { position: relative; padding-top: 56px; padding-bottom: 60px; }
+.ft-hills-header__text { max-width: 560px; }
+.ft-hills-header__title {
+    margin: 0;
+    font: 600 clamp(32px, 6vw, 50px)/1.1 var(--ft-font-display);
+    color: var(--ft-green-800);
+    overflow-wrap: anywhere;
+}
+/* Routes moves focus to the h1 for screen readers; a heading isn't a control, so no box round it. */
+.ft-hills-header__title:focus,
+.ft-hills-header__title:focus-visible { outline: none !important; }
+.ft-main:has(.ft-form-page--hills) .ft-page-footer { margin-top: 0; border-top: 0; }
+.ft-hills-header__subtitle { margin: 8px 0 0; font-size: 18px; color: var(--ft-text-secondary); }
+.ft-paper-tree {
+    position: absolute;
+    right: max(24px, calc(50% - 540px));
+    bottom: 6px;
+    width: 240px;
+    height: 240px;
+}
+.ft-paper-tree__wood { fill: none; stroke: var(--ft-paper-wood); stroke-linecap: round; }
+.ft-paper-leaf--gold { fill: var(--ft-paper-gold); }
+.ft-paper-leaf--sage { fill: var(--ft-paper-sage); }
+.ft-paper-leaf--orange { fill: var(--ft-paper-orange); }
+.ft-paper-leaf--teal { fill: var(--ft-paper-teal); }
+.ft-paper-leaf--cream { fill: var(--ft-paper-cream); }
+
+.ft-hills { background: var(--ft-hill-pine); font-family: var(--ft-font-body); }
+.ft-hill {
+    position: relative;
+    padding-bottom: 40px;
+    background: var(--hill);
+    color: var(--hill-ink);
+}
+.ft-hill--gold { --hill: var(--ft-hill-gold); --hill-ink: var(--ft-hill-gold-ink); }
+.ft-hill--sage { --hill: var(--ft-hill-sage); --hill-ink: var(--ft-hill-sage-ink); }
+.ft-hill--teal { --hill: var(--ft-hill-teal); --hill-ink: var(--ft-hill-teal-ink); }
+.ft-hill--clay { --hill: var(--ft-hill-clay); --hill-ink: var(--ft-hill-clay-ink); }
+.ft-hill__edge {
+    position: absolute;
+    left: 0;
+    top: -39px;
+    width: 100%;
+    height: 40px;
+    fill: var(--hill);
+    pointer-events: none;
+}
+.ft-hill__inner { position: relative; max-width: 1016px; margin: 0 auto; padding: 0 28px; }
+.ft-hill__head {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    min-height: 64px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.ft-hill__head:focus-visible { outline: 3px solid var(--hill-ink); outline-offset: 2px; }
+.ft-hill__titles { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; }
+.ft-hill__title { font: 600 28px/1.25 var(--ft-font-display); }
+.ft-hill__summary { font-size: 16px; overflow-wrap: anywhere; }
+.ft-hill__chevron { flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ft-hill--open .ft-hill__chevron { transform: rotate(180deg); }
+.ft-hill__panel {
+    display: none;
+    margin: 4px 0 14px;
+    padding: 28px;
+    border-radius: 4px;
+    background: var(--ft-surface-card);
+    color: var(--mud-palette-text-primary);
+}
+.ft-hill--open .ft-hill__panel { display: block; }
+
+/* The last hill: Save stays pinned to the window, the page's other actions sit under it. */
+.ft-hills .ft-form-actions {
+    --hill: var(--ft-hill-pine);
+    background: var(--ft-hill-pine);
+    color: #fff;
+    padding: 4px 0 14px;
+}
+.ft-form-actions__inner { display: flex; flex-direction: column; gap: 8px; }
+.ft-hills .ft-form-actions .mud-button-text { color: #fff; }
+.ft-hills .ft-form-actions .mud-button-filled-primary { outline: 1px solid rgba(255, 255, 255, 0.6); }
+.ft-hills__footer { padding: 4px 0 28px; }
+.ft-hills__footer .mud-button-outlined { background: var(--ft-surface-card); }
+
+@media (max-width: 600px) {
+    .ft-hills-column, .ft-hill__inner { padding: 0 14px; }
+    .ft-hills-header { min-height: 210px; }
+    .ft-hills-header__words { padding-top: 32px; }
+    .ft-hills-header__text { max-width: 68%; }
+    .ft-paper-tree { width: 140px; height: 140px; right: -16px; bottom: 22px; }
+    .ft-hill__title { font-size: 24px; }
+    .ft-hill__panel { padding: 20px 14px; }
+}
+.ft-hills__end { position: relative; padding: 8px 0 32px; color: #fff; }
+.ft-hills__end .ft-hill__edge { --hill: var(--ft-hill-pine); }
+.ft-hills__end a { color: #fff; }

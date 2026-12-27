@@ -4,114 +4,111 @@
 
 <PageTitle>Admin — ArborKin</PageTitle>
 
+@using FamilyTree.Core.Services
+@using FamilyTree.Web.Modules.Components
+@inject IPlacementService Placement
+
 <style>
     .ft-admin-stat { transition: box-shadow 0.15s; cursor: default; }
     .ft-admin-stat:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important; }
     .ft-admin-nav-row { transition: background 0.1s; border-radius: 8px; cursor: pointer; }
     .ft-admin-nav-row:hover { background: var(--ft-green-50) !important; }
-    /* The panels area is a flex row and the active panel is its only child, so without a basis it
-       shrank to its content: Activity's table was 519px and Messages' 787px in a 1152px panel
-       (UX/UI review A8, 2026-11-17). The old rule here named .mud-tabs-panel, a class MudBlazor
-       does not render (it is .mud-tab-panel). */
-    .ft-admin-tabs .mud-tab-panel { flex: 1 1 100%; min-width: 0; }
     /* Secondary text in the Admin tables (dates, ids, senders) is 12px or smaller light grey;
        readable for a quick look, not for someone squinting at a laptop (A7). */
-    .ft-admin-tabs .ft-admin-secondary { font-size: 13px; color: var(--ft-gray-600); }
-    .mud-tabs-panel { min-width: 0; }
-    /* A wide table (Users, Stories) used to push the panel past the page's 1100px container, so
-       the right edge jumped from tab to tab (UX/UI review A1, 2026-11-15). The panel area keeps
-       its width and a wide table scrolls inside it. */
-    .ft-admin-tabs .mud-tabs-panels { min-width: 0; overflow-x: auto; }
-    /* On a phone the list of tabs took the whole width and pushed every panel off the screen
-       (found 2026-12-24, when the owner's email first led there). The list goes on top instead. */
-    @@media (max-width: 768px) {
-        .ft-admin-tabs { flex-direction: column !important; }
-        .ft-admin-tabs > .mud-tabs-tabbar { width: 100%; }
-        .ft-admin-tabs .mud-tabs-tabbar-wrapper { flex-direction: row !important; flex-wrap: wrap; width: 100% !important; }
-        .ft-admin-tabs .mud-tab { width: auto !important; min-width: 0 !important; padding: 6px 12px; text-transform: none; }
-        .ft-admin-tabs .mud-tab.mud-tab-active { background: var(--ft-green-50); border-radius: 8px; }
-        /* Every tab is in view, so none of MudBlazor's scrolling. */
-        .ft-admin-tabs .mud-tab-slider, .ft-admin-tabs .mud-tabs-scroll-button { display: none; }
-        .ft-admin-tabs .mud-tabs-tabbar-wrapper { transform: none !important; }
-        .ft-admin-tabs .mud-tabs-tabbar, .ft-admin-tabs .mud-tabs-tabbar-inner { height: auto !important; max-height: none !important; }
-        .ft-admin-tabs .mud-tabs-panels { width: 100%; padding: 8px 0 0 !important; }
+    .ft-admin-sections .ft-admin-secondary { font-size: 13px; color: var(--ft-gray-600); }
+    /* A wide table (Users, Stories) scrolls inside its hill rather than widening the page
+       (UX/UI review A1, 2026-11-15). */
+    .ft-admin-sections .mud-tabs-panels { min-width: 0; overflow-x: auto; padding-top: 16px; }
+    /* On a phone every section's name stays in view, wrapping onto a second line. */
+    @@media (max-width: 600px) {
+        .ft-admin-sections .mud-tabs-tabbar-wrapper { flex-wrap: wrap; width: 100% !important; transform: none !important; }
+        .ft-admin-sections .mud-tab { min-width: 0 !important; padding: 6px 12px; text-transform: none; }
+        .ft-admin-sections .mud-tab-slider, .ft-admin-sections .mud-tabs-scroll-button { display: none; }
+        .ft-admin-sections .mud-tab.mud-tab-active { background: var(--ft-green-50); border-radius: 8px; }
+        .ft-admin-sections .mud-tabs-tabbar, .ft-admin-sections .mud-tabs-tabbar-inner { height: auto !important; max-height: none !important; }
     }
 </style>
 
-<div style="padding:24px; max-width:1400px; margin:auto;">
-
-    <div style="margin-bottom:24px; display:flex; align-items:flex-end; justify-content:space-between; gap:12px;">
-        <div>
-            <div style="font-size:22px; font-weight:600; font-style:italic;
-                font-family:var(--ft-font-display); color:var(--ft-green-800); line-height:1.2;">
-                Admin
-            </div>
-            <div style="font-size:13px; color:var(--ft-gray-400); margin-top:2px;">
-                ArborKin system management
-            </div>
-        </div>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-admin-refresh"
+<div class="ft-form-page ft-form-page--hills">
+    <HillsHeader Title="Admin" Subtitle="ArborKin system management">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-admin-refresh mt-3"
                    StartIcon="@Icons.Material.Outlined.Refresh"
-                   OnClick="() => _reload++">
+                   OnClick="Refresh">
             Refresh
         </MudButton>
-    </div>
+    </HillsHeader>
 
-    <MudTabs Elevation="0" Rounded="false" ApplyEffectsToContainer="true"
-             Position="Position.Left" Class="ft-admin-tabs"
-             @bind-ActivePanelIndex="_activeTab">
-
-        <MudTabPanel Text="Dashboard" Icon="@Icons.Material.Outlined.SpaceDashboard">
+    <div class="ft-hills">
+        <Hill Title="Overview" Tone="gold" Summary="Numbers at a glance" Lazy="true"
+              Open="_open == 0" OnToggle="() => Toggle(0)">
             <DashboardTab @key="_reload" />
-        </MudTabPanel>
+        </Hill>
 
-        <MudTabPanel Text="Deleted" Icon="@Icons.Material.Outlined.DeleteSweep">
-            <DeletedTab @key="_reload" />
-        </MudTabPanel>
-
-        <MudTabPanel Text="Data check" Icon="@Icons.Material.Outlined.FactCheck">
-            <DataCheckTab @key="_reload" />
-        </MudTabPanel>
+        <Hill Title="Family records" Tone="sage" Summary="Deleted people, data check, stories" Lazy="true"
+              Open="_open == 1" OnToggle="() => Toggle(1)">
+            <MudTabs Elevation="0" Class="ft-admin-sections">
+                <MudTabPanel Text="Deleted" Icon="@Icons.Material.Outlined.DeleteSweep">
+                    <DeletedTab @key="_reload" />
+                </MudTabPanel>
+                <MudTabPanel Text="Data check" Icon="@Icons.Material.Outlined.FactCheck">
+                    <DataCheckTab @key="_reload" />
+                </MudTabPanel>
+                <MudTabPanel Text="Stories" Icon="@Icons.Material.Outlined.AutoStories">
+                    <StoriesTab @key="_reload" />
+                </MudTabPanel>
+            </MudTabs>
+        </Hill>
 
         @* SuperUser-only (finding S2, docs/security.md): Users exposes every family's
            accounts plus copyable password-reset links; audit log and activity have no
            family scope.
-           The services refuse family Admins too; hiding the tabs just avoids an error. *@
+           The services refuse family Admins too; hiding the hills just avoids an error. *@
         @if (_isSuperUser)
         {
-            <MudTabPanel Text="Problems" Icon="@Icons.Material.Outlined.ReportProblem">
-                <ProblemsTab @key="_reload" />
-            </MudTabPanel>
+            <Hill Title="Accounts" Tone="teal" Summary="@AccountsSummary" Lazy="true"
+                  Open="_open == 2" OnToggle="() => Toggle(2)">
+                <MudTabs Elevation="0" Class="ft-admin-sections">
+                    <MudTabPanel Text="Users" Icon="@Icons.Material.Outlined.Group">
+                        <UsersTab @key="_reload" />
+                    </MudTabPanel>
+                    @* Messages: every family writes to the owner's one inbox (UserMessageService). *@
+                    <MudTabPanel Text="Messages" Icon="@Icons.Material.Outlined.MailOutline">
+                        <MessagesTab @key="_reload" />
+                    </MudTabPanel>
+                </MudTabs>
+            </Hill>
 
-            <MudTabPanel Text="Users" Icon="@Icons.Material.Outlined.Group">
-                <UsersTab @key="_reload" />
-            </MudTabPanel>
-
-            <MudTabPanel Text="Audit log" Icon="@Icons.Material.Outlined.History">
-                <AuditLogTab @key="_reload" />
-            </MudTabPanel>
-
-            <MudTabPanel Text="Activity" Icon="@Icons.Material.Outlined.BarChart">
-                <ActivityTab @key="_reload" />
-            </MudTabPanel>
-
-            @* Messages: every family writes to the owner's one inbox (UserMessageService). *@
-            <MudTabPanel Text="Messages" Icon="@Icons.Material.Outlined.MailOutline">
-                <MessagesTab @key="_reload" />
-            </MudTabPanel>
+            <Hill Title="Records" Tone="clay" Summary="Problems, audit log, activity" Lazy="true"
+                  Open="_open == 3" OnToggle="() => Toggle(3)">
+                <MudTabs Elevation="0" Class="ft-admin-sections">
+                    <MudTabPanel Text="Problems" Icon="@Icons.Material.Outlined.ReportProblem">
+                        <ProblemsTab @key="_reload" />
+                    </MudTabPanel>
+                    <MudTabPanel Text="Audit log" Icon="@Icons.Material.Outlined.History">
+                        <AuditLogTab @key="_reload" />
+                    </MudTabPanel>
+                    <MudTabPanel Text="Activity" Icon="@Icons.Material.Outlined.BarChart">
+                        <ActivityTab @key="_reload" />
+                    </MudTabPanel>
+                </MudTabs>
+            </Hill>
         }
 
-        <MudTabPanel Text="Stories" Icon="@Icons.Material.Outlined.AutoStories">
-            <StoriesTab @key="_reload" />
-        </MudTabPanel>
-
-    </MudTabs>
+        <div class="ft-hills__end">
+            <svg class="ft-hill__edge" aria-hidden="true" viewBox="0 0 1000 40" preserveAspectRatio="none">
+                <path d="M0 30C220 40 420 10 620 8 800 8 900 22 1000 32V41H0Z" />
+            </svg>
+            <div class="ft-hills-column"><a href="/">Back to the family tree</a></div>
+        </div>
+    </div>
 </div>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
-    private int _activeTab;
+    // One hill open at a time; a tab loads its data only once its hill is opened.
+    private int _open;
+    private int _waiting;
     // Bumped by Refresh: a new @key makes the showing tab start over and reload its data.
     private int _reload;
     private bool _isSuperUser;
@@ -120,5 +117,26 @@
     {
         if (AuthState is not null)
             _isSuperUser = (await AuthState).User.IsInRole("SuperUser");
+        await CountWaitingAsync();
     }
+
+    private void Toggle(int hill) => _open = _open == hill ? -1 : hill;
+
+    private async Task Refresh()
+    {
+        _reload++;
+        await CountWaitingAsync();
+    }
+
+    // The owner's "waiting to be placed" email leads here, so the closed hill says so.
+    private async Task CountWaitingAsync()
+    {
+        if (!_isSuperUser) return;
+        var waiting = await Placement.GetWaitingAsync();
+        _waiting = waiting.Success ? waiting.Data!.Count : 0;
+    }
+
+    private string AccountsSummary => _waiting == 0
+        ? "Users and messages"
+        : $"{_waiting} waiting to be placed";
 }

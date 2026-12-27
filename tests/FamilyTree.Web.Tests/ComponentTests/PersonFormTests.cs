@@ -77,7 +77,6 @@ public class PersonFormTests : ComponentTestBase
             .Select(i => new PersonDto { Id = Guid.NewGuid(), FirstName = $"Person{i:00}", LastName = "Small" })
             .ToList();
         var cut = RenderComponent<PersonForm>(p => p.Add(f => f.AllPeople, all));
-        await ClickAsync(cut.FindAll("button").First(b => b.TextContent.Contains("Add relationships") || b.TextContent.Contains("Show")));
         var picker = cut.FindComponents<MudAutocomplete<PersonDto>>()[0];
 
         await cut.InvokeAsync(() => picker.Instance.OpenMenuAsync());
