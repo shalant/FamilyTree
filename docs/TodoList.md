@@ -2,6 +2,13 @@
 
 ---
 
+## Stories page: new look and a list view (asked 2026-12-27)
+
+- [ ] Give the Stories page the "page is the hill" look that Add, Edit and Admin got (#242).
+- [ ] Show stories as a list instead of one card each.
+
+---
+
 ## Fewer crossings, children nearer their parents (2026-12-27, branch `feat/fewer-crossings`)
 
 Details and scores: ADR 004, "Arranging a family a part at a time".
