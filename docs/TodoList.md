@@ -2,6 +2,19 @@
 
 ---
 
+## Fewer crossings, children nearer their parents (2026-12-27, branch `feat/fewer-crossings`)
+
+Details and scores: ADR 004, "Arranging a family a part at a time".
+
+- [x] New search that arranges a family a part at a time. 150 people: 5 crossings (branch moves alone) to 4 while waiting and 3 or 4
+      after a night, no lines through people or names, children 310 to about 230 from under their parents.
+- [x] 80 people and under are drawn as before until a background search is accepted. All fixtures unchanged.
+- [ ] After importing the document, time the first drawing and "Look for a better layout now" on the live site.
+- [ ] More strangers stand between siblings at 150 people than when only branches move (3 to 10, was 0). Look at it and decide.
+- [x] Cut as v6, not as the best (family still sees v5). Tag `layout-v6` on the merge commit.
+
+---
+
 ## Importing a relative's family document (2026-12-27, branch `feat/family-file-import`)
 
 - [x] One-time file import, super-user only, with preview, trial family and undo.
@@ -12,7 +25,7 @@
 
 ---
 
-## Layout v6 for large trees (2026-12-27, branch `feat/layout-v6-large-trees`)
+## Layout v6 for large trees, first part (2026-12-27, branch `feat/layout-v6-large-trees`)
 
 Goal: a relative's 89-person document joined to the live tree (150 people) drawn as well as possible.
 Details and scores: ADR 004, "Large trees".
@@ -22,7 +35,7 @@ Details and scores: ADR 004, "Large trees".
       between siblings 9 to 0. 80 people and under: unchanged.
 - [x] Scoring one drawing made faster, with identical results.
 - [x] Made-up 156-person family in the repo (`large-three-families`), with ratchet limits and a regression test.
-- [ ] Look at it as "Newest" in the super-user's picker once the tree has more than 80 people, then cut v6.
+- [ ] Look at it as "Newest" in the super-user's picker once the tree has more than 80 people (cut as v6, 2026-12-27).
 - [x] Better drawings are looked for in the background and offered, so nobody waits for the long search
       (branch `feat/overnight-layout`, ADR 004, "Looking for a better drawing overnight").
 - [ ] Try it as the super-user on the live site: time the search there and check that pages stay quick

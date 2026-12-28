@@ -76,6 +76,36 @@ public class KeptLayoutTests
         again.ShownScore.Should().BeApproximately(found.Score, 0.5);
     }
 
+    [Fact]
+    public void ASearch_GoesOnFromSeveralDrawings_AndIsTheSameEveryTime()
+    {
+        var (people, couples) = Without();
+        var shown = Places(new BestTimelineLayoutEngine().ComputeLayout(people, couples, null));
+        TimelineLayoutEngine.Found Search()
+        {
+            var first = new TimelineLayoutEngine().FindBetter(people, couples, [shown], 4, 1);
+            first.Pool.Count.Should().BeGreaterThan(1);
+            var second = new TimelineLayoutEngine().FindBetter(people, couples, first.Pool, 4, 5);
+            second.Score.Should().BeLessThanOrEqualTo(first.Score);
+            return second;
+        }
+        Search().Places.Should().Equal(Search().Places);
+    }
+
+    // The search only avoids what it counts, so what it says it found must be what is drawn.
+    [Theory, InlineData("realistic-two-families"), InlineData("realistic-descendants"), InlineData("extreme"), InlineData("two-bridges")]
+    public void ASearch_CountsEveryFaultThatIsDrawn(string name)
+    {
+        var (shownLayout, people, couples) = LayoutFixture.LoadNamed(name).Layout(new BestTimelineLayoutEngine());
+        for (var seed = 1; seed <= 3; seed++)
+        {
+            var found = new TimelineLayoutEngine().FindBetter(people, couples, [Places(shownLayout)], 2, seed);
+            var drawn = new TimelineLayoutEngine().ComputeKept(people, couples, null, null, new($"{name} {seed}", found.Places));
+            var report = LayoutQualityMetrics.Compute(drawn, people, couples);
+            (report.Crossings + report.LinesThroughNodes + report.LinesThroughLabels).Should().BeLessThanOrEqualTo(found.Tangles);
+        }
+    }
+
     [Theory, InlineData(1), InlineData(2)]
     public void WhatIsOffered_IsNeverMoreTangled(int seed)
     {

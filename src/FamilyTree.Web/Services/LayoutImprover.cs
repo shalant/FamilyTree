@@ -138,9 +138,10 @@ public sealed class LayoutImprover(
         return Search(engine, people, couples, shown, rounds, seed, () => worked.Elapsed < length, Tick);
     }
 
-    // Several rounds in a row, each from the last, then again from what is shown: a run of rounds
-    // settles into one arrangement, and a fresh start can reach a better one.
-    internal const int RoundsInARow = 6;
+    // Each round goes on from the best few drawings of the rounds before, since the search makes new
+    // ones by combining them (2026-12-27). Now and then it starts again from what is shown: after this
+    // many rounds the best few are mostly the same arrangement, and a fresh start can reach a better one.
+    internal const int RoundsInARow = 30;
 
     internal static TimelineLayoutEngine.Found Search(
         TimelineLayoutEngine engine, List<PersonDto> people, List<CoupleDto> couples,
@@ -154,7 +155,7 @@ public sealed class LayoutImprover(
         bool Clear(TimelineLayoutEngine.Found f) => f.Tangles <= shownTangles;
         for (var round = 1; round < rounds && goOn(); round++)
         {
-            last = engine.FindBetter(people, couples, round % RoundsInARow == 0 ? shown : [last.Places], 1, seed + round, tick);
+            last = engine.FindBetter(people, couples, round % RoundsInARow == 0 ? shown : last.Pool, 1, seed + round, tick);
             if (Clear(last) && (last.Score < best.Score || !Clear(best))) best = last;
         }
         // Nothing clear enough: as if nothing was found.
