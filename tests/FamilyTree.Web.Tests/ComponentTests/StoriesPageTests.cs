@@ -17,7 +17,7 @@ namespace FamilyTree.Web.Tests.ComponentTests;
 
 // UX/UI review #8 (docs/uxui/, 2026-11-17): with no stories the page showed two identical
 // "Add story" buttons (the header's and the empty card's) inside a frosted-glass card.
-// The empty card now holds the page's one action, in the same card style as the stories.
+// The empty state holds the page's one action.
 public class StoriesPageTests : ComponentTestBase
 {
     private readonly FakeStoryService _stories = new();
@@ -60,10 +60,10 @@ public class StoriesPageTests : ComponentTestBase
         var story = new StoryDto { Id = Guid.NewGuid(), Title = "The red bicycle", Body = "It had no brakes", UnlinkedPersonName = "Victor" };
         _stories.Approved.Add(story);
 
-        var card = RenderComponent<Stories>().Find("a.ft-story-card");
+        var row = RenderComponent<Stories>().Find("a.ft-story-row");
 
-        card.GetAttribute("href").Should().Be($"/stories/{story.Id}");
-        card.TextContent.Should().Contain("The red bicycle").And.Contain("About Victor");
+        row.GetAttribute("href").Should().Be($"/stories/{story.Id}");
+        row.TextContent.Should().Contain("The red bicycle").And.Contain("About Victor");
     }
 
     [Theory]

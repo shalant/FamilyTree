@@ -156,6 +156,11 @@ public class StoryPagesTests(InviteOnlyAppFixture fixture) : E2eTestBase(fixture
         await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Edit story" })).ToHaveCountAsync(0);
         var wide = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - innerWidth");
         Assert.True(wide <= 0, $"The story page is {wide}px wider than the screen.");
+
+        // Back on the list, the story is a row under the hill.
+        await page.GotoAsync($"{Fixture.BaseUrl}/stories");
+        await Expect(page.Locator("a.ft-story-row", new() { HasText = "Viktor Stone" }).First).ToBeVisibleAsync();
+        await ShotAsync(page, $"{name}-11-list-row");
     }
 
     // Found live 2026-12-25: a story about a typed name had no way to add anyone.
