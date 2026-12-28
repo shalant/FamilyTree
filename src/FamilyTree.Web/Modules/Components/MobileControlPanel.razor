@@ -9,6 +9,7 @@
 @using FamilyTree.Web.Services
 @inject TreeContextService TreeContext
 @inject ThemeService Theme
+@inject LayoutEngineSelector LayoutSelector
 @implements IDisposable
 
 @if (_shown)
@@ -58,6 +59,28 @@
             <MudIcon Icon="@(_isDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)" Style="font-size:18px;" />
             @(_isDark ? "Light mode" : "Dark mode")
         </button>
+
+        @* The same choice as the desktop toolbar's picker, for the same people: without it, someone who
+           said yes to a better layout on a phone could not go back (2026-12-27). *@
+        @if (LayoutSelector.Available.Count > 1)
+        {
+            <div class="ft-mobile-panel-layouts" role="group" aria-label="Tree layout">
+                <div class="ft-mobile-panel-stats">Tree layout</div>
+                @foreach (var option in LayoutSelector.Available)
+                {
+                    var chosen = option == LayoutSelector.Current;
+                    <button @key="option.Key" class="ft-mobile-panel-btn ft-mobile-panel-btn--wide ft-mobile-panel-layout"
+                            aria-pressed="@(chosen ? "true" : "false")"
+                            @onclick="@(() => ChooseLayout(option.Key))" @onclick:stopPropagation="true">
+                        @if (chosen)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Check" Style="font-size:18px;" />
+                        }
+                        @option.Name
+                    </button>
+                }
+            </div>
+        }
     </div>
     <div class="@("ft-mobile-panel-backdrop" + (_closing ? " ft-mobile-panel-backdrop--closing" : ""))"
          @onclick="@(() => TreeContext.CloseMobilePanel())"></div>
@@ -125,6 +148,13 @@
     // panel's previous Center-tree-only incarnation did.
     private void OnZoomIn() => TreeContext.RequestZoomIn();
     private void OnZoomOut() => TreeContext.RequestZoomOut();
+
+    // Closes, so the tree they chose is what they see.
+    private void ChooseLayout(string key)
+    {
+        TreeContext.CloseMobilePanel();
+        LayoutSelector.TrySelect(key);
+    }
 
     private void OnCenter()
     {

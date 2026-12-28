@@ -163,8 +163,7 @@ else
                 Manage
             </div>
 
-            <div class="ft-admin-nav-row" style="display:flex; align-items:center; gap:10px;
-                padding:10px 8px;">
+            <button type="button" class="ft-admin-nav-row ft-admin-open-deleted" @onclick="OnOpenDeleted">
                 <MudIcon Icon="@Icons.Material.Outlined.DeleteSweep"
                          Style="font-size:20px; color:var(--ft-gray-400);" />
                 <div>
@@ -178,19 +177,22 @@ else
                     <MudBadge Content="@_deletedCount" Color="Color.Warning"
                               Style="margin-left:auto;" />
                 }
-            </div>
+            </button>
 
-            <div class="ft-admin-nav-row" style="display:flex; align-items:center; gap:10px;
-                padding:10px 8px;">
-                <MudIcon Icon="@Icons.Material.Outlined.Group"
-                         Style="font-size:20px; color:var(--ft-gray-400);" />
-                <div>
-                    <div style="font-size:13px; color:var(--ft-gray-700);">Users</div>
-                    <div style="font-size:11px; color:var(--ft-gray-300);">
-                        @(_userCount == 0 ? "Ready for auth" : $"{_userCount} registered")
+            @* The Users tab is the super-user's alone (finding S2, docs/security.md). *@
+            @if (_siteWide)
+            {
+                <button type="button" class="ft-admin-nav-row ft-admin-open-users" @onclick="OnOpenUsers">
+                    <MudIcon Icon="@Icons.Material.Outlined.Group"
+                             Style="font-size:20px; color:var(--ft-gray-400);" />
+                    <div>
+                        <div style="font-size:13px; color:var(--ft-gray-700);">Users</div>
+                        <div style="font-size:11px; color:var(--ft-gray-300);">
+                            @(_userCount == 0 ? "Ready for auth" : $"{_userCount} registered")
+                        </div>
                     </div>
-                </div>
-            </div>
+                </button>
+            }
 
             <div style="margin-top:20px; padding-top:16px;
                 border-top:.5px solid var(--ft-line-border);">
@@ -238,6 +240,10 @@ else
 }
 
 @code {
+    /// <summary>Opens the tab a row under Manage is about; the tabs are the page's.</summary>
+    [Parameter] public EventCallback OnOpenDeleted { get; set; }
+    [Parameter] public EventCallback OnOpenUsers { get; set; }
+
     private bool _loading = true;
     private bool _siteWide;
 

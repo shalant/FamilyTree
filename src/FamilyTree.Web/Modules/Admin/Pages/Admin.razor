@@ -59,7 +59,8 @@
     <MudTabs Elevation="0" Class="ft-admin-sections" @bind-ActivePanelIndex="_activeTab">
 
         <MudTabPanel Text="Dashboard" Icon="@Icons.Material.Outlined.SpaceDashboard">
-            <DashboardTab @key="_reload" />
+            <DashboardTab @key="_reload" OnOpenDeleted="() => _activeTab = DeletedTabIndex"
+                          OnOpenUsers="() => _activeTab = UsersTabIndex" />
         </MudTabPanel>
 
         <MudTabPanel Text="Deleted" Icon="@Icons.Material.Outlined.DeleteSweep">
@@ -109,6 +110,8 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
+    private const int DeletedTabIndex = 1;
+    private const int UsersTabIndex = 4;   // super-user only
     private int _activeTab;
     // Bumped by Refresh: a new @key makes the showing tab start over and reload its data.
     private int _reload;
@@ -123,7 +126,7 @@
     private IEnumerable<Waiting> WaitingItems => new Waiting[]
     {
         new(_stories, Plural(_stories, "story to approve", "stories to approve"), "Waiting on the Stories tab", "gold", _isSuperUser ? 8 : 3),
-        new(_toPlace, Plural(_toPlace, "person to place", "people to place"), "Said how they're related", "sage", 4),
+        new(_toPlace, Plural(_toPlace, "person to place", "people to place"), "Said how they're related", "sage", UsersTabIndex),
         new(_checks, Plural(_checks, "thing to check", "things to check"), "Found by the data check", "orange", 2),
     }.Where(w => w.Count > 0);
 
