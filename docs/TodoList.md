@@ -2,9 +2,12 @@
 
 ---
 
-## Low, Medium and High look (asked 2026-12-27)
+## Low, Medium and High look (asked 2026-12-27, shelved the same day)
 
-- [ ] One choice in Settings that sets how rich the app looks. Low: plain page headers, plain circles instead of
+Shelved: every later page change would need checking in three looks, for little gain to the family. An untested
+draft is on the branch `feat/look-levels`; don't delete it or `feat/hills-that-open`.
+
+- [ ] Only if asked again: one choice in Settings that sets how rich the app looks. Low: plain page headers, plain circles instead of
       leaves, no animation. Medium (default): today's look. High: "hills that open" (look 21, on
       `feat/hills-that-open`). It sets the existing Leaves and Gentle motion switches, which can still be changed.
 
@@ -28,7 +31,9 @@ Details and scores: ADR 004, "Children under their parents".
 - [x] Tried on 150 people, and on three trees with 100 invented people added, many without dates.
 - [x] Ratchet loosened by hand, agreed 2026-12-27: 39 more crossings against 57 fewer lines through people on the generated families.
 - [x] Cut as v7, not as the best (family still sees v5). Tag `layout-v7` on the merge commit.
-- [ ] Decade labels are too loud on a phone, and a phone held sideways gets the desktop layout.
+- [x] Fixed 2026-12-27 (branch `fix/phone-years-and-sideways`): on a phone, faint decade labels show only while
+      the tree is being moved, then fade. A phone held sideways gets the phone layout.
+- [ ] Check both on a real phone.
 
 ---
 

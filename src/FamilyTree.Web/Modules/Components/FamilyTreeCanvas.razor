@@ -336,7 +336,7 @@
         if (firstRender)
         {
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=11");
+                "import", "/js/canvas-interaction.js?v=12");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",

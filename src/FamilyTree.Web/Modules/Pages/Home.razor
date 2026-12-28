@@ -167,7 +167,7 @@ else
                        OnReset="HandleReset"
                        OnRefresh="RefreshDataAsync"
                        OnExport="HandleExport"
-                       ForceCollapsed="_isNarrowViewport" />
+                       ForceCollapsed="_isPhone" />
     </div>
 
     <HeroOverlayComponent FocusPerson="_focusPerson"
@@ -244,14 +244,14 @@ else
     private DotNetObjectReference<Home>? _dotNetRef;
     private (double Left, double Top)? _toolbarPos;
     private (double Left, double Top)? _heroPos;
-    private bool _isNarrowViewport;
+    private bool _isPhone;
     private bool _treeHintChecked = false;
     private string? _treeHint;
     private bool _linkingModalChecked = false;
 
     // Mobile/tablet always anchors bottom-left, ignoring any saved drag position from
     // a wider session — a position dragged-to on desktop may not even be on-screen here.
-    private string _toolbarStyle => _toolbarPos.HasValue && !_isNarrowViewport
+    private string _toolbarStyle => _toolbarPos.HasValue && !_isPhone
         ? $"position:fixed; left:{(int)_toolbarPos.Value.Left}px; top:{(int)_toolbarPos.Value.Top}px; z-index:1200;"
         : "position:fixed; bottom:24px; left:24px; z-index:1200;";
 
@@ -546,7 +546,7 @@ else
         // elements appearing after initial load (toolbar/hero) get wired up.
         if (_dragModule == null)
         {
-            _dragModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/ftDrag.js?v=2");
+            _dragModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/ftDrag.js?v=3");
             _dotNetRef  = DotNetObjectReference.Create(this);
 
             var tb = await _dragModule.InvokeAsync<double[]?>("loadPos", "toolbar", "ft-toolbar", 0);
@@ -611,11 +611,10 @@ else
     }
 
     [JSInvokable]
-    public void OnViewportWidthChanged(double width)
+    public void OnPhoneLayoutChanged(bool isPhone)
     {
-        var isNarrow = width <= 768;
-        if (isNarrow == _isNarrowViewport) return;
-        _isNarrowViewport = isNarrow;
+        if (isPhone == _isPhone) return;
+        _isPhone = isPhone;
         StateHasChanged();
     }
 

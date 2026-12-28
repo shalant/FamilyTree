@@ -60,15 +60,13 @@ export function resetView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX)
     _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX);
 }
 
-// Phones and tablets (the app's one mobile breakpoint): the fixed app bar covers the top of the
-// full-screen canvas, so the framed area starts below it.
-const MOBILE_MAX_WIDTH = 768;
-
 // Width of the decade-label column on the left (label at left:10px, about 34px wide, plus room).
 const TIMELINE_GUTTER = 52;
 
-function _appBarBottom(viewportWidth) {
-    if (viewportWidth > MOBILE_MAX_WIDTH) return 0;
+// On a phone the fixed app bar covers the top of the full-screen canvas, so the framed area starts
+// below it.
+function _appBarBottom() {
+    if (!window.ftIsPhone()) return 0;
     const bar = document.getElementById('ft-appbar');
     return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
 }
@@ -82,7 +80,7 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
         // and fitting only the height zoomed in until the parents were cut off.
         const genHeight = genBotY - genTopY;
         const padding = 140; // air above and below, so grandparents and grandchildren peek in
-        const topInset = _appBarBottom(rect.width);
+        const topInset = _appBarBottom();
         const availH = Math.max(rect.height - topInset, 100);
         const zoomH = availH / (genHeight + padding * 2);
 
@@ -96,7 +94,7 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
         let zoomW = Infinity;
         if (genLeftX != null && genRightX != null && genRightX > genLeftX) {
             // A margin either side where there is room; a phone needs all its width.
-            const side = rect.width > MOBILE_MAX_WIDTH ? 80 : 0;
+            const side = window.ftIsPhone() ? 0 : 80;
             zoomW = availW / (genRightX - genLeftX + side * 2);
         }
 
@@ -406,9 +404,15 @@ function _syncBackToMe() {
     button.toggleAttribute('data-offscreen', off);
 }
 
+let _yearsTimer = null;
+
 function _syncTimeline() {
     const timeline = document.getElementById('ft-timeline');
     if (!timeline) return;
+    // On a phone the years show only while the tree is moving (app.css).
+    timeline.classList.add('ft-timeline--moving');
+    clearTimeout(_yearsTimer);
+    _yearsTimer = setTimeout(() => timeline.classList.remove('ft-timeline--moving'), 1200);
     const vh = _viewport ? _viewport.clientHeight : window.innerHeight;
     const labels = timeline.querySelectorAll('[data-canvas-y]');
     labels.forEach(el => {
