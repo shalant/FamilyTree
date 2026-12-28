@@ -44,7 +44,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // The last version cut from this code (docs/Testing/layout-versions.md). Anything changed
     // since is unreleased; the picker shows this engine as "Newest". Set by
     // scripts/cut-layout-version.ps1, never by hand.
-    public const string Version = "v6";
+    public const string Version = "v7";
 
     // The day that version was cut, shown beside it in the picker so a screenshot says which
     // code drew it. Set by the same script.
@@ -60,6 +60,9 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int Gen1Size = 70;
     private const int DefaultSize = 60;
     private const double PxPerYear = 6.5;
+    // Lines are placed as if everyone were Gen1Size, but most circles are drawn at DefaultSize, so the line
+    // down from a couple starts this much higher than where it was placed (2026-12-27).
+    private const double DrawnSmaller = (Gen1Size - DefaultSize) / 2.0;
 
     private const int GenerationYears = 25;   // assumed parent-to-child gap when inferring a year
     private const int MinParentChildGap = 20; // an inferred year never puts a child closer than this
@@ -82,6 +85,8 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int QuickRounds = 12, QuickDraws = 12; // as below, while a visitor waits
     private const int SmallPart = 45;        // a part this small is arranged as it is, not cut further
     private const int DrawsPerPerson = 50;   // changes tried, per person in the part, each time over
+    private const int Regroupings = 300;     // orders tried of the families round one couple
+    private const int BestOrders = 6;        // of those, how many are worth improving
     private const int PoolSize = 8;          // good drawings kept, to combine
     private const double PartWander = 2500;  // how much worse a step may be, at the start of arranging a part
     private const double PairWander = 1000;  // and after combining two drawings
@@ -441,8 +446,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         // costs as much as moving a child 2,500 further from under their parents, a line through
         // somebody or their name always costs more than a crossing, and only distance beyond the first
         // 150 counts, since a few brothers and sisters can't all stand right below their parents.
+        // Strangers between siblings cost nothing there: charged one by one, a husband's brothers and their
+        // children were too dear to put between his wife and her siblings, so the couple's own daughters
+        // were drawn half a tree away from them instead.
         private sealed record Weights(double Merged, double ThroughPerson, double ThroughName, double Crossing, double Stranger, double ChildFar);
-        private static readonly Weights Usual = new(450, 500, 200, 160, 220, 0), Closer = new(5000, 6000, 5000, 2500, 800, 1);
+        private static readonly Weights Usual = new(450, 500, 200, 160, 220, 0), Closer = new(5000, 6000, 5000, 2500, 0, 1);
         private const double SpouseBetween = 60, PartnersApart = 200, HalfSiblingGap = 0.35, OffCentre = 0.25, Length = 0.1, Width = 0.15;
         private const double Near = 150, VeryFar = 600;
         private readonly Weights _w;
@@ -604,10 +612,12 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 // the bar, another family's bar at exactly that height crossed it without being counted.
                 if (_closer && top < bar && _units[u].Kids.Length == 1 && Math.Abs(_dropX[u][0] - stemX) <= 12)
                 {
-                    Upright(u, stemX, top, _dropY[u][0]);
+                    Upright(u, stemX, top - DrawnSmaller, _dropY[u][0]);
                     continue;
                 }
-                if (top < bar) Upright(u, stemX, top, bar);
+                // Circles are drawn up to 5 smaller than scored, so the line down starts that much higher. A bar
+                // squeezed in between crossed it without being counted (2026-12-27).
+                if (top < bar) Upright(u, stemX, top - (_closer ? DrawnSmaller : 0), bar);
                 var (l, r) = (stemX, stemX);
                 for (var k = 0; k < _dropX[u].Length; k++)
                 {
@@ -630,11 +640,23 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             {
                 var (l, r) = (set.Min(m => x[m]), set.Max(m => x[m]));
                 var top = set.Min(m => _y[m] - _size[m] / 2.0) - SiblingBarGap;
-                var bar = top;
+                var (bar, fewest) = (top, (Along: int.MaxValue / 2, Hits: 0, Crossings: 0));
                 for (var k = 0; k < SiblingBarTries; k++)
                 {
-                    bar = top - k * SiblingBarStep;
-                    if (!_flat.Any(f => Math.Abs(f.Y1 - bar) < SiblingLineClearance && Math.Min(f.X2, r) - Math.Max(f.X1, l) > 2)) break;
+                    var y = top - k * SiblingBarStep;
+                    var (along, hits, crossings) = (0, 0, 0);
+                    foreach (var f in _flat)
+                        if (Math.Abs(f.Y1 - y) < SiblingLineClearance && Math.Min(f.X2, r) - Math.Max(f.X1, l) > 2) along++;
+                    foreach (var n in _comp)
+                    {
+                        if (x[n] + _name[n] / 2 < l || x[n] - _name[n] / 2 > r || set.Contains(n)) continue;
+                        var below = y - _y[n];
+                        if (below > -_size[n] / 2.0 && below < _size[n] / 2.0 + 4 + _labelHeight[n]) hits++;
+                    }
+                    foreach (var v in _upright)
+                        if (v.X1 > l + 0.01 && v.X1 < r - 0.01 && v.Y1 < y - 0.01 && v.Y2 > y + 0.01) crossings++;
+                    if ((along + hits, crossings).CompareTo((fewest.Along + fewest.Hits, fewest.Crossings)) < 0) (bar, fewest) = (y, (along, hits, crossings));
+                    if (fewest == (0, 0, 0)) break;
                 }
                 Flat(owner, l, r, bar);
                 foreach (var m in set) Upright(owner, x[m], bar, _y[m] - _size[m] / 2.0);
@@ -741,6 +763,8 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                     if (f.X2 < px - 45 || f.X1 > px + 45) continue;
                     if (Math.Abs(f.Y1 - py) < r - 2 && f.X1 < px - r - 5 && f.X2 > px + r + 5) { cost += _w.ThroughPerson; Tangles++; }
                     else if (f.Y1 > nt && f.Y1 < nb && f.X1 < nr && f.X2 > nl) { cost += _w.ThroughName; Tangles++; }
+                    // Along the very bottom of somebody's circle, touching the circle and the name (2026-12-27).
+                    else if (_closer && f.Y1 >= py + r - 2 && f.Y1 <= nt && f.X1 < px - r - 5 && f.X2 > px + r + 5) { cost += _w.ThroughName; Tangles++; }
                 }
                 var upright = CollectionsMarshal.AsSpan(_upright);
                 for (var k = FirstFrom(upright, px - 45); k < upright.Length && upright[k].X1 < px + 45; k++)
@@ -785,7 +809,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // wider bar goes over the narrower ones.
     private const int SiblingBarGap = 18;  // the connector builder's span sits this far above a child
     private const int SiblingBarStep = 12; // further bars, each clear of the last (MergeDistance 3)
-    private const int SiblingBarTries = 8;
+    private const int SiblingBarTries = 16;
 
     private static List<SiblingLink> RouteSiblingLinks(Graph g, Dictionary<Guid, LayoutNode> nodeMap, List<Line> drawn)
     {
@@ -811,6 +835,18 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             var memberIds = members.Select(m => m.Person.Id).ToHashSet();
             var others = nodeMap.Values.Where(n => !memberIds.Contains(n.Person.Id)).ToList();
             var top = members.Min(m => m.Y - m.Size / 2.0) - SiblingBarGap;
+            // A sibling whose parents are here has a line of their own coming down to them, and the link
+            // rises along it. That isn't another family's line; counting it as one (until 2026-12-27) made
+            // a straight line through five people look better than a clear bar above them.
+            bool Own(Line d) => Math.Abs(d.X1 - d.X2) < 0.5 && members.Any(m =>
+            {
+                if (Math.Abs(m.X - d.X1) >= 0.5) return false;
+                // The piece touching the circle, or the one above it that this one hangs from.
+                var (bottom, reach) = (Math.Max(d.Y1, d.Y2), m.Y - m.Size / 2.0);
+                return Math.Abs(bottom - reach) < 1 || drawn.Any(e => Math.Abs(e.X1 - m.X) < 0.5 && Math.Abs(e.X2 - m.X) < 0.5
+                    && Math.Abs(Math.Max(e.Y1, e.Y2) - reach) < 1 && Math.Abs(Math.Min(e.Y1, e.Y2) - bottom) < 1);
+            });
+            var strangers = drawn.Where(d => !Own(d)).ToList();
             var routes = new List<double?> { null }
                 .Concat(Enumerable.Range(0, SiblingBarTries).Select(k => (double?)(top - k * SiblingBarStep)));
             // Drawn as a chain left to right (Louis to Tilly, Tilly to David), not the recorded
@@ -822,11 +858,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 .MinBy(route =>
                 {
                     var segs = route.SelectMany(l => l.Segments).ToList();
-                    var along = segs.Sum(s => drawn.Count(d => Along(s, d)));
-                    var hits = segs.Sum(s => others.Count(n => DistanceToSegment(n.X, n.Y, s) < n.Size / 2.0));
+                    var along = segs.Sum(s => strangers.Count(d => Along(s, d)));
+                    var hits = segs.Sum(s => others.Count(n => DistanceToSegment(n.X, n.Y, s) < n.Size / 2.0 || ThroughName(n, s)));
                     var crossings = segs.Sum(s => drawn.Count(d => Cross(s, d)));
                     var length = segs.Sum(s => Math.Abs(s.X2 - s.X1) + Math.Abs(s.Y2 - s.Y1));
-                    return (along, hits, crossings, length);
+                    return (along + hits, crossings, length);
                 })!;
             links.AddRange(best);
             drawn.AddRange(best.SelectMany(l => l.Segments));
@@ -847,6 +883,14 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 .Select(v => v.X1).Distinct().Order().ToList();
             return gaps.Count > 0 ? l with { Gaps = gaps } : l;
         })];
+    }
+
+    // A level or upright line through the name and year under somebody.
+    private static bool ThroughName(LayoutNode n, Line s)
+    {
+        var (half, top) = (NameWidth(n.Person) / 2, n.Y + n.Size / 2.0 + 5);
+        return Math.Max(s.X1, s.X2) > n.X - half && Math.Min(s.X1, s.X2) < n.X + half
+            && Math.Max(s.Y1, s.Y2) > top && Math.Min(s.Y1, s.Y2) < top + (n.Person.BirthDate is null ? 14 : 28);
     }
 
     // Two level (or two upright) lines closer than SiblingLineClearance and sharing more than
@@ -1944,11 +1988,14 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 if (pool.Count == 0) AddTo(pool, start with { Score = double.MaxValue });
                 return;
             }
+            var crowded = Crowded();
             for (var round = 0; round < rounds; round++)
             {
                 var next = how with { Seed = how.Seed + round };
                 var random = new Random(next.Seed);
-                AddTo(pool, pool.Count > 2 && random.Next(100) < 60 ? Combine(pool, random, next) : ArrangePart(next));
+                var kind = pool.Count > 0 ? random.Next(100) : 100;
+                AddTo(pool, kind < 30 && crowded.Count > 0 ? Regroup(pool, crowded, random, next)
+                    : kind < 70 && pool.Count > 2 ? Combine(pool, random, next) : ArrangePart(next));
             }
         }
 
@@ -1999,6 +2046,74 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                     if (score < joined.Score) joined = Snapshot(score);
                 }
             return joined;
+        }
+
+        // The couples with three or more families beside them, most crowded first, and those families: his
+        // brothers', hers, and the one a daughter married into. There are only two sides, so which family
+        // stands where decides most of the drawing, and small steps hardly ever get from one order to another.
+        List<(int Hub, List<HashSet<int>> Families)> Crowded()
+        {
+            var found = new List<(int Hub, List<HashSet<int>> Families, int Third)>();
+            for (var hub = 0; hub < blocks.Count; hub++)
+            {
+                if (links[hub].Count < 3) continue;
+                var seen = new HashSet<int> { hub };
+                var families = new List<HashSet<int>>();
+                foreach (var first in links[hub].Order())
+                {
+                    if (!seen.Add(first)) continue;
+                    var family = new HashSet<int> { first };
+                    var stack = new Stack<int>(family);
+                    while (stack.Count > 0)
+                        foreach (var n in links[stack.Pop()])
+                            if (seen.Add(n)) { family.Add(n); stack.Push(n); }
+                    families.Add(family);
+                }
+                families = [.. families.OrderByDescending(f => f.Count)];
+                if (families.Count >= 3 && families[2].Count >= 3) found.Add((hub, families, families[2].Count));
+            }
+            return [.. found.OrderByDescending(f => f.Third).ThenBy(f => f.Hub).Take(6).Select(f => (f.Hub, f.Families))];
+        }
+
+        // The families round one crowded couple set side by side in many orders, each as it was or turned
+        // round. Its small families, such as a childless daughter's, stay below it. The best is improved.
+        Order Regroup(List<(Order Order, double[] X)> pool, List<(int Hub, List<HashSet<int>> Families)> crowded, Random random, Parts how)
+        {
+            var x = pool[random.Next(pool.Count)].X;
+            var (_, families) = crowded[random.Next(2) == 0 ? 0 : random.Next(crowded.Count)];
+            var large = families.Take(5).Where(f => f.Count >= 3).ToList();
+            var home = Enumerable.Range(0, blocks.Count).Except(large.SelectMany(f => f)).ToHashSet();
+            List<HashSet<int>> sets = [home, .. large];
+            var members = sets.Select(set => set.SelectMany(b => blocks[b].Members).ToList()).ToList();
+            var edges = members.Select(of => (Left: of.Min(m => x[m]), Right: of.Max(m => x[m]))).ToList();
+            var orders = new Dictionary<string, Order>(); // the best found for each order, a mirror image counting as the same
+            for (var turn = 0; turn < Regroupings; turn++)
+            {
+                how.Tick?.Invoke();
+                var places = new Dictionary<Guid, double>();
+                var at = 0.0;
+                var order = Enumerable.Range(0, sets.Count).OrderBy(_ => random.Next()).ToList();
+                foreach (var k in order)
+                {
+                    var (left, right) = edges[k];
+                    var turned = random.Next(2) == 0;
+                    foreach (var m in members[k]) places[g.People[m].Id] = at + (turned ? right - x[m] : x[m] - left);
+                    at += right - left + NodeSpacingX;
+                }
+                Load(start);
+                PutBack(places);
+                var key = string.Join(",", order[0] < order[^1] ? order : Enumerable.Reverse(order));
+                var toBeat = orders.TryGetValue(key, out var known) ? known.Score : double.MaxValue;
+                var score = cost(rows, toBeat, null).Score;
+                if (score < toBeat) orders[key] = Snapshot(score);
+            }
+            // Before it is improved, the best is nearly always the order the drawing had already, so each of
+            // the better ones is improved a little before choosing between them.
+            var tidied = orders.Values.OrderBy(o => o.Score).Take(BestOrders).ToList()
+                .Select(o => Rearrange(o, 1, how.Draws * comp.Count / 3, PartWander, random.Next(), how.Tick))
+                .OrderBy(o => o.Score).ToList();
+            var fresh = tidied.Where(o => pool.All(p => Math.Abs(p.Order.Score - o.Score) >= 1)).Append(tidied[0]).First();
+            return Rearrange(fresh, 1, how.Draws * comp.Count, PairWander, random.Next(), how.Tick);
         }
 
         // A branch as one drawing has it, set into another in place of its own (or everything but the

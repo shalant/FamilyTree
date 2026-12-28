@@ -689,6 +689,42 @@ between siblings and 23 wider than its ratchet limit, so the branch-moving drawi
 Tried and dropped: keeping every branch strictly together in one stretch (worse), a more exact solver (no
 difference), and one long, hotter run (worse than many short ones).
 
+### Children under their parents (2026-12-27, branch `feat/children-below-parents`)
+
+Asked by the user after seeing v6 on the live tree: two daughters stood half a screen to the right of their
+parents, and three brothers' children crossed each other. All of this is in `TimelineLayoutEngine` only.
+
+- **Standing between brothers and sisters costs nothing in the background search** (`Closer`, was 800 a person).
+  A couple has two sides. When his brothers, her family and a daughter's in-laws all want to be beside them, somebody
+  has to stand between somebody, and the old cost pushed the daughters away from their parents instead.
+- **`Regroup`:** the search sets the families round one crowded couple side by side in many orders, improves
+  the best six different orders a little, and carries on with the best one it doesn't have yet. Without it, full searches kept ending
+  on the same second-best drawing.
+- **Sibling links go over people.** A raised bar was counted as lying on the sibling's own line up to
+  their parents, so a straight dotted line through other people's circles won. It now also avoids names.
+- **A crossing that wasn't counted:** circles are drawn up to 5 smaller than scored, so a couple's line down
+  starts a little higher than the search thought (`DrawnSmaller`).
+
+Measured on a laptop, on the code as committed:
+
+| | crossings | through people / names | children |
+|---|---|---|---|
+| Real tree, 77 people: v5, also the first drawing | 3 | 0 / 0 | 152 |
+| Background search at night (3 of 3 runs) | 2 | 0 / 0 | 106 to 114 |
+| Background search soon after an import, two runs | 3 and 2 | 0 / 0 | 101 and 117 |
+| Joined with the document, 150 people: v5 | 8 | 2 / 5 | 339 |
+| First drawing, while waiting (busy laptop, 74 s) | 4 | 0 / 0 | 234 |
+| Background search at night, one run | 3 | 0 / 0 | 229 |
+
+Three trees of about 178 were also made by adding 100 invented people, about 42 of them without a birth date, with single
+parents, second marriages, siblings with unknown parents and people linked to nobody. In 100 seconds each: 10, 11 and 14
+crossings (v5: 22, 29 and 26), 2 to 4 lines through people (v5: 5 to 25) and 0 to 3 through names (v5: 5 to 14). The 150 with 100 invented people
+added (252), 200 seconds, two runs the same: 13 crossings (v5: 40), 3 through people (20), 1 through names (18), 2 merged lines (2).
+
+What it costs on the 500 generated families, which are drawn without the background search: crossings 573 to 612, merged
+lines 469 to 475 and mean line length 2498 to 2544, against lines through people 171 to 114 and through names 185 to 171.
+That is the sibling links going round people instead of through them.
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the
