@@ -69,6 +69,14 @@ public static class LayoutQualityMetrics
             var (ka, kb) = (a - layout.Connectors.Count, b - layout.Connectors.Count);
             return ka >= 0 && kb >= 0 && linkEnds[ka].Intersect(linkEnds[kb]).Any();
         }
+        // Nor does a link rising along the line down to that same sibling from their own parents.
+        bool OwnLine(Segment a, Segment b)
+        {
+            var (link, line) = a.Owner >= layout.Connectors.Count ? (a, b) : (b, a);
+            return link.Owner >= layout.Connectors.Count && line.Owner < layout.Connectors.Count
+                && linkEnds[link.Owner - layout.Connectors.Count].Any(e =>
+                    layout.Connectors[line.Owner].Drops.Any(d => Math.Abs(d.CenterX - e.Item1) < 0.5 && Math.Abs(line.X1 - d.CenterX) < 0.5 && Math.Abs(line.X2 - d.CenterX) < 0.5));
+        }
         string At(double x, double y) => layout.Nodes.OrderBy(n => Dist(n.X, n.Y, x, y)).FirstOrDefault()?.Person.FirstName ?? "?";
         string OwnerName(int o)
         {
@@ -86,7 +94,7 @@ public static class LayoutQualityMetrics
             for (var j = i + 1; j < segments.Count; j++)
             {
                 var (a, b) = (segments[i], segments[j]);
-                if (a.Owner == b.Owner || SiblingsOnly(a.Owner, b.Owner)) continue;
+                if (a.Owner == b.Owner || SiblingsOnly(a.Owner, b.Owner) || OwnLine(a, b)) continue;
                 if (Overlap(a, b) > MergeMinLength)
                     merged.Add($"{OwnerName(a.Owner)} on {OwnerName(b.Owner)}");
             }

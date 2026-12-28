@@ -2,6 +2,20 @@
 
 ---
 
+## Children under their parents (2026-12-27, branch `feat/children-below-parents`)
+
+Details and scores: ADR 004, "Children under their parents".
+
+- [x] Background search: children under their parents matter more than who stands between siblings; new step that
+      reorders the families round a crowded couple. Live tree: 3 crossings to 2, children 152 to about 110 from under their parents.
+- [x] Dotted sibling links go over people and names instead of through them.
+- [x] Tried on 150 people, and on three trees with 100 invented people added, many without dates.
+- [x] Ratchet loosened by hand, agreed 2026-12-27: 39 more crossings against 57 fewer lines through people on the generated families.
+- [x] Cut as v7, not as the best (family still sees v5). Tag `layout-v7` on the merge commit.
+- [ ] Decade labels are too loud on a phone, and a phone held sideways gets the desktop layout.
+
+---
+
 ## Fewer crossings, children nearer their parents (2026-12-27, branch `feat/fewer-crossings`)
 
 Details and scores: ADR 004, "Arranging a family a part at a time".

@@ -3,14 +3,14 @@
     "familiesWithLooseCouple": 107,
     "partnerGapWorst": 1600,
     "partnerGapMean": 220,
-    "crossings": 573,
-    "linesThroughNodes": 171,
+    "crossings": 612,
+    "linesThroughNodes": 114,
     "nodeOverlaps": 0,
     "familyOffCentreMean": 188,
     "widthMean": 1180,
-    "connectorLengthMean": 2498,
-    "mergedLines": 469,
-    "linesThroughNames": 185
+    "connectorLengthMean": 2544,
+    "mergedLines": 475,
+    "linesThroughNames": 171
   },
   "fixture two-bridges (2026-10-16 screenshot)": {
     "partnerGapMax": 200,
@@ -80,14 +80,14 @@
   },
   "fixture realistic-ego-centred": {
     "partnerGapMax": 200,
-    "crossings": 0,
-    "linesThroughNodes": 1,
+    "crossings": 1,
+    "linesThroughNodes": 0,
     "linesThroughNames": 0,
     "nodeOverlaps": 0,
     "mergedLines": 0,
     "familyOffCentreMax": 254,
     "width": 1660,
-    "connectorLength": 6151
+    "connectorLength": 6328
   },
   "fixture realistic-two-families": {
     "partnerGapMax": 200,
