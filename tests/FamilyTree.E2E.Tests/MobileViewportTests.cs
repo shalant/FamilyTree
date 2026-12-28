@@ -29,7 +29,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
     private static string? _cachedStorageState;
     private static Guid _sharedPersonId;
 
-    private async Task<(IPage page, Guid personId)> NewMobilePageAsync()
+    private async Task<(IPage page, Guid personId)> NewMobilePageAsync(ViewportSize? viewport = null, bool touch = false)
     {
         if (_cachedStorageState is null)
         {
@@ -72,7 +72,9 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         var context = await Fixture.Browser.NewContextAsync(new BrowserNewContextOptions
         {
             IgnoreHTTPSErrors = true,
-            ViewportSize = MobileViewport,
+            ViewportSize = viewport ?? MobileViewport,
+            HasTouch = touch,
+            IsMobile = touch,
             StorageState = _cachedStorageState,
         });
         var page = await context.NewPageAsync();
@@ -247,5 +249,73 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await identityBlock.ClickAsync();
         await Expect(page.Locator(".ft-mobile-panel")).ToBeVisibleAsync();
+    }
+
+    // 2026-12-27: a phone held sideways is wider than 768px, so it got the desktop layout.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task PhoneHeldSideways_GetsThePhoneLayout_AndThePanelFits()
+    {
+        var (page, _) = await NewMobilePageAsync(new() { Width = 844, Height = 390 }, touch: true);
+        await page.GotoAsync(Fixture.BaseUrl);
+        await Expect(page.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+
+        await Expect(page.Locator(".ft-hamburger-btn")).ToBeVisibleAsync();
+        await Expect(page.Locator(".ft-nav-desktop")).ToBeHiddenAsync();
+        await Expect(page.Locator(".ft-toolbar-mini")).ToBeVisibleAsync();
+        await Expect(page.Locator(".ft-toolbar-full")).ToHaveCountAsync(0);
+        await ShotAsync(page, "sideways-tree");
+
+        await page.Locator(".ft-appbar-family-title").ClickAsync();
+        var panel = page.Locator(".ft-mobile-panel");
+        await Expect(panel).ToBeVisibleAsync();
+        await panel.EvaluateAsync("e => Promise.all(e.getAnimations().map(a => a.finished))");
+        var box = await panel.BoundingBoxAsync();
+        Assert.True(box!.Y + box.Height <= 390.5, $"The panel ends at {box.Y + box.Height}px on a 390px screen.");
+        var hint = await page.Locator(".ft-tree-hint").BoundingBoxAsync();
+        Assert.True(hint!.Y >= box.Y + box.Height, "The first-visit hint covers the open panel.");
+        await ShotAsync(page, "sideways-panel");
+    }
+
+    [Fact]
+    public async Task ShortWindowWithAMouse_KeepsTheDesktopLayout()
+    {
+        var (page, _) = await NewMobilePageAsync(new() { Width = 900, Height = 450 });
+        await page.GotoAsync(Fixture.BaseUrl);
+        await Expect(page.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+
+        await Expect(page.Locator(".ft-hamburger-btn")).ToBeHiddenAsync();
+        await Expect(page.Locator(".ft-nav-desktop")).ToBeVisibleAsync();
+    }
+
+    // 2026-12-27: even faint decade labels were too much on a phone.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task DecadeLabelsOnAPhone_ShowWhileTheTreeMoves_ThenFade()
+    {
+        var (page, _) = await NewMobilePageAsync(touch: true);
+        await page.GotoAsync(Fixture.BaseUrl);
+        await Expect(page.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+        var label = page.Locator(".ft-band-label").First;
+        await Expect(label).ToHaveCSSAsync("opacity", "0");
+
+        await page.Mouse.MoveAsync(300, 650);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(280, 600, new() { Steps = 5 });
+        await Expect(label).ToHaveCSSAsync("opacity", "0.85");
+        await ShotAsync(page, "years-while-moving");
+        await page.Mouse.UpAsync();
+
+        await Expect(label).ToHaveCSSAsync("opacity", "0");
+        await ShotAsync(page, "years-at-rest");
+    }
+
+    private static async Task ShotAsync(IPage page, string name)
+    {
+        if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } dir)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{name}.png") });
     }
 }

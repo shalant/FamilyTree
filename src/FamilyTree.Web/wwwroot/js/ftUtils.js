@@ -25,6 +25,10 @@ window.ftTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || nu
 window.ftSetTheme = (theme) =>
     document.documentElement.setAttribute('data-theme', theme);
 
+// Is this a phone, upright or sideways? The same question as app.css's phone styles ("Mobile baseline").
+window.ftIsPhone = () => window.matchMedia(
+    '(max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse)').matches;
+
 // The viewer's look settings (ViewPreferences): leaves 'on'|'off', years 'off'|'faint'|'clear'.
 // app.css reads data-leaves and data-years; leaf-intro.js sets the same attributes before first paint.
 window.ftSetViewPrefs = (leaves, years, motion) => {

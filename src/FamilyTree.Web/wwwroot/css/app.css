@@ -1426,7 +1426,7 @@ html[data-motion="off"] .ft-loading-bar { display: none; }
     font: inherit;
     cursor: pointer;
 }
-@media (max-width: 768px) { .ft-path-banner { bottom: 90px; } }
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ft-path-banner { bottom: 90px; } }
 
 /* ── Family Facts Banner ─────────────────────────────────────────────────── */
 .facts-banner {
@@ -2095,6 +2095,8 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
     padding: 16px 20px 18px;
     z-index: 1299;
+    max-height: calc(100dvh - 56px); /* a phone held sideways is short */
+    overflow-y: auto;
     transform-origin: top center;
     animation: ft-nav-drop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
@@ -2422,8 +2424,11 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
 .ft-admin-nav-row { cursor: pointer; border-radius: 8px; transition: background-color 0.1s; }
 .ft-admin-nav-row:hover { background: var(--ft-green-50); }
 
-/* ── Mobile baseline (≤ 768px) ────────────────────────────────────────────── */
-@media (max-width: 768px) {
+/* ── Mobile baseline ──────────────────────────────────────────────────────────
+   A phone is 768px wide or less, or a short touch screen: a phone held sideways is up to about 930px
+   wide (2026-12-27; until then it got the desktop layout). window.ftIsPhone (ftUtils.js) asks the
+   same question, so keep the two the same (PhoneLayoutTests). */
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
 
     /* Kill horizontal overflow caused by off-screen drag positions */
     html, body { overflow-x: hidden; }
@@ -3440,7 +3445,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Today's birthdays: the name is pressable, and unlike the trivia it shows on a phone too. */
 .facts-banner-person { background: none; border: 0; padding: 0; font: inherit; color: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
     .facts-banner.facts-banner--today { display: flex !important; top: 68px; height: auto; min-height: 44px; padding: 6px 16px; }
     .facts-banner--today .facts-banner-text { white-space: normal; }
 }
@@ -3459,7 +3464,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-life-date, .ft-life-more { font-size: 13px; color: var(--ft-text-muted); }
 .ft-life-title { font-size: 15px; color: var(--ft-gray-700); }
 .ft-life-notes { white-space: pre-line; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
     .ft-life-add { min-height: 44px; }
     .ft-life-list .mud-icon-button { min-width: 44px; min-height: 44px; }
 }
@@ -3692,3 +3697,19 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-waiting-item__leaf { flex: none; width: 18px; height: 18px; margin-top: 6px; border-radius: 50% 9% 50% 9%; background: var(--leaf); }
 .ft-waiting-item__title { display: block; font: 600 22px/1.25 var(--ft-font-display); color: var(--ft-green-800); }
 .ft-waiting-item__note { display: block; font-size: 14px; color: var(--ft-text-secondary); }
+
+/* Decade labels on a phone (2026-12-27): even faint ones were too much on a small screen, so by default
+   they show while the tree is being moved, clearly, and then fade. Hidden and Clear stay as chosen. */
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+    html[data-years="faint"] .ft-band-label {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 4px;
+        background: color-mix(in srgb, var(--ft-surface, #fff) 70%, transparent);
+        opacity: 0;
+        transition: opacity 0.4s;
+    }
+    html[data-years="faint"] .ft-timeline--moving .ft-band-label { opacity: 0.85; transition-duration: 0.12s; }
+}
+/* Sideways, the first-visit hint sat on top of the open control panel: keep it at the very bottom. */
+@media (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ft-tree-hint { bottom: 12px; } }
