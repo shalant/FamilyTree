@@ -17,7 +17,7 @@
 
 <div class="ft-person-form">
 
-    <section class="ft-form-section" aria-label="Name and dates">
+    <Hill Title="Name and dates" Tone="gold" Summary="@NameSummary" Open="_open == 0" OnToggle="() => Toggle(0)">
         <MudGrid Spacing="3">
             <MudItem xs="12" sm="6" md="3">
                 <div class="ft-field-label">First name <span class="ft-required">*</span></div>
@@ -107,22 +107,21 @@
                               aria-label="Email" />
             </MudItem>
         </MudGrid>
-    </section>
+    </Hill>
 
     <div class="ft-form-columns">
     <div>
+    <Hill Title="Family" Tone="sage" Summary="@FamilySummary" Open="_open == 1" OnToggle="() => Toggle(1)">
     @if (LockRelationships)
     {
         <div class="ft-relationships-hint">Family links are managed by an admin.</div>
     }
     else
     {
-    <!-- Relationships Card -->
-    <section class="ft-form-section">
         @* The five pickers used to sit open between the name and the notes, so adding someone by name
            alone meant scrolling past all of them (UX/UI review F1, 2026-11-17). They are folded away
            until asked for, and open from the start when the person already has relationships. *@
-        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div class="ft-relationships-head" style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div>
                 <h2 class="ft-form-heading">Family</h2>
                 <div class="ft-relationships-hint">
@@ -245,13 +244,13 @@
             }
         </div>
         }
-    </section>
     }
+    </Hill>
 
     </div>
     <div>
     <!-- Photos Card -->
-    <section class="ft-form-section">
+    <Hill Title="Photos" Tone="teal" Summary="@PhotoSummary" Open="_open == 2" OnToggle="() => Toggle(2)">
         <h2 class="ft-form-heading">Photos</h2>
 
         <MudStack Spacing="3">
@@ -437,10 +436,10 @@
                 <MudText Typo="Typo.caption" Style="color:var(--mud-palette-error);">@_uploadError</MudText>
             }
         </MudStack>
-    </section>
+    </Hill>
 
     <!-- Notes Card -->
-    <section class="ft-form-section">
+    <Hill Title="Notes" Tone="clay" Summary="@NotesSummary" Open="_open == 3" OnToggle="() => Toggle(3)">
         <h2 class="ft-form-heading">Notes</h2>
 
         <div class="ft-field-label">Biography, stories, context</div>
@@ -449,7 +448,7 @@
                       Lines="4"
                       Variant="Variant.Outlined"
                       aria-label="Biography, stories, context" />
-    </section>
+    </Hill>
 
     </div>
     </div>
@@ -522,6 +521,64 @@
     [Parameter] public EventCallback OnCancel { get; set; }
     /// <summary>Edit mode: stores the chosen profile photo at once, as the upload itself already is.</summary>
     [Parameter] public Func<Guid, Task<ServiceResponse>>? SaveProfilePhoto { get; set; }
+
+    // ── hills (High look only; the other looks show every section) ──
+    // One open at a time. Name and dates first: a name is all that's needed to save.
+    private int _open;
+
+    private void Toggle(int hill)
+    {
+        _open = _open == hill ? -1 : hill;
+        if (_open == 1) ShowRelationships();   // the hill is the fold there; its own button is hidden
+    }
+
+    private void ShowRelationships()
+    {
+        _relationshipsTouched = true;
+        _showRelationships = true;
+    }
+
+    private string NameSummary => (_birthPlace.Trim(), _deathPlace.Trim()) switch
+    {
+        ({ Length: > 0 } born, { Length: > 0 } died) => $"Born in {born}, died in {died}",
+        ({ Length: > 0 } born, _) => $"Born in {born}",
+        (_, { Length: > 0 } died) => $"Died in {died}",
+        _ => "Only a name is needed",
+    };
+
+    private string FamilySummary
+    {
+        get
+        {
+            if (LockRelationships) return "Managed by an admin";
+            var parts = new[]
+            {
+                Count(_parentIds.Count, "parent", "parents"),
+                Count(_spouseIds.Count, "partner", "partners"),
+                Count(_formerSpouseIds.Count, "former partner", "former partners"),
+                Count(_siblingIds.Count, "sibling", "siblings"),
+                Count(_childIds.Count, "child", "children"),
+            }.Where(p => p.Length > 0).ToList();
+            return parts.Count > 0 ? string.Join(", ", parts) : "No links yet";
+        }
+    }
+
+    private static string Count(int n, string one, string many) => n == 0 ? "" : $"{n} {(n == 1 ? one : many)}";
+
+    private string PhotoSummary =>
+        _pendingPreviews.Count > 0 ? $"{Count(_pendingPreviews.Count, "photo", "photos")} to upload"
+        : _existingPhotos.Count > 0 ? Count(_existingPhotos.Count, "photo", "photos")
+        : EditingId.HasValue && !_photosLoaded ? ""
+        : "None yet";
+
+    private string NotesSummary
+    {
+        get
+        {
+            var text = _notes.ReplaceLineEndings(" ").Trim();
+            return text.Length == 0 ? "None yet" : text.Length <= 48 ? text : $"{text[..48].TrimEnd()}…";
+        }
+    }
 
     // ── person fields ──────────────────────────────────────────────
     private bool _saving;
@@ -876,13 +933,22 @@
         _lastNameError = string.IsNullOrWhiteSpace(_lastName) ? "Last name is required." : "";
         if (_firstNameError.Length > 0 || _lastNameError.Length > 0)
         {
+            _open = 0;   // never leave the problem inside a closed hill
             StateHasChanged();
             return;
         }
 
-        // The box already says what it couldn't read.
-        if (_birthField is { HasError: true } || _deathField is { HasError: true } ||
-            CurrentPartners.Any(id => _weddingFields.GetValueOrDefault(id) is { HasError: true })) return;
+        // The box already says what it couldn't read; its hill opens so it can be seen.
+        if (_birthField is { HasError: true } || _deathField is { HasError: true })
+        {
+            _open = 0;
+            return;
+        }
+        if (CurrentPartners.Any(id => _weddingFields.GetValueOrDefault(id) is { HasError: true }))
+        {
+            _open = 1;
+            return;
+        }
 
         if (_saving) return;
         if (!PassesPlausibilityCheck(BuildDto()))

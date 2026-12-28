@@ -3692,3 +3692,124 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-waiting-item__leaf { flex: none; width: 18px; height: 18px; margin-top: 6px; border-radius: 50% 9% 50% 9%; background: var(--leaf); }
 .ft-waiting-item__title { display: block; font: 600 22px/1.25 var(--ft-font-display); color: var(--ft-green-800); }
 .ft-waiting-item__note { display: block; font-size: 14px; color: var(--ft-text-secondary); }
+
+/* ── Look levels (2026-12-27, ViewPreferences.Look, data-look on <html>) ───────
+   Medium is everything above. One markup serves all three looks: Low hides the drawing, High turns the
+   same page into "hills that open" (mock-up look 21). */
+.ft-hill__edge, .ft-hill__bar { display: none; }
+.ft-form-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+/* Low: a plain header. Leaves and motion are their own switches, which choosing Low turns off. */
+html[data-look="low"] .ft-pagehill { height: auto; background: none; }
+html[data-look="low"] .ft-pagehill > svg,
+html[data-look="low"] .ft-pagehill__leaves { display: none; }
+html[data-look="low"] .ft-pagehill__words { padding-top: 32px; }
+html[data-look="low"] .ft-pagehill__title { max-width: none; font-size: 32px; color: var(--ft-green-800); }
+html[data-look="low"] .ft-pagehill__subtitle { max-width: none; color: var(--ft-text-secondary); }
+html[data-look="low"] .ft-story-row__leaf,
+html[data-look="low"] .ft-waiting-item__leaf { border-radius: 50%; }
+
+/* High: hills that open. */
+:root {
+    --ft-hill-sky: #e4ecd9;
+    --ft-hill-gold: #e0a93b;  --ft-hill-gold-ink: #2e2205;
+    --ft-hill-sage: #8db26b;  --ft-hill-sage-ink: #16230d;
+    --ft-hill-teal-ink: #ffffff;
+    --ft-hill-clay: #d58a4b;  --ft-hill-clay-ink: #241206;
+}
+[data-theme="dark"] {
+    --ft-hill-sky: #16241c;
+    --ft-hill-gold: #6e5116;  --ft-hill-gold-ink: #fff6dc;
+    --ft-hill-sage: #43592f;  --ft-hill-sage-ink: #eef6e6;
+    --ft-hill-clay: #754420;  --ft-hill-clay-ink: #fff0e2;
+}
+html[data-look="high"] .ft-pagehill { height: 290px; background: var(--ft-hill-sky); }
+html[data-look="high"] .ft-pagehill__back,
+html[data-look="high"] .ft-pagehill__leaves,
+html[data-look="high"] .ft-form-page--hill:has(.ft-hill) .ft-pagehill__front { display: none; }
+html[data-look="high"] .ft-pagehill__title { color: var(--ft-green-800); }
+html[data-look="high"] .ft-pagehill__subtitle { color: var(--ft-text-secondary); }
+
+/* The form's hills run the full width of the page, so its column and its gaps go. */
+html[data-look="high"] .ft-form-page--hill:has(.ft-hill) { padding-bottom: 0; }
+html[data-look="high"] .ft-hill-column:has(.ft-hill) { max-width: none; padding: 0; background: var(--ft-hill-pine); }
+html[data-look="high"] .ft-main:has(.ft-hill) .ft-page-footer { margin-top: 0; border-top: 0; }
+html[data-look="high"] .ft-person-form,
+html[data-look="high"] .ft-person-form .ft-form-columns,
+html[data-look="high"] .ft-person-form .ft-form-columns > div { display: block; }
+
+html[data-look="high"] .ft-hill {
+    --hill-side: max(20px, calc(50% - 480px));
+    position: relative;
+    padding: 0 var(--hill-side) 40px;
+    background: var(--hill);
+    color: var(--hill-ink);
+}
+.ft-hill--gold { --hill: var(--ft-hill-gold); --hill-ink: var(--ft-hill-gold-ink); }
+.ft-hill--sage { --hill: var(--ft-hill-sage); --hill-ink: var(--ft-hill-sage-ink); }
+.ft-hill--teal { --hill: var(--ft-hill-teal); --hill-ink: var(--ft-hill-teal-ink); }
+.ft-hill--clay { --hill: var(--ft-hill-clay); --hill-ink: var(--ft-hill-clay-ink); }
+html[data-look="high"] .ft-hill__edge {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: -39px;
+    width: 100%;
+    height: 40px;
+    fill: var(--hill);
+    pointer-events: none;
+}
+html[data-look="high"] .ft-hill__bar { display: block; position: relative; margin: 0; }
+.ft-hill__head {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    min-height: 64px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: 400 16px/1.4 var(--ft-font-body);
+    text-align: left;
+    cursor: pointer;
+}
+.ft-hill__head:focus-visible { outline: 3px solid var(--hill-ink); outline-offset: 2px; }
+.ft-hill__titles { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; }
+.ft-hill__title { font: 600 28px/1.25 var(--ft-font-display); }
+.ft-hill__summary { overflow-wrap: anywhere; }
+.ft-hill__chevron { flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ft-hill--open .ft-hill__chevron { transform: rotate(180deg); }
+html[data-look="high"] .ft-hill__panel {
+    display: none;
+    margin: 4px 0 14px;
+    padding: 28px;
+    border-radius: 4px;
+    background: var(--ft-surface-card);
+    color: var(--mud-palette-text-primary);
+}
+html[data-look="high"] .ft-hill--open .ft-hill__panel { display: block; }
+/* The hill's bar already carries the title, and is the fold. */
+html[data-look="high"] .ft-hill .ft-form-heading,
+html[data-look="high"] .ft-hill .ft-relationships-head { display: none; }
+html[data-look="high"] .ft-hill .ft-relationships-grid { margin-top: 0; }
+
+/* The last hill: Save stays pinned to the window, Delete sits under it. */
+html[data-look="high"] .ft-form-actions {
+    padding: 10px max(20px, calc(50% - 480px)) 14px;
+    background: var(--ft-hill-pine);
+    border-top: 0;
+    box-shadow: none;
+}
+html[data-look="high"] .ft-form-actions .mud-button-text { color: #fff; }
+html[data-look="high"] .ft-form-actions .mud-button-filled-primary { outline: 1px solid rgba(255, 255, 255, 0.6); }
+html[data-look="high"] .ft-form-actions .mud-alert { background: var(--ft-surface-card); }
+html[data-look="high"] .ft-hill-column:has(.ft-hill) .ft-form-footer { margin: 0; padding: 4px max(20px, calc(50% - 480px)) 28px; }
+html[data-look="high"] .ft-form-footer .mud-button-outlined { background: var(--ft-surface-card); }
+
+@media (max-width: 600px) {
+    html[data-look="high"] .ft-pagehill { height: 230px; }
+    html[data-look="high"] .ft-pagehill__tree { bottom: 24px; }
+    .ft-hill__title { font-size: 24px; }
+    html[data-look="high"] .ft-hill__panel { padding: 20px 14px; }
+}

@@ -14,6 +14,8 @@
         var motion = localStorage.getItem('ft-motion') === 'off' ? 'off' : 'on';
         document.documentElement.setAttribute('data-years', years);
         document.documentElement.setAttribute('data-motion', motion);
+        var look = localStorage.getItem('ft-look');
+        document.documentElement.setAttribute('data-look', look === 'low' || look === 'high' ? look : 'medium');
         if (leaves === 'off' || motion === 'off') return; // plain look or still tree: no grow-in either
         if (location.pathname !== '/') return;
         if (navigator.webdriver) return;

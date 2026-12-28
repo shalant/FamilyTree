@@ -1,0 +1,44 @@
+@* One section of the person form. In the Low and Medium looks it is just its content; in the High look
+   ("hills that open", mock-up look 21) it is a coloured hill whose bar opens a white panel. app.css
+   decides, from data-look on <html>, so there is one form to maintain. A closed panel is only hidden,
+   so what was typed, and the boxes' own error state, survive. *@
+<section class="ft-hill ft-hill--@Tone @(Open ? "ft-hill--open" : "")" aria-label="@Title">
+    <svg class="ft-hill__edge" aria-hidden="true" viewBox="0 0 1000 40" preserveAspectRatio="none">
+        <path d="@Edge" />
+    </svg>
+    <h2 class="ft-hill__bar">
+        <button type="button" class="ft-hill__head" aria-expanded="@(Open ? "true" : "false")"
+                aria-controls="@_id" @onclick="OnToggle">
+            <span class="ft-hill__titles">
+                <span class="ft-hill__title">@Title</span>
+                <span class="ft-hill__summary">@Summary</span>
+            </span>
+            <svg class="ft-hill__chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+                <path d="M5 9l7 7 7-7" />
+            </svg>
+        </button>
+    </h2>
+    <div id="@_id" class="ft-hill__panel">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Summary { get; set; } = "";
+    /// <summary>gold, sage, teal or clay (app.css, "Hills that open").</summary>
+    [Parameter] public string Tone { get; set; } = "gold";
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback OnToggle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly string _id = $"hill-{Guid.NewGuid():N}";
+
+    private string Edge => Tone switch
+    {
+        "sage" => "M0 8C180 34 360 40 560 24 740 8 880 4 1000 26V41H0Z",
+        "teal" => "M0 28C140 38 330 34 500 14 700-2 860 10 1000 34V41H0Z",
+        "clay" => "M0 12C200-2 380 8 560 28 740 44 900 30 1000 14V41H0Z",
+        _ => "M0 34C160 6 340 2 520 20 700 38 860 34 1000 10V41H0Z",
+    };
+}

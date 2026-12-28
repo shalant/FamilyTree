@@ -60,7 +60,7 @@ else
                         OnCancel="@(() => Nav.NavigateTo("/"))" />
             @if (_access == PersonEditAccess.Full)
             {
-                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+                <div class="ft-form-footer">
                     <MudButton Variant="Variant.Outlined" Color="Color.Error"
                                StartIcon="@Icons.Material.Filled.Delete"
                                OnClick="HandleDelete">

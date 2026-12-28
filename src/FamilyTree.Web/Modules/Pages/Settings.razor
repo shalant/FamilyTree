@@ -14,7 +14,23 @@
         Settings
     </div>
     <div style="font-size:14px; color:var(--ft-gray-400); margin-bottom:24px;">
-        How the tree looks to you. These are kept in this browser only.
+        How ArborKin looks to you. These are kept in this browser only.
+    </div>
+
+    <div class="ft-settings-row" style="align-items:flex-start;">
+        <div>
+            <div style="font-weight:600;">Look</div>
+            <div class="ft-settings-help">
+                Low is plain: simple page headers, circles instead of leaves, nothing moving. Medium is the
+                usual look. High puts the person form in coloured hills that open. Choosing one also sets
+                Leaves and Gentle motion below, which you can still change.
+            </div>
+        </div>
+        <MudRadioGroup T="Look" Value="Prefs.Look" ValueChanged="OnLookChanged">
+            <MudRadio T="Look" Value="Look.Low" Color="Color.Primary">Low</MudRadio>
+            <MudRadio T="Look" Value="Look.Medium" Color="Color.Primary">Medium</MudRadio>
+            <MudRadio T="Look" Value="Look.High" Color="Color.Primary">High</MudRadio>
+        </MudRadioGroup>
     </div>
 
     <div class="ft-settings-row">
@@ -61,6 +77,8 @@
         await Prefs.InitAsync();
         StateHasChanged();
     }
+
+    private Task OnLookChanged(Look look) => Prefs.SetLookAsync(look);
 
     private Task OnLeavesChanged(bool leaves) => Prefs.SetLeavesAsync(leaves);
 

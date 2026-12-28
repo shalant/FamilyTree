@@ -13,11 +13,23 @@ public enum YearLabels
     Clear,
 }
 
+/// <summary>How richly the app is drawn (2026-12-27). Choosing one also sets Leaves and Gentle motion,
+/// which can still be changed on their own afterwards.</summary>
+public enum Look
+{
+    /// <summary>Plain page headers, circles instead of leaves, nothing moving.</summary>
+    Low,
+    /// <summary>"The page is the hill". The default.</summary>
+    Medium,
+    /// <summary>"Hills that open": the person form in coloured hills.</summary>
+    High,
+}
+
 /// <summary>
 /// The viewer's own choices about how the tree looks (2026-12-21): leaves or plain circles (with the
 /// breeze, daily grow-in and birthday bird that go with the leaves) and how loud the decade labels are.
 /// Kept in this browser's localStorage, like dark mode, and applied as <c>data-leaves</c> and
-/// <c>data-years</c> and <c>data-motion</c> on &lt;html&gt;, which app.css and ftUtils.js read. <c>leaf-intro.js</c> sets the same
+/// <c>data-years</c>, <c>data-motion</c> and <c>data-look</c> on &lt;html&gt;, which app.css and ftUtils.js read. <c>leaf-intro.js</c> sets the same
 /// attributes in &lt;head&gt; before first paint, so a saved choice never flashes the other look.
 /// </summary>
 public sealed class ViewPreferences
@@ -25,6 +37,7 @@ public sealed class ViewPreferences
     public const string LeavesKey = "ft-leaves";
     public const string YearsKey = "ft-years";
     public const string MotionKey = "ft-motion";
+    public const string LookKey = "ft-look";
 
     private readonly IJSRuntime _js;
 
@@ -39,7 +52,23 @@ public sealed class ViewPreferences
     /// tree still (a "Calm" choice that, unlike the OS reduced-motion setting, the person can make in the app).</summary>
     public bool Motion { get; private set; } = true;
 
+    public Look Look { get; private set; } = Look.Medium;
+
     public event Action? OnChange;
+
+    public static string LookValue(Look look) => look switch
+    {
+        Look.Low => "low",
+        Look.High => "high",
+        _ => "medium",
+    };
+
+    public static Look ParseLook(string? value) => value switch
+    {
+        "low" => Look.Low,
+        "high" => Look.High,
+        _ => Look.Medium,
+    };
 
     public static string YearsValue(YearLabels years) => years switch
     {
@@ -61,6 +90,7 @@ public sealed class ViewPreferences
         try
         {
             Leaves = await _js.InvokeAsync<string?>("localStorage.getItem", LeavesKey) != "off";
+            Look = ParseLook(await _js.InvokeAsync<string?>("localStorage.getItem", LookKey));
             Years = ParseYears(await _js.InvokeAsync<string?>("localStorage.getItem", YearsKey));
             Motion = await _js.InvokeAsync<string?>("localStorage.getItem", MotionKey) != "off";
         }
@@ -69,6 +99,13 @@ public sealed class ViewPreferences
             // No JS yet: keep the defaults.
         }
         OnChange?.Invoke();
+    }
+
+    public async Task SetLookAsync(Look look)
+    {
+        Look = look;
+        Leaves = Motion = look != Look.Low;
+        await SaveAsync();
     }
 
     public async Task SetLeavesAsync(bool leaves)
@@ -96,7 +133,8 @@ public sealed class ViewPreferences
             await _js.InvokeVoidAsync("localStorage.setItem", LeavesKey, Leaves ? "on" : "off");
             await _js.InvokeVoidAsync("localStorage.setItem", YearsKey, YearsValue(Years));
             await _js.InvokeVoidAsync("localStorage.setItem", MotionKey, Motion ? "on" : "off");
-            await _js.InvokeVoidAsync("ftSetViewPrefs", Leaves ? "on" : "off", YearsValue(Years), Motion ? "on" : "off");
+            await _js.InvokeVoidAsync("localStorage.setItem", LookKey, LookValue(Look));
+            await _js.InvokeVoidAsync("ftSetViewPrefs", Leaves ? "on" : "off", YearsValue(Years), Motion ? "on" : "off", LookValue(Look));
         }
         catch
         {
