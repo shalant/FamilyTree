@@ -2,6 +2,22 @@
 
 ---
 
+## Low, Medium and High look (asked 2026-12-27)
+
+- [ ] One choice in Settings that sets how rich the app looks. Low: plain page headers, plain circles instead of
+      leaves, no animation. Medium (default): today's look. High: "hills that open" (look 21, on
+      `feat/hills-that-open`). It sets the existing Leaves and Gentle motion switches, which can still be changed.
+
+---
+
+## Stories page: new look and a list view (asked 2026-12-27, branch `feat/stories-hill-list`)
+
+- [x] The Stories page has the "page is the hill" look that Add, Edit and Admin got (#242), with a leaf for
+      each person the stories are about.
+- [x] Stories are a list, one row each, instead of one card each.
+
+---
+
 ## Children under their parents (2026-12-27, branch `feat/children-below-parents`)
 
 Details and scores: ADR 004, "Children under their parents".
