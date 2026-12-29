@@ -24,6 +24,7 @@ public class Story
     public int SortOrder { get; set; }
 
     public virtual Person? Person { get; set; }
+    public virtual List<StoryPerson> AlsoAbout { get; set; } = [];
     public virtual AppUser? Author { get; set; }
     public virtual StoryInvite? Invite { get; set; }
 }

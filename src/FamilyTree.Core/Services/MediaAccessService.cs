@@ -19,6 +19,9 @@ public interface IMediaAccessService
     /// </summary>
     Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default);
 
+    /// <summary>A small copy of a photo, under the same rule as <see cref="OpenAsync"/>.</summary>
+    Task<ServiceResponse<MediaContent>> OpenSmallAsync(string blobName, CancellationToken ct = default);
+
     /// <summary>
     /// The profile photo of a story invite's subject, for the invite email and the
     /// signed-out respond page. The invite token is the credential; it works until the
@@ -42,7 +45,13 @@ public class MediaAccessService(
     // Same visibility rule as MediumService and PersonService: super-user sees all, anyone
     // else only their own family, no FamilyId sees nothing. Soft-deleted people and media
     // drop out through the global query filters.
-    public async Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default)
+    public Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, CancellationToken ct = default) =>
+        OpenAsync(blobName, small: false, ct);
+
+    public Task<ServiceResponse<MediaContent>> OpenSmallAsync(string blobName, CancellationToken ct = default) =>
+        OpenAsync(blobName, small: true, ct);
+
+    private async Task<ServiceResponse<MediaContent>> OpenAsync(string blobName, bool small, CancellationToken ct)
     {
         var name = MediaPaths.BlobName(MediaPaths.Prefix + blobName);
         if (name == null) return ServiceResponse<MediaContent>.Fail(NotFound);
@@ -76,7 +85,8 @@ public class MediaAccessService(
 
             try
             {
-                return ServiceResponse<MediaContent>.Ok(await DownloadAsync(name, medium?.MimeType, ct));
+                return ServiceResponse<MediaContent>.Ok(
+                    (small ? await SmallCopyAsync(name, ct) : null) ?? await DownloadAsync(name, medium?.MimeType, ct));
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {
@@ -131,6 +141,34 @@ public class MediaAccessService(
         {
             logger.LogError(ex, "Error opening a story invite's photo");
             return ServiceResponse<MediaContent>.Fail(NotFound);
+        }
+    }
+
+    // Null when there can't be one; the full picture is served instead.
+    private async Task<MediaContent?> SmallCopyAsync(string name, CancellationToken ct)
+    {
+        var thumb = Thumbnails.NameFor(name);
+        try
+        {
+            return new MediaContent(await blobStorage.DownloadAsync(thumb, ct), "image/jpeg", Inline: true);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404) { }
+
+        using var photo = new MemoryStream();
+        await using (var stored = await blobStorage.DownloadAsync(name, ct))
+            await stored.CopyToAsync(photo, ct);
+        photo.Position = 0;
+        try
+        {
+            if (await Thumbnails.MakeAsync(photo, ct) is not { } bytes) return null;
+            using (var copy = new MemoryStream(bytes))
+                await blobStorage.UploadAsync(copy, thumb, "image/jpeg", ct);
+            return new MediaContent(new MemoryStream(bytes), "image/jpeg", Inline: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Couldn't make a small copy of a photo");
+            return null;
         }
     }
 

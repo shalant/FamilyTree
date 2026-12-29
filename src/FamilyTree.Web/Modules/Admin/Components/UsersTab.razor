@@ -2,16 +2,64 @@
 
 @using FamilyTree.Core.Models
 @using FamilyTree.Core.Services
+@using FamilyTree.Shared.DTOs.Admin
 @using FamilyTree.Shared.DTOs.Person
 @using FamilyTree.Shared.Enums
 @using Microsoft.AspNetCore.Identity
 @using FamilyTree.Web.Components
 @inject IAdminUserService AdminUserService
 @inject IAuthService AuthService
+@inject IPlacementService Placement
 @inject UserManager<AppUser> UserManager
 @inject IPersonService PersonService
+@inject IDialogService DialogService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
+
+@if (_waiting.Count > 0)
+{
+    <MudPaper Elevation="0" Class="pa-4 mb-4 ft-waiting"
+              Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase;
+            letter-spacing:.1em; color:var(--ft-green-600); margin-bottom:6px;">
+            Waiting to be placed
+        </div>
+        <p style="font-size:13px; color:var(--ft-text-muted); margin:0 0 10px;">
+            Nothing is on the tree yet. Add them and anyone missing in between, then choose them here to join their account.
+        </p>
+        @foreach (var w in _waiting)
+        {
+            <div @key="w.Id" style="padding:12px 0; border-top:.5px solid var(--ft-line-border); max-width:640px; overflow-wrap:anywhere;">
+                <div style="font-size:15px; font-weight:600; color:var(--ft-gray-700);">
+                    @(w.SubjectName ?? w.UserName)
+                </div>
+                <div style="font-size:13px; color:var(--ft-text-muted);">
+                    @if (w.SubjectName is not null) { <text>In a story by @w.UserName · </text> }
+                    @w.UserEmail · @w.CreatedAt.ToLocalTime().ToString("MMM d") · knows <a href="/?view=@w.AnchorPersonId">@w.AnchorName</a>
+                </div>
+                <p style="font-size:15px; color:var(--ft-gray-700); white-space:pre-line; margin:6px 0 10px;">"@w.Words"</p>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                               OnClick="() => AddPersonAsync(w)">Add a person</MudButton>
+                    @if (w.SubjectName is null)
+                    {
+                        <div style="min-width:220px;">
+                            <MudSelect T="Guid?" Value="@((Guid?)null)" ValueChanged="@(v => PlaceAsync(w, v))" Placeholder="Join to someone…"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                                       aria-label="Join to someone">
+                                @foreach (var p in InvitablePeople.Where(p => !p.IsDeceased))
+                                {
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)p.Id)">@p.FullName</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
+                    }
+                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => ResolveAsync(w)">Take off this list</MudButton>
+                </div>
+            </div>
+        }
+    </MudPaper>
+}
 
 <MudPaper Elevation="0" Class="pa-4 mb-4"
           Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);">
@@ -21,7 +69,7 @@
     </div>
 
     <div style="max-width:520px;">
-        <div style="font-size:12px; color:var(--ft-text-muted); margin-bottom:6px;">
+        <div class="ft-field-label">
             Email address
         </div>
         <div style="display:flex; gap:10px; align-items:stretch;">
@@ -32,7 +80,8 @@
                           InputType="InputType.Email"
                           Style="flex:1;"
                           Immediate="true"
-                          Disabled="_creatingInvite" />
+                          Disabled="_creatingInvite"
+                          aria-label="Email address" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary"
                        StartIcon="@Icons.Material.Outlined.Send"
                        Style="flex-shrink:0;"
@@ -42,13 +91,14 @@
             </MudButton>
         </div>
 
-        <div style="font-size:12px; color:var(--ft-text-muted); margin:12px 0 6px;">
+        <div class="ft-field-label mt-3">
             Who is this? (optional)
         </div>
         <MudSelect T="Guid?" @bind-Value="_invitePersonId"
                    Variant="Variant.Outlined" Margin="Margin.Dense"
                    Placeholder="Not someone on the tree yet"
-                   Disabled="_creatingInvite">
+                   Disabled="_creatingInvite"
+                   aria-label="Who is this? (optional)">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">Not someone on the tree yet</MudSelectItem>
             @foreach (var p in InvitablePeople)
             {
@@ -141,7 +191,7 @@
     <MudPaper Elevation="0" Class="pa-4 mb-4"
               Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);">
         <div style="font-size:11px; font-weight:700; text-transform:uppercase;
-            letter-spacing:.1em; color:var(--mud-palette-warning-text); margin-bottom:14px;">
+            letter-spacing:.1em; color:var(--ft-green-600); margin-bottom:14px;">
             Pending password resets
         </div>
         @foreach (var req in _pendingResets)
@@ -197,11 +247,12 @@ else
                     @if (_editingUserId == context.Id)
                     {
                         <div style="display:flex; align-items:center; gap:4px;">
-                            <MudTextField @bind-Value="_editingDisplayName"
-                                          Variant="Variant.Text"
+                            <MudTextField @bind-Value="_editingDisplayName" Placeholder="Their name"
+                                          Variant="Variant.Outlined"
                                           Margin="Margin.Dense"
                                           Style="font-size:13px;"
-                                          @onkeydown="@(async e => { if (e.Key == "Enter") await SaveDisplayNameAsync(context); if (e.Key == "Escape") _editingUserId = null; })" />
+                                          @onkeydown="@(async e => { if (e.Key == "Enter") await SaveDisplayNameAsync(context); if (e.Key == "Escape") _editingUserId = null; })"
+                                          aria-label="Name" />
                             <MudIconButton aria-label="Save name" Icon="@Icons.Material.Outlined.Check"
                                            Size="Size.Small" Color="Color.Success"
                                            OnClick="@(() => SaveDisplayNameAsync(context))" />
@@ -233,8 +284,9 @@ else
                                    ValueChanged="@(v => SetRoleAsync(context, v))"
                                    Dense="true"
                                    Margin="Margin.Dense"
-                                   Variant="Variant.Text"
-                                   Style="font-size:13px; min-width:90px;">
+                                   Variant="Variant.Outlined"
+                                   Style="font-size:13px; min-width:90px;"
+                                   aria-label="@($"Role of {context.Email}")">
                             <MudSelectItem Value="UserRole.Member">Member</MudSelectItem>
                             <MudSelectItem Value="UserRole.Editor">Editor</MudSelectItem>
                             <MudSelectItem Value="UserRole.Admin">Admin</MudSelectItem>
@@ -247,9 +299,10 @@ else
                                ValueChanged="@(v => SetPersonLink(context.Id, v))"
                                Dense="true"
                                Margin="Margin.Dense"
-                               Variant="Variant.Text"
+                               Variant="Variant.Outlined"
                                Placeholder="— Unlinked —"
-                               Style="font-size:13px;">
+                               Style="font-size:13px;"
+                               aria-label="@($"Person linked to {context.Email}")">
                         <MudSelectItem T="Guid?" Value="@((Guid?)null)">— Unlinked —</MudSelectItem>
                         @foreach (var p in _people.OrderBy(p => p.FullName))
                         {
@@ -266,6 +319,10 @@ else
                     {
                         <div title="First seen @d.FirstSeenAt.ToString("MMM d, yyyy")">
                             @d.Device <span style="color:var(--ft-text-muted);">@d.LastSeenAt.ToString("MMM d")</span>
+                            @if (d.IpAddress is not null)
+                            {
+                                <div class="ft-admin-secondary">@(d.Location ?? "Place unknown") · @d.IpAddress</div>
+                            }
                         </div>
                     }
                 </MudTd>
@@ -311,7 +368,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        await Task.WhenAll(LoadUsersAsync(), LoadPeopleAsync(), LoadPendingInvitesAsync(), LoadPendingResetsAsync());
+        await Task.WhenAll(LoadUsersAsync(), LoadPeopleAsync(), LoadPendingInvitesAsync(), LoadPendingResetsAsync(), LoadWaitingAsync());
     }
 
     private async Task LoadUsersAsync()
@@ -343,6 +400,50 @@ else
         _pendingResets = await TryAsync(
             () => AdminUserService.GetPendingPasswordResetsAsync(),
             "Loading password resets") ?? [];
+    }
+
+    private List<PlacementRequestDto> _waiting = [];
+
+    private async Task LoadWaitingAsync()
+    {
+        _waiting = await TryAsync(() => Placement.GetWaitingAsync(), "Loading who is waiting") ?? [];
+    }
+
+    // Joining the account takes it off the list on the server as well.
+    private async Task PlaceAsync(PlacementRequestDto request, Guid? personId)
+    {
+        if (personId is null) return;
+        await SetPersonLink(request.UserId, personId);
+        await LoadWaitingAsync();
+    }
+
+    // Puts someone on the tree without leaving the queue; joining the account to them stays a choice.
+    private async Task AddPersonAsync(PlacementRequestDto request)
+    {
+        var answer = await FamilyTree.Web.Modules.Components.QuickAddPersonDialog.AskAsync(
+            DialogService, request.SubjectName ?? request.UserName, _people, askRelation: true);
+        if (answer is PersonDto existing)
+        {
+            ToastService.Info($"{existing.FullName} is already on the tree.");
+        }
+        else if (answer is PersonUpsertDto added)
+        {
+            var saved = await PersonService.CreateAsync(added);
+            if (!saved.Success)
+            {
+                ToastService.Error(saved.Message);
+                return;
+            }
+            ToastService.Success($"{saved.Data!.FullName} added.");
+            await LoadPeopleAsync();
+        }
+    }
+
+    private async Task ResolveAsync(PlacementRequestDto request)
+    {
+        var result = await Placement.ResolveAsync(request.Id);
+        ToastService.ShowResult(result, "Taken off the list.");
+        await LoadWaitingAsync();
     }
 
     private async Task SetRoleAsync(AdminUserDto user, UserRole newRole)
@@ -383,6 +484,7 @@ else
 
     private async Task SetPersonLink(Guid userId, Guid? personId)
     {
+        var before = _personLinks.GetValueOrDefault(userId);
         _personLinks[userId] = personId;
         var result = await AuthService.LinkPersonAsync(userId, personId);
         if (result.Success)
@@ -394,6 +496,7 @@ else
         }
         else
         {
+            _personLinks[userId] = before;
             ToastService.Error(result.Message ?? "Failed to link person.");
         }
     }

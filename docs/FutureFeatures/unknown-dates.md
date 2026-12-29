@@ -1,6 +1,8 @@
 # "Has died, date unknown" and year-only dates
 
-Plan, 2026-12-22. **Not approved, nothing built.** Fixes UX/UI finding B1 (High) and N3 (Medium), and the "enter just a year" request (`docs/TodoList.md`, 2026-12-19).
+**Update 2026-12-24:** the year-only half was built differently, as a stored precision (`KnownDate`, see CLAUDE.md, "Dates carry how exact they are"). "Has died, date unknown" is still only a plan.
+
+Plan, 2026-12-22. **Not approved.** Fixes UX/UI finding B1 (High) and N3 (Medium), and the "enter just a year" request (`docs/TodoList.md`, 2026-12-19).
 
 ## The two problems
 

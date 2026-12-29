@@ -1,0 +1,101 @@
+@using System.Globalization
+@using FamilyTree.Shared.DTOs.Medium
+@using MudBlazor
+@implements IAsyncDisposable
+
+@inject IJSRuntime JS
+
+<MudDialog>
+    <DialogContent>
+        <div class="ft-photo-edit">
+            <div class="ft-crop" @ref="_stage">
+                <canvas role="img" aria-label="The photo as it will be saved" style="@Tones"></canvas>
+                <div class="ft-crop__box" hidden></div>
+            </div>
+            @if (_failed)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">This photo couldn't be loaded.</MudAlert>
+            }
+            <div class="ft-photo-edit__hint">To crop, drag across the part you want to keep.</div>
+
+            <div class="ft-photo-edit__turns">
+                <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Filled.RotateLeft"
+                           OnClick="@(() => Change(_edit.TurnLeft()))">Turn left</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Filled.RotateRight"
+                           OnClick="@(() => Change(_edit.TurnRight()))">Turn right</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Filled.Flip"
+                           OnClick="@(() => Change(_edit.Mirror()))">Mirror</MudButton>
+            </div>
+
+            <div class="ft-field-label">Brightness</div>
+            <MudSlider T="double" Min="0.5" Max="1.5" Step="0.05" @bind-Value="_brightness" aria-label="Brightness" />
+            <div class="ft-field-label">Contrast</div>
+            <MudSlider T="double" Min="0.5" Max="1.5" Step="0.05" @bind-Value="_contrast" aria-label="Contrast" />
+            <MudCheckBox T="bool" @bind-Value="_blackAndWhite" Label="Black and white" Color="Color.Primary" />
+        </div>
+    </DialogContent>
+    <DialogActions>
+        @if (IsEdited)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                       OnClick="@(() => MudDialog.Close(DialogResult.Ok(new Answer(null))))">Back to original</MudButton>
+            <MudSpacer />
+        }
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_failed" OnClick="Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>What was chosen: an edit to apply, or null to go back to the upload.</summary>
+    public sealed record Answer(PhotoEdit? Edit);
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter] public bool IsEdited { get; set; }
+
+    private ElementReference _stage;
+    private IJSObjectReference? _js;
+    private PhotoEdit _edit = new();
+    private double _brightness = 1, _contrast = 1;
+    private bool _blackAndWhite, _redraw = true, _failed;
+
+    private string Tones => string.Create(CultureInfo.InvariantCulture,
+        $"filter: brightness({_brightness}) contrast({_contrast}) grayscale({(_blackAndWhite ? 1 : 0)});");
+
+    private void Change(PhotoEdit turned) => (_edit, _redraw) = (turned, true);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) _js = await JS.InvokeAsync<IJSObjectReference>("import", "./js/photo-edit.js?v=1");
+        if (!_redraw || _js is null) return;
+        _redraw = false;
+        try
+        {
+            await _js.InvokeVoidAsync("draw", _stage, Url, _edit.QuarterTurns, _edit.Mirrored);
+        }
+        catch (JSException)
+        {
+            _failed = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task Save()
+    {
+        var crop = _js is null ? null : await _js.InvokeAsync<double[]?>("crop", _stage);
+        var edit = _edit with { Brightness = _brightness, Contrast = _contrast, BlackAndWhite = _blackAndWhite };
+        if (crop is [var x, var y, var width, var height])
+            edit = edit with { CropX = x, CropY = y, CropWidth = width, CropHeight = height };
+
+        if (edit.ChangesNothing) MudDialog.Cancel();
+        else MudDialog.Close(DialogResult.Ok(new Answer(edit)));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_js is null) return;
+        try { await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

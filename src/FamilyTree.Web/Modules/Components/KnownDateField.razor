@@ -1,0 +1,80 @@
+@using FamilyTree.Shared.Dates
+@using FamilyTree.Shared.Enums
+
+@* A date typed as it is known: "1920", "about 1920", "March 1920" or a full date, or picked from the
+   calendar. Once read, the box is rewritten in words, so a swapped day and month shows (2026-12-24). *@
+<div class="ft-known-date" style="position:relative;">
+    <MudTextField T="string" Value="_text" ValueChanged="OnTyped"
+                  Placeholder="1920, about 1920, or March 4, 1920"
+                  Variant="Variant.Outlined"
+                  Validation="@Check"
+                  Adornment="Adornment.End"
+                  AdornmentIcon="@Icons.Material.Outlined.CalendarMonth"
+                  AdornmentAriaLabel="@($"Pick {Label.ToLowerInvariant()} from a calendar")"
+                  OnAdornmentClick="@(() => _calendar = !_calendar)"
+                  aria-label="@Label" />
+    <MudOverlay Visible="_calendar" OnClick="@(() => _calendar = false)" />
+    <MudPopover Open="_calendar" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+        @if (_calendar)
+        {
+            <MudDatePicker PickerVariant="PickerVariant.Static" OpenTo="@(Value is null ? OpenTo.Year : OpenTo.Date)"
+                           Date="@Value?.Date.ToDateTime(TimeOnly.MinValue)" DateChanged="OnPicked" />
+        }
+    </MudPopover>
+</div>
+
+@code {
+    [Parameter] public KnownDate? Value { get; set; }
+    [Parameter] public EventCallback<KnownDate?> ValueChanged { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>True while the box holds something that can't be read. The form must not save then:
+    /// <see cref="Value"/> is still the last date that could be.</summary>
+    public bool HasError => _error.Length > 0;
+
+    // MudBlazor validates after every change and resets an Error set from outside, so the message has
+    // to come from its own hook.
+    private static readonly Func<string?, string?> Check =
+        typed => KnownDate.TryParse(typed, out _, out var error) ? null : error;
+
+    private string _text = "";
+    private string _error = "";
+    private bool _calendar;
+    private KnownDate? _shown;
+
+    // Only when the value itself changes: a re-render must not wipe text that couldn't be read.
+    protected override void OnParametersSet()
+    {
+        if (Value == _shown) return;
+        Show(Value);
+    }
+
+    private void Show(KnownDate? date)
+    {
+        _shown = date;
+        _text = date?.ToInput() ?? "";
+        _error = "";
+    }
+
+    private async Task OnTyped(string? typed)
+    {
+        // Left as it was: keep the stored date exactly, so an older date isn't marked by a visit.
+        if ((typed ?? "").Trim() == (_shown?.ToInput() ?? "")) { Show(_shown); return; }
+
+        _text = typed ?? "";
+        if (!KnownDate.TryParse(typed, out var date, out _error)) return;
+        await SetAsync(date);
+    }
+
+    private async Task OnPicked(DateTime? picked)
+    {
+        _calendar = false;
+        if (picked is { } p) await SetAsync(new KnownDate(DateOnly.FromDateTime(p), DatePrecision.Day));
+    }
+
+    private async Task SetAsync(KnownDate? date)
+    {
+        Show(date);
+        await ValueChanged.InvokeAsync(date);
+    }
+}

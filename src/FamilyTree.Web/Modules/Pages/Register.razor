@@ -76,6 +76,30 @@
                 Back to sign in
             </MudButton>
         }
+        else if (_welcome is { } welcome && !_cameIn && _storySubjectName == null)
+        {
+            @* The front door (2026-12-24): a warm hello and one button before any form. Hills and
+               leaves only; a forwarded link must not show relatives' names or faces. *@
+            <div class="ft-door">
+                <svg class="ft-door__view" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ft-door__hill ft-door__hill--far" d="M0 60C70 20 120 34 180 56S290 24 360 46V120H0Z" />
+                    <path class="ft-door__hill" d="M0 92C80 64 140 76 210 92S300 70 360 84V120H0Z" />
+                    <path style="fill:var(--ft-leaf-tint-0)" d="M70 78q0-22 22-22v0q0 22-22 22z" />
+                    <path style="fill:var(--ft-leaf-tint-2)" d="M172 64q0-30 30-30v0q0 30-30 30z" />
+                    <path style="fill:var(--ft-leaf-tint-4)" d="M268 74q0-22 22-22v0q0 22-22 22z" />
+                </svg>
+                <h1>Hello@(welcome.FirstName is { } first ? $", {first}" : ""). <br />@welcome.InviterFirstName saved you a place.</h1>
+                @if (welcome.PeopleCount > 1)
+                {
+                    <p>Your family tree already has @welcome.PeopleCount people on it.</p>
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true"
+                           OnClick="() => _cameIn = true">
+                    Come and see them
+                </MudButton>
+                <div class="ft-door__fine">Private to your family. Nothing to install.</div>
+            </div>
+        }
         else
         {
             @* Once the account exists the form is dead weight: left on screen it pushed the
@@ -143,7 +167,8 @@
                                   Margin="Margin.Dense"
                                   Disabled="_loading"
                                   Error="@(!string.IsNullOrEmpty(_firstNameError))"
-                                  ErrorText="@_firstNameError" />
+                                  ErrorText="@_firstNameError"
+                                  aria-label="First name" />
                 </div>
                 <div>
                     <div class="ft-field-label">Last name</div>
@@ -153,7 +178,8 @@
                                   Margin="Margin.Dense"
                                   Disabled="_loading"
                                   Error="@(!string.IsNullOrEmpty(_lastNameError))"
-                                  ErrorText="@_lastNameError" />
+                                  ErrorText="@_lastNameError"
+                                  aria-label="Last name" />
                 </div>
             </div>
 
@@ -166,7 +192,8 @@
                           Margin="Margin.Dense"
                           Disabled="@(_loading || _invite != null)"
                           Error="@(!string.IsNullOrEmpty(_emailError))"
-                          ErrorText="@_emailError" />
+                          ErrorText="@_emailError"
+                          aria-label="Email address" />
 
             @* ── Password ──────────────────────────────────────────────────── *@
             <div class="ft-field-label" style="margin-top:12px;">Password</div>
@@ -181,7 +208,8 @@
                                                                                      : Icons.Material.Outlined.Visibility)"
                           OnAdornmentClick="() => _showPassword = !_showPassword"
                           Error="@(!string.IsNullOrEmpty(_passwordError))"
-                          ErrorText="@_passwordError" />
+                          ErrorText="@_passwordError"
+                          aria-label="Password" />
 
             @* ── Confirm password ──────────────────────────────────────────── *@
             <div class="ft-field-label" style="margin-top:12px;">Confirm password</div>
@@ -196,7 +224,8 @@
                                                                                     : Icons.Material.Outlined.Visibility)"
                           OnAdornmentClick="() => _showConfirm = !_showConfirm"
                           Error="@(!string.IsNullOrEmpty(_confirmError))"
-                          ErrorText="@_confirmError" />
+                          ErrorText="@_confirmError"
+                          aria-label="Confirm password" />
             }
 
             @if (_registered)
@@ -210,12 +239,12 @@
                     </div>
 
                     <p style="font-size:14px; color:var(--ft-text-muted); margin-bottom:24px; line-height:1.6;">
-                        Welcome, @_firstName — your ArborKin account is ready. @(_invitedPersonLinked ? "Your family tree is ready." : "Let's link you to your family tree.")
+                        Welcome, @_firstName — your ArborKin account is ready. @(_invitedPersonLinked ? "Your family tree is ready." : "One question, so your tree opens in the right place.")
                     </p>
 
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
                                OnClick="ShowLinkModal">
-                        @(_invitedPersonLinked ? "Open your tree →" : "Link to your tree →")
+                        @(_invitedPersonLinked ? "Open your tree →" : "Find yourself on the tree →")
                     </MudButton>
                 </div>
             }
@@ -237,7 +266,7 @@
 
                 <div class="auth-terms">
                     By registering you agree to our
-                    <a href="/about#privacy">privacy policy</a>.
+                    <a href="/privacy">privacy policy</a>.
                     Your data is never sold or shared.
                 </div>
 
@@ -269,6 +298,8 @@
     private Guid? _inviteId; // saved from query param before URL strip
     private string _mode = "Open";
     private UserInvite? _invite;
+    private InviteWelcome? _welcome;
+    private bool _cameIn;
     private bool _invitedPersonLinked;
     private bool _checkingInvite;
 
@@ -283,6 +314,7 @@
     private bool _loading;
     private bool _registered;
     private Guid? _registeredUserId;
+    private bool _askNow;
 
     private string? _error;
     private string _firstNameError = "";
@@ -309,6 +341,7 @@
             {
                 _email = _invite.Email;
                 await PrefillInvitedNameAsync(_invite);
+                _welcome = (await AuthService.GetInviteWelcomeAsync(_invite.Id)).Data;
                 await LoadPendingStorySubjectAsync(_invite.Email);
             }
         }
@@ -343,6 +376,12 @@
     {
         if (firstRender && _inviteId.HasValue)
             await JS.InvokeVoidAsync("history.replaceState", null, "", "/register");
+
+        if (_askNow)
+        {
+            _askNow = false;
+            await ShowLinkModal();
+        }
     }
 
     private void SignUpWithGoogle() =>
@@ -398,6 +437,9 @@
                 var linked = await AuthService.GetLinkedPersonIdsAsync([invited]);
                 _invitedPersonLinked = linked is { Success: true, Data: not null } && linked.Data.Contains(invited);
             }
+
+            // The questions open by themselves; the button under them was an extra stop.
+            _askNow = !_invitedPersonLinked;
         }
     }
 
@@ -425,7 +467,7 @@
         };
 
         var dialog = await DialogService.ShowAsync<LinkToTreeModal>(
-            "Link to your family tree", parameters);
+            "Find your place", parameters, new DialogOptions { BackdropClick = false });
         var result = await dialog.Result;
 
         // Explicitly persist FocusPersonId rather than relying on /auth/do-login's
@@ -436,6 +478,9 @@
         // on this device (e.g. the developer's own account during testing).
         if (result is { Canceled: false, Data: Guid linkedPersonId })
             await AuthService.SaveFocusPersonAsync(_registeredUserId.Value, linkedPersonId);
+
+        // Home asks the same questions of anyone not linked. Not twice in a row (read there).
+        await JS.InvokeVoidAsync("sessionStorage.setItem", "ft-linking-asked", "1");
 
         // Registering only creates the account — it doesn't authenticate this browser.
         // Submit a real POST to /auth/do-login (native form, sets the auth cookie) so the

@@ -21,24 +21,32 @@ else if (_auditLogs.Count == 0)
 else
 {
     <div style="display:flex; gap:12px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
-        <MudSelect T="string" Label="Action" @bind-Value="_auditActionFilter"
-                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                   Style="width:180px;" Clearable="true">
-            <MudSelectItem Value="@("Create")">Create</MudSelectItem>
-            <MudSelectItem Value="@("Update")">Update</MudSelectItem>
-            <MudSelectItem Value="@("Delete")">Delete</MudSelectItem>
-            <MudSelectItem Value="@("Restore")">Restore</MudSelectItem>
-            <MudSelectItem Value="@("Login")">Login</MudSelectItem>
-            <MudSelectItem Value="@("RoleChange")">Role change</MudSelectItem>
-        </MudSelect>
-        <MudSelect T="string" Label="Entity" @bind-Value="_auditEntityFilter"
-                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                   Style="width:180px;" Clearable="true">
-            <MudSelectItem Value="@("Person")">Person</MudSelectItem>
-            <MudSelectItem Value="@("Relationship")">Relationship</MudSelectItem>
-            <MudSelectItem Value="@("Medium")">Medium</MudSelectItem>
-            <MudSelectItem Value="@("User")">User</MudSelectItem>
-        </MudSelect>
+        <div>
+            <div class="ft-field-label">Action</div>
+            <MudSelect T="string" Placeholder="Any action" @bind-Value="_auditActionFilter"
+                       Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                       Style="width:180px;" Clearable="true"
+                       aria-label="Action">
+                <MudSelectItem Value="@("Create")">Create</MudSelectItem>
+                <MudSelectItem Value="@("Update")">Update</MudSelectItem>
+                <MudSelectItem Value="@("Delete")">Delete</MudSelectItem>
+                <MudSelectItem Value="@("Restore")">Restore</MudSelectItem>
+                <MudSelectItem Value="@("Login")">Login</MudSelectItem>
+                <MudSelectItem Value="@("RoleChange")">Role change</MudSelectItem>
+            </MudSelect>
+        </div>
+        <div>
+            <div class="ft-field-label">Entity</div>
+            <MudSelect T="string" Placeholder="Any entity" @bind-Value="_auditEntityFilter"
+                       Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                       Style="width:180px;" Clearable="true"
+                       aria-label="Entity">
+                <MudSelectItem Value="@("Person")">Person</MudSelectItem>
+                <MudSelectItem Value="@("Relationship")">Relationship</MudSelectItem>
+                <MudSelectItem Value="@("Medium")">Medium</MudSelectItem>
+                <MudSelectItem Value="@("User")">User</MudSelectItem>
+            </MudSelect>
+        </div>
         <MudText Typo="Typo.caption" Style="color:var(--ft-text-muted); margin-left:auto;">
             @FilteredAuditLogs.Count of @_auditLogs.Count entries · times are @_time.Label
         </MudText>

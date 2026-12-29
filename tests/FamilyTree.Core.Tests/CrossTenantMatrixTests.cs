@@ -5,8 +5,10 @@ using FamilyTree.Core.Tests.Helpers;
 using FamilyTree.Shared.DTOs.Medium;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
+using FamilyTree.Shared.DTOs.LifeEvent;
 using FamilyTree.Shared.DTOs.Story;
 using FamilyTree.Shared.DTOs.StoryInvite;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
@@ -51,6 +53,7 @@ public class CrossTenantMatrixTests
         public Guid MediumB;
         public Guid StoryBLinked, StoryBUnlinked, StoryBPending, StoryBHidden, StoryAUnlinked;
         public Guid StoryInviteB;
+        public Guid LifeEventB;
         public string StoryInviteBToken = "";
         public Guid UserInviteB, ResetRequestB, AuditB;
         public Guid MessageB = Guid.NewGuid();
@@ -149,6 +152,15 @@ public class CrossTenantMatrixTests
         w.StoryBLinked = sLinked.Id; w.StoryBUnlinked = sUnlinked.Id; w.StoryBPending = sPending.Id;
         w.StoryBHidden = sHidden.Id; w.StoryAUnlinked = sAUnlinked.Id;
 
+        var lifeB = new LifeEvent
+        {
+            Id = Guid.NewGuid(), FamilyId = w.FamilyB, Type = LifeEventType.Graduation, Title = "B family graduation", CreatedAt = now,
+            CreatedBy = w.UserB, Date = new DateOnly(1950, 6, 1), DatePrecision = DatePrecision.Day,
+            People = { new LifeEventPerson { PersonId = w.B1 } },
+        };
+        ctx.LifeEvents.Add(lifeB);
+        w.LifeEventB = lifeB.Id;
+
         var userInviteB = new UserInvite
         {
             Id = Guid.NewGuid(), Email = "newbie@b.test", FamilyId = w.FamilyB, RoleToGrant = "Member",
@@ -179,6 +191,14 @@ public class CrossTenantMatrixTests
 
     private static RelationshipService RelSvc(World w, ICurrentUserService u) =>
         new(w.Db, NullLogger<RelationshipService>.Instance, new FakeAuditLogService(), u);
+
+    private static LifeEventService LifeSvc(World w, ICurrentUserService u) =>
+        new(w.Db, NullLogger<LifeEventService>.Instance, new FakeAuditLogService(), u);
+
+    private static PlacementService PlacementSvc(World w, ICurrentUserService u, IEmailSender? email = null) =>
+        new(w.Db, email ?? new FakeEmailSender(), new ConfigurationBuilder().Build(), NullLogger<PlacementService>.Instance, u);
+
+    private static LifeEventUpsertDto Event(params Guid[] people) => new() { Type = LifeEventType.Move, PersonIds = [.. people] };
 
     private static MediumService MediumSvc(World w, ICurrentUserService u, FakeBlobStorageService? blob = null) =>
         new(w.Db, blob ?? new FakeBlobStorageService(), NullLogger<MediumService>.Instance, new FakeAuditLogService(), u);
@@ -455,6 +475,30 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Relationship_SetMarriageDateAsync_FamilyBMarriage_FailsLikeAMissingOne(Caller c)
+    {
+        var w = await SeedAsync();
+        var (lo, hi) = w.B2 < w.BDeleted ? (w.B2, w.BDeleted) : (w.BDeleted, w.B2);
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            (await ctx.People.IgnoreQueryFilters().SingleAsync(p => p.Id == w.BDeleted)).DeletedAt = null;
+            ctx.Relationships.Add(new Relationship { Id = Guid.NewGuid(), PersonAId = lo, PersonBId = hi, Type = RelationshipType.Spouse, CreatedAt = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+        var date = new KnownDate(new DateOnly(1985, 5, 5), DatePrecision.Day);
+
+        var foreign = await RelSvc(w, w.As(c)).SetMarriageDateAsync(lo, hi, date);
+        var missing = await RelSvc(w, w.As(c)).SetMarriageDateAsync(w.A1, w.A2, date);
+
+        foreign.Success.Should().BeFalse();
+        foreign.Message.Should().Be(missing.Message);
+        (await Read(w, ctx => ctx.Relationships.SingleAsync(r => r.Type == RelationshipType.Spouse))).StartDate.Should().BeNull();
+        (await RelSvc(w, w.MemberB).SetMarriageDateAsync(lo, hi, date)).Success.Should().BeFalse("a Member didn't make this link");
+        (await RelSvc(w, w.AdminBUser).SetMarriageDateAsync(hi, lo, date)).Success.Should().BeTrue();
+        (await RelSvc(w, w.SuperUser).SetMarriageDateAsync(lo, hi, null)).Success.Should().BeTrue();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Relationship_DeleteAsync_FamilyBRelationship_Fails(Caller c)
     {
         var w = await SeedAsync();
@@ -523,6 +567,96 @@ public class CrossTenantMatrixTests
             .SelectMany(f => f.People).Select(p => p.PersonId).Should().Contain(slip);
         (await DataCheckSvc(w, w.SuperUser).GetFindingsAsync()).Data!
             .SelectMany(f => f.People).Select(p => p.PersonId).Should().Contain(slip);
+    }
+
+    // ── LayoutExportService (2026-12-27) ────────────────────────────────────────
+
+    private static LayoutExportService LayoutExportSvc(World w, ICurrentUserService u) =>
+        new(w.Db, u, NullLogger<LayoutExportService>.Instance);
+
+    private static async Task LinkAsync(World w, Guid userId, Guid personId)
+    {
+        await using var ctx = w.Db.CreateDbContext();
+        (await ctx.Users.FirstAsync(u => u.Id == userId)).PersonId = personId;
+        await ctx.SaveChangesAsync();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LayoutExport_ExportAsync_IsSuperUserOnly(Caller c)
+    {
+        var w = await SeedAsync();
+        await LinkAsync(w, w.UserA, w.B1);
+        var r = await LayoutExportSvc(w, w.As(c)).ExportAsync();
+        r.Success.Should().BeFalse();
+        r.Data.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LayoutExport_ExportAsync_IsTheSuperUsersOwnFamilyOnly()
+    {
+        var w = await SeedAsync();
+        (await LayoutExportSvc(w, w.SuperUser).ExportAsync()).Success.Should().BeFalse("no person is linked yet");
+
+        await LinkAsync(w, w.SuperUserId, w.B1);
+        var json = (await LayoutExportSvc(w, w.SuperUser).ExportAsync()).Data!;
+
+        json.Should().Contain(w.B1.ToString()).And.Contain(w.B2.ToString()).And.Contain($"\"anchor\":\"{w.B1}\"");
+        json.Should().NotContain(w.A1.ToString()).And.NotContain(w.A2.ToString()).And.NotContain(w.BDeleted.ToString());
+        json.Should().NotContain("private bio");
+    }
+
+    // ── SavedLayoutService (2026-12-27) ─────────────────────────────────────────
+
+    private static SavedLayoutService SavedLayoutSvc(World w, ICurrentUserService u) =>
+        new(w.Db, u, NullLogger<SavedLayoutService>.Instance);
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task SavedLayout_AnotherFamilysAndTheSuperUsers_AreNotSeen(Caller c)
+    {
+        var w = await SeedAsync();
+        var places = new Dictionary<Guid, double> { [w.B1] = 1 };
+        var theirs = (await SavedLayoutSvc(w, w.MemberB).SaveAsync(places, 1, 2)).Data;
+        var superUsers = (await SavedLayoutSvc(w, w.SuperUser).SaveAsync(places, 1, 2)).Data;
+
+        var svc = SavedLayoutSvc(w, w.As(c));
+        (await svc.GetLatestAsync()).Data.Should().BeNull();
+        (await svc.GetAsync(theirs)).Data.Should().BeNull();
+        (await svc.GetAsync(superUsers)).Data.Should().BeNull();
+
+        // Saving their own leaves the others' alone.
+        for (var i = 0; i < SavedLayoutService.KeptPerTree + 3; i++) await svc.SaveAsync(places, 1, 2);
+        (await SavedLayoutSvc(w, w.MemberB).GetAsync(theirs)).Data!.Places.Should().ContainKey(w.B1);
+        (await SavedLayoutSvc(w, w.SuperUser).GetLatestAsync()).Data!.Id.Should().Be(superUsers);
+        await using var ctx = w.Db.CreateDbContext();
+        (await ctx.SavedLayouts.CountAsync(l => l.FamilyId == w.FamilyA)).Should().Be(SavedLayoutService.KeptPerTree);
+    }
+
+    [Fact]
+    public async Task SavedLayout_AnAccountWithNoFamily_GetsNothing_NotTheSuperUsers()
+    {
+        var w = await SeedAsync();
+        await SavedLayoutSvc(w, w.SuperUser).SaveAsync(new Dictionary<Guid, double> { [w.B1] = 1 }, 1, 2);
+        var svc = SavedLayoutSvc(w, new FakeCurrentUserService { UserId = w.UserA });
+        (await svc.GetLatestAsync()).Data.Should().BeNull();
+        (await svc.SaveAsync(new Dictionary<Guid, double>(), 1, 2)).Success.Should().BeFalse();
+    }
+
+    // ── FamilyFileImportService (2026-12-27) ────────────────────────────────────
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task FamilyFileImport_IsSuperUserOnly(Caller c)
+    {
+        var w = await SeedAsync();
+        var svc = new FamilyFileImportService(w.Db, w.As(c), new FakeAuditLogService(), NullLoggerFactory.Instance);
+        const string file = """{"people":[{"id":"00000000-0000-0000-0000-000000000001","firstName":"A","lastName":"B"}],"relationships":[]}""";
+
+        (await svc.GetTargetsAsync()).Success.Should().BeFalse();
+        (await svc.PreviewAsync(file, w.FamilyB, false)).Success.Should().BeFalse();
+        (await svc.ApplyAsync(file, w.FamilyB, false)).Success.Should().BeFalse();
+        (await svc.UndoAsync(new([w.B1], [w.RelB], []))).Success.Should().BeFalse();
+        await using var ctx = w.Db.CreateDbContext();
+        (await ctx.People.AnyAsync(p => p.Id == w.B1)).Should().BeTrue();
+        (await ctx.Relationships.AnyAsync(r => r.Id == w.RelB)).Should().BeTrue();
     }
 
     // ── DashboardService ────────────────────────────────────────────────────────
@@ -623,6 +757,18 @@ public class CrossTenantMatrixTests
         (await Read(w, ctx => ctx.Media.CountAsync(m => m.PersonId == w.B1))).Should().Be(1);
     }
 
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Medium_EditAndRevertAsync_OnFamilyBMedium_FailAndChangeNothing(Caller c)
+    {
+        var w = await SeedAsync();
+        var blob = new FakeBlobStorageService();
+        var svc = MediumSvc(w, w.As(c), blob);
+        (await svc.EditAsync(w.MediumB, new PhotoEdit { QuarterTurns = 1 })).Message.Should().Contain("not found");
+        (await svc.RevertAsync(w.MediumB)).Message.Should().Contain("not found");
+        blob.LastUploadedBytes.Should().BeNull();
+        (await Read(w, ctx => ctx.Media.SingleAsync(m => m.Id == w.MediumB))).Url.Should().Be("https://fake-blob/b1.jpg");
+    }
+
     [Fact]
     public async Task Medium_CreateAsync_SameMessageForForeignAndMissingPerson()
     {
@@ -686,6 +832,102 @@ public class CrossTenantMatrixTests
         (await MediumSvc(w, w.SuperUser).SetPeopleAsync(w.MediumB, [w.B2])).Success.Should().BeTrue();
     }
 
+    // ── PlacementService ────────────────────────────────────────────────────────
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Placement_FamilyACannotAskNamingFamilyB_OrForSomeoneElse_OrReadOrCloseRequests(Caller c)
+    {
+        var w = await SeedAsync();
+        var id = Guid.NewGuid();
+        await using (var ctx = w.Db.CreateDbContext())
+        {
+            ctx.PlacementRequests.Add(new PlacementRequest { Id = id, UserId = w.UserB, FamilyId = w.FamilyB, AnchorPersonId = w.B1, Words = "B family words", CreatedAt = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+        var svc = PlacementSvc(w, w.As(c));
+        var foreign = await svc.RequestAsync(w.UserA, w.B1, "her cousin", "Bill");
+        var missing = await svc.RequestAsync(w.UserA, Guid.NewGuid(), "her cousin", "Bill");
+        foreign.Success.Should().BeFalse();
+        foreign.Message.Should().Be(missing.Message);
+        (await svc.RequestAsync(w.UserB, w.B1, "changed", "Bill")).Success.Should().BeFalse();
+        (await svc.AmIWaitingAsync()).Data.Should().BeFalse();
+        (await svc.GetWaitingAsync()).Success.Should().BeFalse();
+        (await svc.ResolveAsync(id)).Success.Should().BeFalse();
+        var row = await Read(w, ctx => ctx.PlacementRequests.SingleAsync());
+        (row.Words, row.ResolvedAt).Should().Be(("B family words", null));
+
+        // Positive controls, so a broken seed can't pass.
+        (await PlacementSvc(w, w.MemberB).AmIWaitingAsync()).Data.Should().BeTrue();
+        (await svc.RequestAsync(w.UserA, w.A1, "her cousin", "Bill")).Success.Should().BeTrue();
+        (await PlacementSvc(w, w.SuperUser).GetWaitingAsync()).Data.Should().HaveCount(2);
+        (await PlacementSvc(w, w.SuperUser).ResolveAsync(id)).Success.Should().BeTrue();
+    }
+
+    // ── LifeEventService ────────────────────────────────────────────────────────
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_Reads_ReturnNothingOfFamilyB(Caller c)
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.As(c)).GetForPersonAsync(w.B1)).Data.Should().BeNullOrEmpty();
+        (await LifeSvc(w, w.As(c)).GetAnniversariesAsync()).Data.Should().BeNullOrEmpty();
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_CreateAsync_NamingAFamilyBPerson_FailsLikeAMissingOne(Caller c)
+    {
+        var w = await SeedAsync();
+        var svc = LifeSvc(w, w.As(c));
+        var missing = await svc.CreateAsync(Event(w.A1, Guid.NewGuid()));
+        foreach (var dto in new[] { Event(w.B1), Event(w.A1, w.B1), Event(w.B1, w.A1) })
+        {
+            var r = await svc.CreateAsync(dto);
+            r.Success.Should().BeFalse();
+            r.Message.Should().Be(missing.Message);
+        }
+        (await Read(w, ctx => ctx.LifeEvents.CountAsync())).Should().Be(1);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_UpdateAsync_FamilyBEvent_FailsAndLeavesItUnchanged(Caller c)
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.As(c)).UpdateAsync(w.LifeEventB, Event(w.A1))).Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.LifeEvents.SingleAsync(e => e.Id == w.LifeEventB))).Title.Should().Be("B family graduation");
+        (await Read(w, ctx => ctx.LifeEventPeople.SingleAsync())).PersonId.Should().Be(w.B1);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task LifeEvent_DeleteAsync_FamilyBEvent_Fails(Caller c)
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.As(c)).DeleteAsync(w.LifeEventB)).Success.Should().BeFalse();
+        (await Read(w, ctx => ctx.LifeEvents.AnyAsync(e => e.Id == w.LifeEventB))).Should().BeTrue();
+    }
+
+    // The super-user sees every family, so scope alone wouldn't stop an event spanning two.
+    [Fact]
+    public async Task LifeEvent_CanNeverSpanTwoFamilies_EvenForTheSuperUser()
+    {
+        var w = await SeedAsync();
+        var su = LifeSvc(w, w.SuperUser);
+        (await su.CreateAsync(Event(w.A1, w.B1))).Success.Should().BeFalse();
+        (await su.UpdateAsync(w.LifeEventB, Event(w.A1))).Success.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LifeEvent_PositiveControl_FamilyBAndSuperUser()
+    {
+        var w = await SeedAsync();
+        (await LifeSvc(w, w.MemberB).GetForPersonAsync(w.B1)).Data!.Select(e => e.Id).Should().Equal(w.LifeEventB);
+        (await LifeSvc(w, w.MemberB).GetAnniversariesAsync()).Data!.Select(e => e.Id).Should().Equal(w.LifeEventB);
+        (await LifeSvc(w, w.MemberB).CreateAsync(Event(w.B1, w.B2))).Success.Should().BeTrue();
+        (await LifeSvc(w, w.SuperUser).CreateAsync(Event(w.B2))).Success.Should().BeTrue();
+        (await Read(w, ctx => ctx.LifeEvents.CountAsync(e => e.FamilyId == w.FamilyB))).Should().Be(3);
+        (await LifeSvc(w, w.AdminBUser).UpdateAsync(w.LifeEventB, Event(w.B2))).Success.Should().BeTrue();
+        (await LifeSvc(w, w.SuperUser).DeleteAsync(w.LifeEventB)).Success.Should().BeTrue();
+    }
+
     // ── StoryService ────────────────────────────────────────────────────────────
 
     private Guid[] AllBStories(World w) => [w.StoryBLinked, w.StoryBUnlinked, w.StoryBPending, w.StoryBHidden];
@@ -699,12 +941,42 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Story_GetPersonIdsWithStoriesAsync_NamesNobodyInFamilyB(Caller c)
+    {
+        var w = await SeedAsync();
+        var r = await StorySvc(w, w.As(c)).GetPersonIdsWithStoriesAsync();
+        r.Success.Should().BeTrue();
+        r.Data.Should().NotContain([w.B1, w.B2]);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task Story_GetAllApprovedAsync_ReturnsNoFamilyBStories(Caller c)
     {
         var w = await SeedAsync();
         var r = await StorySvc(w, w.As(c)).GetAllApprovedAsync();
         r.Success.Should().BeTrue();
         r.Data!.Select(s => s.Id).Should().NotContain(AllBStories(w));
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task Story_GetApprovedAsync_FamilyBStories_AreNotFound(Caller c)
+    {
+        var w = await SeedAsync();
+        foreach (var id in AllBStories(w))
+            (await StorySvc(w, w.As(c)).GetApprovedAsync(id)).Success.Should().BeFalse();
+    }
+
+    // Its own family can read it, but not one that is waiting or hidden.
+    [Fact]
+    public async Task PositiveControl_Story_GetApprovedAsync_OwnFamily()
+    {
+        var w = await SeedAsync();
+        var svc = StorySvc(w, w.MemberB);
+        (await svc.GetApprovedAsync(w.StoryBLinked)).Data!.Id.Should().Be(w.StoryBLinked);
+        (await svc.GetApprovedAsync(w.StoryBUnlinked)).Success.Should().BeTrue();
+        (await svc.GetApprovedAsync(w.StoryBPending)).Success.Should().BeFalse();
+        (await svc.GetApprovedAsync(w.StoryBHidden)).Success.Should().BeFalse();
+        (await StorySvc(w, World.Anonymous).GetApprovedAsync(w.StoryBLinked)).Success.Should().BeFalse();
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
@@ -742,6 +1014,9 @@ public class CrossTenantMatrixTests
             var r = await svc.UpdateAsync(id, new StoryUpsertDto { Title = "pwned", Body = "pwned" });
             r.Success.Should().BeFalse($"story {id} belongs to family B");
         }
+        // Choosing who a typed-name story is about must not reach across either (2026-12-25).
+        (await svc.UpdateAsync(w.StoryBUnlinked, new StoryUpsertDto { PersonId = w.A1, Title = "pwned", Body = "pwned" })).Success.Should().BeFalse();
+        (await svc.UpdateAsync(w.StoryAUnlinked, new StoryUpsertDto { PersonId = w.B1, Title = "pwned", Body = "pwned" })).Success.Should().BeFalse();
         (await Read(w, ctx => ctx.Stories.AnyAsync(s => s.Title == "pwned"))).Should().BeFalse();
     }
 
@@ -862,6 +1137,47 @@ public class CrossTenantMatrixTests
     }
 
     [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
+    public async Task StoryInvite_CreateInviteAsync_NamingAFamilyBPersonToo_FailsAndSendsNothing(Caller c)
+    {
+        var w = await SeedAsync();
+        var email = new RecordingEmailSender();
+        var r = await StoryInviteSvc(w, w.As(c), email).CreateInviteAsync(
+            new StoryInviteCreateDto { PersonId = w.A1, AlsoAboutIds = [w.B1], InvitedEmail = "attacker@evil.test" }, "https://arborkin.test");
+        r.Success.Should().BeFalse();
+        email.Sent.Should().BeEmpty();
+        (await Read(w, ctx => ctx.StoryInvites.CountAsync())).Should().Be(1);
+    }
+
+    // Invites naming several people (2026-12-24): the email, the reply page and the story all have them.
+    [Fact]
+    public async Task StoryInvite_NamingSeveral_CarriesThemToTheStory()
+    {
+        var w = await SeedAsync();
+        var email = new RecordingEmailSender();
+        var caller = w.As(Caller.MemberA);
+        var names = await Read(w, ctx => ctx.People.Where(p => p.Id == w.A1 || p.Id == w.A2)
+            .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}"));
+        var both = $"{names[w.A1]} and {names[w.A2]}";
+
+        (await StoryInviteSvc(w, caller, email).CreateInviteAsync(new StoryInviteCreateDto
+        {
+            PersonId = w.A1, AlsoAboutIds = [w.A2, w.A1], InvitedEmail = "cousin@example.test",
+        }, "https://arborkin.test")).Success.Should().BeTrue();
+
+        email.Sent.Should().ContainSingle().Which.Subject.Should().EndWith($"your memory of {both}");
+        var token = await Read(w, ctx => ctx.StoryInvites.Where(i => i.InvitedEmail == "cousin@example.test").Select(i => i.Token).SingleAsync());
+        var svc = StoryInviteSvc(w, World.Anonymous);
+        (await svc.ValidateTokenAsync(token)).Data!.DisplayName.Should().Be(both);
+        (await StoryInviteSvc(w, w.As(Caller.AdminA)).GetAllAsync()).Data!.Should().Contain(i => i.PersonName == both);
+
+        var story = await svc.SubmitResponseAsync(new StoryInviteResponseDto { Token = token, Body = "A memory", AuthorName = "Cousin" });
+
+        story.Success.Should().BeTrue(story.Message);
+        (await Read(w, ctx => ctx.StoryPeople.Where(t => t.StoryId == story.Data!.Id).Select(t => t.PersonId).ToListAsync()))
+            .Should().Equal(w.A2);
+    }
+
+    [Theory, InlineData(Caller.MemberA), InlineData(Caller.AdminA), InlineData(Caller.EditorA)]
     public async Task StoryInvite_GetAllAsync_ReturnsNoFamilyBInvites(Caller c)
     {
         var w = await SeedAsync();
@@ -892,6 +1208,7 @@ public class CrossTenantMatrixTests
         var ged = await GedcomSvc(w, w.As(c)).ExportAsync();
         ged.Should().Contain("Alice");
         ged.Should().NotContainAny(BNames);
+        ged.Should().NotContain("B family graduation");
     }
 
     [Fact]
@@ -1134,6 +1451,7 @@ public class CrossTenantMatrixTests
         var anon = World.Anonymous;
         (await PersonSvc(w, anon).GetAllAsync()).Data.Should().BeNullOrEmpty();
         (await StorySvc(w, anon).GetAllApprovedAsync()).Data.Should().BeNullOrEmpty();
+        (await StorySvc(w, anon).GetPersonIdsWithStoriesAsync()).Data.Should().BeNullOrEmpty();
         (await StorySvc(w, anon).GetByPersonAsync(w.A1)).Data.Should().BeNullOrEmpty();
         (await MediumSvc(w, anon).GetAllAsync()).Data.Should().BeNullOrEmpty();
         (await MediumSvc(w, anon).GetByPersonIdAsync(w.B1)).Data.Should().BeNullOrEmpty();
@@ -1153,7 +1471,8 @@ public class CrossTenantMatrixTests
         (await MediumSvc(w, u).GetByIdAsync(w.MediumB)).Success.Should().BeTrue();
         (await StorySvc(w, u).GetAllApprovedAsync()).Data!.Select(s => s.Id).Should().Contain([w.StoryBLinked, w.StoryBUnlinked]);
         (await StorySvc(w, u).GetByPersonAsync(w.B1)).Data!.Select(s => s.Id).Should().Contain(w.StoryBLinked);
-        (await GedcomSvc(w, u).ExportAsync()).Should().Contain("Beatrix");
+        (await StorySvc(w, u).GetPersonIdsWithStoriesAsync()).Data.Should().Contain(w.B1);
+        (await GedcomSvc(w, u).ExportAsync()).Should().Contain("Beatrix").And.Contain("B family graduation");
     }
 
     [Fact]

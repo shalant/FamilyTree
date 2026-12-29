@@ -25,6 +25,10 @@ window.ftTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || nu
 window.ftSetTheme = (theme) =>
     document.documentElement.setAttribute('data-theme', theme);
 
+// Is this a phone, upright or sideways? The same question as app.css's phone styles ("Mobile baseline").
+window.ftIsPhone = () => window.matchMedia(
+    '(max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse)').matches;
+
 // The viewer's look settings (ViewPreferences): leaves 'on'|'off', years 'off'|'faint'|'clear'.
 // app.css reads data-leaves and data-years; leaf-intro.js sets the same attributes before first paint.
 window.ftSetViewPrefs = (leaves, years, motion) => {
@@ -94,6 +98,34 @@ document.getElementById('ft-reconnect-reload-now')?.addEventListener('click', ()
         } else {
             clearInterval(countdownTimer);
             countdownTimer = null;
+        }
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+})();
+
+// While disconnected, ask the server how it is. A 502 or 503 is a restart, usually a deploy: say
+// so, and reload once it answers again (the old circuit is gone with the old process). No answer
+// at all is more likely the visitor's own connection, which the other messages cover.
+(function () {
+    const modal = document.getElementById('components-reconnect-modal');
+    if (!modal) return;
+    let timer = null;
+    const showing = () => /components-reconnect-(show|failed|rejected)/.test(modal.className);
+    async function check() {
+        try {
+            const { status } = await fetch('/health', { cache: 'no-store' });
+            if (!showing()) return;
+            if (status === 502 || status === 503) modal.classList.add('ft-server-down');
+            else if (status === 200 && modal.classList.contains('ft-server-down')) location.reload();
+        } catch { /* offline: ask again */ }
+    }
+    new MutationObserver(() => {
+        if (showing() && !timer) {
+            check();
+            timer = setInterval(check, 5000);
+        } else if (!showing() && timer) {
+            clearInterval(timer);
+            timer = null;
+            modal.classList.remove('ft-server-down');
         }
     }).observe(modal, { attributes: true, attributeFilter: ['class'] });
 })();
@@ -175,7 +207,15 @@ window.ftSvgToPng = async (svgContent, filename) => {
 // Removes the static #ft-splash shown by App.razor while the interactive circuit
 // connects (prerendering is off, so nothing else paints until then).
 window.ftHideSplash = () => {
-    document.getElementById('ft-splash')?.remove();
+    // How far the first loading screen's animations have got, so the next one carries on from there.
+    // Their own clock, not the page's: they start when the screen is first drawn.
+    const splash = document.getElementById('ft-splash');
+    if (splash) {
+        const times = splash.getAnimations({ subtree: true }).map(a => a.currentTime ?? 0);
+        const elapsed = times.length ? Math.max(...times) : performance.now();
+        document.documentElement.style.setProperty('--ft-load-elapsed', `${Math.round(elapsed)}ms`);
+    }
+    splash?.remove();
 };
 
 // A link back to the tree cross-fades instead of cutting (2026-12-23). Browsers without View
@@ -255,6 +295,13 @@ window.ftBreezeStart = () => {
 };
 
 // True on a touch screen (a phone or tablet), where the tree zooms by pinching, not scrolling.
+// A story mark on the tree opens the person drawer at its stories. The drawer is still sliding
+// in, so scroll only the drawer's own box once it has had time to arrive.
+window.ftShowStories = () => setTimeout(() => {
+    const el = document.getElementById('ft-drawer-stories');
+    el?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}, 250);
+
 window.ftIsTouchScreen = () => window.matchMedia('(pointer: coarse)').matches;
 
 // Calls Home's OnTreeGesture once, on the first touch or click that lands on the tree canvas, so the
@@ -267,3 +314,24 @@ window.ftWatchFirstTreeGesture = (dotNetRef) => {
     };
     document.addEventListener('pointerdown', onDown, true);
 };
+
+// Clicking a MudBlazor field makes the server ask the browser to focus it. On a slow connection the
+// request arrives after the user has moved on, and pulled the cursor back mid-word: a last name ended
+// up partly in First name (2026-12-25). So don't take the cursor from one box back to a box the user
+// has just left.
+(() => {
+    const isBox = e => e instanceof HTMLTextAreaElement
+        || (e instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'submit', 'file'].includes(e.type));
+    const left = new WeakMap();   // box -> when the user moved from it to another box
+    document.addEventListener('focusout', e => {
+        if (isBox(e.target) && isBox(e.relatedTarget)) left.set(e.target, Date.now());
+    }, true);
+    document.addEventListener('focusin', e => left.delete(e.target), true);
+
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...args) {
+        const current = document.activeElement;
+        if (current !== this && isBox(current) && Date.now() - (left.get(this) ?? 0) < 10000) return;
+        return focus.apply(this, args);
+    };
+})();

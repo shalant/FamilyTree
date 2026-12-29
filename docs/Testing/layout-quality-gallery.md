@@ -32,6 +32,13 @@ and `CoupleHelper` exactly as the site loads it.
 
 ### Exporting the live tree
 
+**The easy way (2026-12-27):** Admin > Dashboard > "Export tree for layout testing" (super-user
+only). Move the downloaded `live-<date>-<time>.json` into `Fixtures/private/`. It exports the
+family your account is linked to, with `focus` and `anchor` already set to you. To study a
+change, export before it and after it.
+
+The steps below do the same by hand, for when the app can't be used.
+
 1. Find your family's id: Azure portal > the SQL database > Query editor,
    `SELECT Id, Name FROM Families;`
 2. Run `scripts/export-layout-fixture.sql` against the production database with that id, e.g.

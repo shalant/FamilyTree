@@ -98,7 +98,17 @@ var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]
 
 
 
-builder.Services.AddDbContextFactory<AppDbContext>(options =>
+builder.Services.AddSingleton<TreeChangeSignal>();
+builder.Services.AddHostedService<LayoutWarmer>();
+// Looks for a better drawing at night, or when several people were just added.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SiteActivity>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler>(s => s.GetRequiredService<SiteActivity>());
+builder.Services.AddSingleton<LayoutImprover>();
+builder.Services.AddHostedService(s => s.GetRequiredService<LayoutImprover>());
+builder.Services.AddSingleton<PhotoChangeSignal>();
+builder.Services.AddHostedService<PhotoThumbnailer>();
+builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
 {
     // EnableRetryOnFailure: a dropped/rejected connection (e.g. a SQL Server-in-container
     // still finishing startup right after its health check reports healthy — observed
@@ -109,6 +119,8 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection"),
         sql => sql.EnableRetryOnFailure());
+    options.AddInterceptors(services.GetRequiredService<TreeChangeSignal>(),
+        services.GetRequiredService<PhotoChangeSignal>());
 });
 
 // ── Rate limiting ─────────────────────────────────────────────
@@ -152,6 +164,8 @@ builder.Services.AddScoped<IRelationshipService, RelationshipService>();
 builder.Services.AddScoped<IMediumService, MediumService>();
 builder.Services.AddScoped<IMediaAccessService, MediaAccessService>();
 builder.Services.AddScoped<IStoryService, StoryService>();
+builder.Services.AddScoped<ILifeEventService, LifeEventService>();
+builder.Services.AddScoped<IPlacementService, PlacementService>();
 builder.Services.AddScoped<IStoryInviteService, StoryInviteService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IUserMessageService, UserMessageService>();
@@ -160,8 +174,12 @@ builder.Services.AddScoped<IAdminActivityService, AdminActivityService>();
 builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
+builder.Services.AddHttpClient<IIpLocator, IpWhoIsLocator>(http => http.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IDataIntegrityService, DataIntegrityService>();
 builder.Services.AddScoped<IDataCheckService, DataCheckService>();
+builder.Services.AddScoped<ILayoutExportService, LayoutExportService>();
+builder.Services.AddScoped<IFamilyFileImportService, FamilyFileImportService>();
+builder.Services.AddScoped<ISavedLayoutService, SavedLayoutService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<ThemeService>();
 builder.Services.AddScoped<ViewPreferences>();
@@ -426,7 +444,7 @@ app.Use(async (ctx, next) =>
         "default-src 'self'; " +
         "script-src 'self'; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-        "img-src 'self' data: https:; " +
+        "img-src 'self' data: blob: https:; " +
         "connect-src 'self' wss: ws:; " +
         "font-src 'self' data: https://fonts.gstatic.com; " +
         "frame-ancestors 'none';";
@@ -632,8 +650,8 @@ if (!string.IsNullOrWhiteSpace(superUserEmail))
 // private: read DTOs carry /media/{blob} (MediaPaths), and IMediaAccessService serves a
 // file only to the family of the person it belongs to. The invite route is for the story
 // invite email and the signed-out respond page; the invite token is the credential.
-app.MapGet("/media/{blobName}", async (string blobName, HttpContext ctx, IMediaAccessService media, CancellationToken ct) =>
-    MediaResult(ctx, await media.OpenAsync(blobName, ct)))
+app.MapGet("/media/{blobName}", async (string blobName, string? size, HttpContext ctx, IMediaAccessService media, CancellationToken ct) =>
+    MediaResult(ctx, size == "small" ? await media.OpenSmallAsync(blobName, ct) : await media.OpenAsync(blobName, ct)))
    .RequireAuthorization();
 
 app.MapGet("/media/invite/{token}", async (string token, HttpContext ctx, IMediaAccessService media, CancellationToken ct) =>

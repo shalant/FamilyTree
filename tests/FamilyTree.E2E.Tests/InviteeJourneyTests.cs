@@ -108,7 +108,6 @@ public class InviteeJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(fix
 
         // 4. Linking to the tree.
         await Expect(page.GetByText("You're all set!")).ToBeVisibleAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Link to your tree →" }).ClickAsync();
 
         await Expect(page.GetByText("Are you already on this family tree?")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "No, I'm not" }).ClickAsync();
@@ -116,7 +115,7 @@ public class InviteeJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(fix
         await Expect(page.GetByText("Do you know anyone on this tree?")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Yes, I do" }).ClickAsync();
 
-        await Expect(page.GetByText("Who do you know?")).ToBeVisibleAsync();
+        await Expect(page.GetByText("Who do you know best?")).ToBeVisibleAsync();
         await AssertDialogFitsAsync(page);
         await page.GetByPlaceholder("Select a person…").ClickAsync();
         await ShotAsync(page, device, "6-who");
@@ -183,11 +182,19 @@ public class InviteeJourneyTests(InviteOnlyAppFixture fixture) : E2eTestBase(fix
         var familyId = await Fixture.Seeder.CreateFamilyAsync();
         var roseId = await Fixture.Seeder.CreatePersonAsync("Rose", "Garden", familyId);
         var email = $"rose-{device}-{Guid.NewGuid():N}@example.com";
-        var invite = await Fixture.Seeder.CreateUserInviteAsync(email, familyId, personId: roseId);
+        var danaId = await Fixture.Seeder.CreatePersonAsync("Dana", "Garden", familyId);
+        var inviter = await Fixture.Seeder.CreateLinkedUserAsync(
+            $"dana-{device}-{Guid.NewGuid():N}@example.com", Password, danaId, familyId);
+        var invite = await Fixture.Seeder.CreateUserInviteAsync(email, familyId, personId: roseId, createdBy: inviter);
         var page = await NewDevicePageAsync(device);
 
         await page.GotoAsync($"{Fixture.BaseUrl}/register?invite={invite}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        // The front door: greeted by name, one button, and nobody else's name shown.
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Hello, Rose." })).ToContainTextAsync("Your family saved you a place");
+        await ShotAsync(page, device, "p0-front-door");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Come and see them" }).ClickAsync();
         await Expect(page.GetByPlaceholder("e.g. Jane")).ToHaveValueAsync("Rose");
         await Expect(page.GetByPlaceholder("e.g. Smith")).ToHaveValueAsync("Garden");
         await Expect(page.GetByPlaceholder("you@example.com")).ToHaveValueAsync(email);

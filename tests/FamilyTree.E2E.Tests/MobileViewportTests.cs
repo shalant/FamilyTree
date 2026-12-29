@@ -29,7 +29,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
     private static string? _cachedStorageState;
     private static Guid _sharedPersonId;
 
-    private async Task<(IPage page, Guid personId)> NewMobilePageAsync()
+    private async Task<(IPage page, Guid personId)> NewMobilePageAsync(ViewportSize? viewport = null, bool touch = false)
     {
         if (_cachedStorageState is null)
         {
@@ -72,7 +72,9 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         var context = await Fixture.Browser.NewContextAsync(new BrowserNewContextOptions
         {
             IgnoreHTTPSErrors = true,
-            ViewportSize = MobileViewport,
+            ViewportSize = viewport ?? MobileViewport,
+            HasTouch = touch,
+            IsMobile = touch,
             StorageState = _cachedStorageState,
         });
         var page = await context.NewPageAsync();
@@ -83,7 +85,9 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
     // measuring bounding boxes mid-animation caught transient, smaller-than-final sizes
     // and produced flaky-looking failures unrelated to any real CSS regression. Settle
     // past the animation's own duration before measuring anything.
-    private static Task SettleDrawerAnimationAsync() => Task.Delay(450);
+    // A fixed delay was not enough on a slow CI runner (a 52px row measured 51.5px, 2026-12-23).
+    private static Task SettleDrawerAnimationAsync(IPage page) => page.Locator(".ft-mobile-nav")
+        .EvaluateAsync("e => Promise.all(e.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))");
 
     [Fact]
     public async Task MobileDrawer_TouchTargetsMeetMinimumSize()
@@ -94,7 +98,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.Locator(".ft-hamburger-btn").ClickAsync();
         await Expect(page.Locator(".ft-mobile-nav")).ToBeVisibleAsync();
-        await SettleDrawerAnimationAsync();
+        await SettleDrawerAnimationAsync(page);
 
         // WAI-ARIA / Apple HIG minimum touch target — CLAUDE.md documents both
         // .ft-drawer-close (was 27x26px) and .ft-drawer-item rows (was 38px tall) as
@@ -121,7 +125,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.Locator(".ft-hamburger-btn").ClickAsync();
         await Expect(page.Locator(".ft-mobile-nav")).ToBeVisibleAsync();
-        await SettleDrawerAnimationAsync();
+        await SettleDrawerAnimationAsync(page);
 
         var itemFont = await page.Locator(".ft-drawer-item span").First
             .EvaluateAsync<double>("e => parseFloat(getComputedStyle(e).fontSize)");
@@ -145,7 +149,7 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await page.Locator(".ft-hamburger-btn").ClickAsync();
         await Expect(page.Locator(".ft-mobile-nav")).ToBeVisibleAsync();
-        await SettleDrawerAnimationAsync();
+        await SettleDrawerAnimationAsync(page);
 
         // max-height is a ceiling, not a forced height — this 7-item nav list naturally
         // renders around 385px regardless of the cap, which is correct (no reason to
@@ -182,6 +186,47 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         await Expect(page.Locator(".ft-mobile-nav")).Not.ToBeAttachedAsync(new() { Timeout = 2000 });
     }
 
+    // The canvas captures the pointer to pan, which sends a click meant for anything on a person
+    // to the viewport unless canvas-interaction.js lists it. Only a real browser shows that.
+    [Fact]
+    public async Task StoryMark_OpensThatPersonsStories()
+    {
+        var (page, personId) = await NewMobilePageAsync();
+        await Fixture.Seeder.CreateStoryAsync(personId, "The last tram", "The shop stayed open until it had gone.");
+        await page.GotoAsync(Fixture.BaseUrl);
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        var mark = page.Locator(".person-story-mark");
+        await Expect(mark).ToBeVisibleAsync();
+        await Screenshot(page, "story-mark-tree");
+        await mark.ClickAsync();
+
+        await Expect(page.GetByText("The last tram")).ToBeInViewportAsync();
+        await Screenshot(page, "story-mark-drawer");
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task AddPhotoBadge_GoesToThatPersonsPhotos()
+    {
+        var (page, personId) = await NewMobilePageAsync();
+        await page.GotoAsync(Fixture.BaseUrl);
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        await page.Locator(".person-add-photo").ClickAsync();
+
+        await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex($"/people/{personId}/media"));
+    }
+
+    private static async Task Screenshot(IPage page, string name)
+    {
+        if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } dir)
+        {
+            await Task.Delay(600);
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name + ".png") });
+        }
+    }
+
     [Fact]
     public async Task IdentityCaret_IsTappable_OnAFocusQueryStringUrl()
     {
@@ -204,5 +249,73 @@ public class MobileViewportTests(E2eAppFixture fixture) : E2eTestBase(fixture)
 
         await identityBlock.ClickAsync();
         await Expect(page.Locator(".ft-mobile-panel")).ToBeVisibleAsync();
+    }
+
+    // 2026-12-27: a phone held sideways is wider than 768px, so it got the desktop layout.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task PhoneHeldSideways_GetsThePhoneLayout_AndThePanelFits()
+    {
+        var (page, _) = await NewMobilePageAsync(new() { Width = 844, Height = 390 }, touch: true);
+        await page.GotoAsync(Fixture.BaseUrl);
+        await Expect(page.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+
+        await Expect(page.Locator(".ft-hamburger-btn")).ToBeVisibleAsync();
+        await Expect(page.Locator(".ft-nav-desktop")).ToBeHiddenAsync();
+        await Expect(page.Locator(".ft-toolbar-mini")).ToBeVisibleAsync();
+        await Expect(page.Locator(".ft-toolbar-full")).ToHaveCountAsync(0);
+        await ShotAsync(page, "sideways-tree");
+
+        await page.Locator(".ft-appbar-family-title").ClickAsync();
+        var panel = page.Locator(".ft-mobile-panel");
+        await Expect(panel).ToBeVisibleAsync();
+        await panel.EvaluateAsync("e => Promise.all(e.getAnimations().map(a => a.finished))");
+        var box = await panel.BoundingBoxAsync();
+        Assert.True(box!.Y + box.Height <= 390.5, $"The panel ends at {box.Y + box.Height}px on a 390px screen.");
+        var hint = await page.Locator(".ft-tree-hint").BoundingBoxAsync();
+        Assert.True(hint!.Y >= box.Y + box.Height, "The first-visit hint covers the open panel.");
+        await ShotAsync(page, "sideways-panel");
+    }
+
+    [Fact]
+    public async Task ShortWindowWithAMouse_KeepsTheDesktopLayout()
+    {
+        var (page, _) = await NewMobilePageAsync(new() { Width = 900, Height = 450 });
+        await page.GotoAsync(Fixture.BaseUrl);
+        await Expect(page.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+
+        await Expect(page.Locator(".ft-hamburger-btn")).ToBeHiddenAsync();
+        await Expect(page.Locator(".ft-nav-desktop")).ToBeVisibleAsync();
+    }
+
+    // 2026-12-27: even faint decade labels were too much on a phone.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task DecadeLabelsOnAPhone_ShowWhileTheTreeMoves_ThenFade()
+    {
+        var (page, _) = await NewMobilePageAsync(touch: true);
+        await page.GotoAsync(Fixture.BaseUrl);
+        await Expect(page.Locator(".person-node").First).ToBeVisibleAsync(new() { Timeout = 15_000 });
+        await Expect(page.Locator(".ft-loading-surface")).ToHaveCountAsync(0);
+        var label = page.Locator(".ft-band-label").First;
+        await Expect(label).ToHaveCSSAsync("opacity", "0");
+
+        await page.Mouse.MoveAsync(300, 650);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(280, 600, new() { Steps = 5 });
+        await Expect(label).ToHaveCSSAsync("opacity", "0.85");
+        await ShotAsync(page, "years-while-moving");
+        await page.Mouse.UpAsync();
+
+        await Expect(label).ToHaveCSSAsync("opacity", "0");
+        await ShotAsync(page, "years-at-rest");
+    }
+
+    private static async Task ShotAsync(IPage page, string name)
+    {
+        if (Environment.GetEnvironmentVariable("FAMILYTREE_E2E_SCREENSHOTS") is { Length: > 0 } dir)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{name}.png") });
     }
 }

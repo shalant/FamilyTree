@@ -1,4 +1,5 @@
 ﻿using FamilyTree.Core.Models;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.Enums;
 
@@ -24,8 +25,11 @@ public static class PersonMapper
         MiddleName = person.MiddleName,
         MaidenName = person.MaidenName,
         BirthDate = person.BirthDate,
+        BirthDatePrecision = person.BirthDatePrecision,
         BirthPlace = person.BirthPlace,
         DeathDate = person.DeathDate,
+        DeathDatePrecision = person.DeathDatePrecision,
+        HasDied = person.HasDied,
         DeathPlace = person.DeathPlace,
         BiographyNotes = person.BiographyNotes,
         ProfilePhotoUrl = person.ProfilePhotoUrl,
@@ -123,8 +127,11 @@ public static class PersonMapper
             MaidenName = person.MaidenName,
 
             BirthDate = person.BirthDate,
+            BirthDatePrecision = person.BirthDatePrecision,
             BirthPlace = person.BirthPlace,
             DeathDate = person.DeathDate,
+            DeathDatePrecision = person.DeathDatePrecision,
+            HasDied = person.HasDied,
             DeathPlace = person.DeathPlace,
 
             BiographyNotes = person.BiographyNotes,
@@ -140,7 +147,11 @@ public static class PersonMapper
             ChildIds = childIds,
             SpouseIds = spouseIds,
             FormerSpouseIds = formerSpouseIds,
-            SiblingIds = siblingIds
+            SiblingIds = siblingIds,
+            Marriages = [.. spouseRels.Select(r => new MarriageDto(
+                r.PersonAId == person.Id ? r.PersonBId : r.PersonAId,
+                KnownDate.Of(r.StartDate, r.StartDatePrecision),
+                r.IsEnded || r.EndDate != null))],
         };
     }
 }

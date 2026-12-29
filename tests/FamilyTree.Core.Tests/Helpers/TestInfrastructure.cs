@@ -15,11 +15,12 @@ internal sealed class TestDbContextFactory : IDbContextFactory<AppDbContext>
 {
     private readonly DbContextOptions<AppDbContext> _options;
 
-    public TestDbContextFactory()
+    public TestDbContextFactory(params IInterceptor[] interceptors)
     {
         _options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .AddInterceptors(interceptors)
             .Options;
     }
 
@@ -98,8 +99,13 @@ internal sealed class FakeBlobStorageService : IBlobStorageService
             ? Task.FromException<Stream>(DownloadFails)
             : Task.FromResult<Stream>(new MemoryStream(LastUploadedBytes ?? []));
 
+    public List<string> Deleted { get; } = [];
+
     public Task<bool> DeleteAsync(string fileIdentifier, CancellationToken ct = default)
-        => Task.FromResult(true);
+    {
+        Deleted.Add(fileIdentifier);
+        return Task.FromResult(true);
+    }
 
     public Task<bool> ExistsAsync(string fileIdentifier, CancellationToken ct = default)
         => Task.FromResult(true);
@@ -145,6 +151,8 @@ internal sealed class FakeAuthService : IAuthService
         => Task.FromResult(ServiceResponse<UserInvite?>.Ok(null));
     public Task<ServiceResponse<InvitedPersonName?>> GetInvitedPersonNameAsync(Guid inviteId)
         => Task.FromResult(ServiceResponse<InvitedPersonName?>.Ok(null));
+    public Task<ServiceResponse<InviteWelcome?>> GetInviteWelcomeAsync(Guid inviteId)
+        => Task.FromResult(ServiceResponse<InviteWelcome?>.Ok(null));
     public string GetRegistrationMode() => "Open";
     public Task<ServiceResponse> SaveFocusPersonAsync(Guid userId, Guid? personId)
         => Task.FromResult(ServiceResponse.Ok());

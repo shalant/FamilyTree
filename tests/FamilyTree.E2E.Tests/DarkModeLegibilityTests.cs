@@ -42,13 +42,13 @@ public class DarkModeLegibilityTests(InviteOnlyAppFixture fixture) : E2eTestBase
             banner.innerHTML = '<div class=""facts-banner-inner""><div class=""facts-banner-text"">A fact</div></div>';
             document.body.appendChild(banner);
             const text = banner.querySelector('.facts-banner-text');
-            const bg = getComputedStyle(banner).backgroundImage;
+            const bg = getComputedStyle(banner).backgroundColor;
             return [getComputedStyle(text).color, bg, getComputedStyle(document.body).backgroundColor];
         }");
 
         var text = ParseRgb(colors[0]);
-        // The banner's background is a vertical gradient of one translucent colour (the first rgba
-        // stop is the strongest); take that colour over the body background, the worst case for text.
+        // The banner is one translucent colour; take it over the body background, the worst case
+        // for text.
         var bannerRgba = ParseRgba(Regex.Match(colors[1], @"rgba\([^)]*\)").Value);
         var body = ParseRgb(colors[2]);
         var bg = Composite(bannerRgba, body);

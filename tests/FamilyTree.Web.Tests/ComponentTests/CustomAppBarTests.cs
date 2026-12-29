@@ -61,6 +61,19 @@ public class CustomAppBarTests : ComponentTestBase
         treeContext.MobilePanelOpen.Should().BeFalse();
     }
 
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task ChangingTheThemeInTheMenu_ClosesTheMenu()
+    {
+        var cut = RenderComponent<CustomAppBar>();
+        cut.Find("[aria-label*='menu' i]").Click();
+
+        // Awaited, so the closing animation's delay is over however busy the machine is.
+        await ClickAsync(cut.FindAll(".ft-drawer-item").Single(i => i.TextContent.Contains("mode")));
+
+        cut.FindAll(".ft-drawer-item").Should().BeEmpty();
+    }
+
     // Found live: two browser sessions on the same account rendered the caret
     // differently purely because one had a plain "/" URL and the other had a
     // shared/deep-linked "/?focus=<id>" one. CanRevealMobileToolbar's route
@@ -90,14 +103,21 @@ public class CustomAppBarTests : ComponentTestBase
 
 class FakePersonService : IPersonService
 {
+    public List<PersonDto> OnTheTree { get; set; } = [];
     public Task<ServiceResponse<List<PersonDto>>> GetAllAsync(CancellationToken ct = default)
-        => Task.FromResult(ServiceResponse<List<PersonDto>>.Ok([]));
+        => Task.FromResult(ServiceResponse<List<PersonDto>>.Ok(OnTheTree));
     public Task<ServiceResponse<List<PersonDto>>> GetAllForUserAsync(Guid userId, CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<PersonDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
         => throw new NotImplementedException();
+    public List<PersonUpsertDto> Created { get; } = [];
+    public string? RefuseCreate { get; set; }
     public Task<ServiceResponse<PersonDto>> CreateAsync(PersonUpsertDto dto, CancellationToken ct = default)
-        => throw new NotImplementedException();
+    {
+        if (RefuseCreate is not null) return Task.FromResult(ServiceResponse<PersonDto>.Fail(RefuseCreate));
+        Created.Add(dto);
+        return Task.FromResult(ServiceResponse<PersonDto>.Ok(new() { Id = Guid.NewGuid(), FirstName = dto.FirstName, LastName = dto.LastName }));
+    }
     public Task<ServiceResponse<PersonDto>> UpdateAsync(Guid id, PersonUpsertDto dto, CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<FamilyTree.Shared.Enums.PersonEditAccess>> GetEditAccessAsync(Guid id, CancellationToken ct = default)

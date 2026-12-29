@@ -7,7 +7,7 @@
 @* The title is the full name and dates: the label under the circle is the first name only, so two
    relatives who share one (and anyone not sure who "Sarah" is) get the rest on hover. The circle is
    also a keyboard-reachable button. *@
-<div class="person-node @(IsFocus ? "person-node--focus" : "") @(HasPhoto ? "" : "person-node--no-photo person-node--leaf") @(IsLeafFlipped ? "person-node--leaf-flip" : "")"
+<div class="person-node @(IsFocus ? "person-node--focus" : "") @(IsMe ? "person-node--me" : "") @PathClass @(HasPhoto ? "" : "person-node--no-photo person-node--leaf") @(IsLeafFlipped ? "person-node--leaf-flip" : "")"
      style="position:absolute; left:@(Left)px; top:@(Top)px; width:@(Size)px; height:@(Size)px;
     border:@BorderWidth solid @BorderColor; background:@BgColor; --d:@GrowDelayCss; --b:@BreezeDelayCss; --tint:@LeafTint; --amp:@SwayCss;"
      title="@Tooltip" data-row="@BreezeRow"
@@ -21,7 +21,7 @@
         @* A photo that fails to load falls back to the initials below, rather than the
            browser drawing the alt text inside the circle (2026-10-12). *@
         <img class="ft-photo"
-             src="@Person.ProfilePhotoUrl"
+             src="@MediaPaths.Small(Person.ProfilePhotoUrl)"
              alt="@Person.FullName"
              @onerror="() => _brokenPhotoUrl = Person.ProfilePhotoUrl"
              style="width:100%; height:100%; border-radius:50%; object-fit:cover;" />
@@ -34,14 +34,14 @@
     }
 </div>
 
-<div class="person-label person-label--name"
+<div class="person-label person-label--name @PathClass"
      style="position:absolute; left:@(Left - (LabelWidth - Size) / 2)px; top:@(Top + Size + 5)px; --d:@GrowDelayCss;">
     @Person.FirstName
 </div>
 
 @* A person with no dates gets a quiet dash, not nothing: an empty label made the node look cut off,
    and 12 of 30 people on the live tree had none (UX/UI review N2, 2026-11-18). *@
-<div class="person-label person-label--year @(Person.IsDeceased ? "person-label--deceased" : "") @(HasDates ? "" : "person-label--undated")"
+<div class="person-label person-label--year @PathClass @(Person.IsDeceased ? "person-label--deceased" : "") @(HasDates ? "" : "person-label--undated")"
      style="position:absolute; left:@(Left - (LabelWidth - Size) / 2)px; top:@(Top + Size + 22)px; --d:@GrowDelayCss;">
     @(HasDates ? LifeSpan(Person) : "—")
 </div>
@@ -62,6 +62,21 @@
         </svg>
         <span class="person-add-photo__plus">+</span>
     </a>
+}
+
+@* A gold bookmark on anyone with a story to read (2026-12-23). It sits on the side away from the
+   birthday bird, outside the circle (which clips), and opens the person's stories. *@
+@if (HasStory)
+{
+    <button type="button" class="person-story-mark @PathClass"
+            style="left:@(IsLeafFlipped ? Left + Size - 16 : Left - 4)px; top:@(Top - 6)px; --d:@GrowDelayCss;"
+            title="Read a story about @Person.FirstName" aria-label="Read a story about @Person.FirstName"
+            @onclick="() => OnStoryClick.InvokeAsync(Person)">
+        <svg viewBox="0 0 20 24" width="20" height="24" aria-hidden="true" focusable="false">
+            <path class="person-story-mark__ribbon" d="M2 1 H18 V23 L10 17 L2 23 Z" />
+            <path class="person-story-mark__lines" d="M6 7 H14 M6 11 H12" />
+        </svg>
+    </button>
 }
 
 @* On a living person's birthday a small bird perches on the top edge. It is a sibling of the circle
@@ -128,6 +143,14 @@
     [Parameter, EditorRequired] public int RelativeDepth { get; set; }
     [Parameter, EditorRequired] public bool IsFocus { get; set; }
     [Parameter] public EventCallback<PersonDto> OnClick { get; set; }
+    [Parameter] public bool HasStory { get; set; }
+    /// <summary>The viewer's own person, which "Back to me" looks for.</summary>
+    [Parameter] public bool IsMe { get; set; }
+    /// <summary>While a line to someone is lit: true on it, false off it, null when no line is shown.</summary>
+    [Parameter] public bool? OnPath { get; set; }
+
+    private string PathClass => OnPath switch { true => "ft-onpath", false => "ft-offpath", null => "" };
+    [Parameter] public EventCallback<PersonDto> OnStoryClick { get; set; }
 
     private const int LabelWidth = 88;
     private bool _hovered;
@@ -144,14 +167,14 @@
     {
         var born = p.BirthDate?.Year;
         var died = p.DeathDate?.Year;
-        if (died is null) return born?.ToString() ?? "";
+        if (died is null) return born is null ? "" : p.HasDied ? $"{born}–?" : born.ToString()!;
         return born is null ? $"d. {died}" : $"{born}–{died}";
     }
 
     private bool HasDates => !string.IsNullOrEmpty(LifeSpan(Person));
 
     // Only the living get a bird: a bird on a remembered person's leaf would read as cheerful about a death.
-    private bool IsBirthday => !Person.IsDeceased && Birthday.IsToday(Person.BirthDate, Today);
+    private bool IsBirthday => !Person.IsDeceased && Birthday.IsToday(Person.Born, Today);
 
     private string Tooltip =>
         (HasDates ? $"{Person.FullName}, {LifeSpan(Person)}" : $"{Person.FullName} (dates unknown)")

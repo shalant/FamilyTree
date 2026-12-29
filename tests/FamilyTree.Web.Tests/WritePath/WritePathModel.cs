@@ -1,5 +1,6 @@
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Services;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -9,11 +10,11 @@ namespace FamilyTree.Web.Tests.WritePath;
 
 // The database as rows, soft-deleted ones included: what a rejected write must leave untouched.
 internal sealed record PersonRow(
-    Guid Id, string First, string Last, DateOnly? Birth, DateOnly? Death, Gender? Gender,
+    Guid Id, string First, string Last, KnownDate? Birth, KnownDate? Death, Gender? Gender,
     DateTime? DeletedAt, DateTime? UpdatedAt);
 
 internal sealed record RelRow(
-    Guid Id, Guid A, Guid B, RelationshipType Type, DateOnly? Start, DateOnly? End, bool IsEnded, DateTime? CreatedAt,
+    Guid Id, Guid A, Guid B, RelationshipType Type, KnownDate? Start, KnownDate? End, bool IsEnded, DateTime? CreatedAt,
     DateTime? DeletedAt);
 
 internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
@@ -22,10 +23,10 @@ internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
     {
         await using var ctx = await db.CreateDbContextAsync();
         var people = await ctx.People.IgnoreQueryFilters().AsNoTracking()
-            .Select(p => new PersonRow(p.Id, p.FirstName, p.LastName, p.BirthDate, p.DeathDate, p.Gender, p.DeletedAt, p.UpdatedAt))
+            .Select(p => new PersonRow(p.Id, p.FirstName, p.LastName, KnownDate.Of(p.BirthDate, p.BirthDatePrecision), KnownDate.Of(p.DeathDate, p.DeathDatePrecision), p.Gender, p.DeletedAt, p.UpdatedAt))
             .ToListAsync();
         var rels = await ctx.Relationships.IgnoreQueryFilters().AsNoTracking()
-            .Select(r => new RelRow(r.Id, r.PersonAId, r.PersonBId, r.Type, r.StartDate, r.EndDate, r.IsEnded, r.CreatedAt, r.DeletedAt))
+            .Select(r => new RelRow(r.Id, r.PersonAId, r.PersonBId, r.Type, KnownDate.Of(r.StartDate, r.StartDatePrecision), KnownDate.Of(r.EndDate, r.EndDatePrecision), r.IsEnded, r.CreatedAt, r.DeletedAt))
             .ToListAsync();
         return new World([.. people.OrderBy(p => p.Id)], [.. rels.OrderBy(r => r.Id)]);
     }
@@ -46,7 +47,7 @@ internal sealed record World(List<PersonRow> People, List<RelRow> Rels)
     }
 }
 
-internal sealed record Life(string First, string Last, DateOnly? Birth, DateOnly? Death, Gender? Gender)
+internal sealed record Life(string First, string Last, KnownDate? Birth, KnownDate? Death, Gender? Gender)
 {
     public LifeDates Dates => new($"{First} {Last}".Trim(), Birth, Death, Gender);
 }
@@ -59,6 +60,7 @@ internal sealed class Tree
     public Dictionary<Guid, Life> People { get; } = [];
     public HashSet<(Guid Parent, Guid Child)> ParentLinks { get; } = [];
     public Dictionary<(Guid, Guid), bool> Marriages { get; } = []; // canonical pair -> active
+    public Dictionary<(Guid, Guid), KnownDate> Weddings { get; } = [];
     public HashSet<(Guid, Guid)> Siblings { get; } = [];
 
     public static (Guid, Guid) Canon(Guid a, Guid b) => a.CompareTo(b) < 0 ? (a, b) : (b, a);
@@ -68,7 +70,10 @@ internal sealed class Tree
         switch (r.Type)
         {
             case RelationshipType.Parent: ParentLinks.Add((r.A, r.B)); break;
-            case RelationshipType.Spouse: Marriages[Canon(r.A, r.B)] = !r.IsEnded && r.End == null; break;
+            case RelationshipType.Spouse: 
+                Marriages[Canon(r.A, r.B)] = !r.IsEnded && r.End == null;
+                if (r.Start is { } on) Weddings[Canon(r.A, r.B)] = on;
+                break;
             case RelationshipType.Sibling: Siblings.Add(Canon(r.A, r.B)); break;
         }
     }
@@ -79,6 +84,7 @@ internal sealed class Tree
         foreach (var (k, v) in People) t.People[k] = v;
         t.ParentLinks.UnionWith(ParentLinks);
         foreach (var (k, v) in Marriages) t.Marriages[k] = v;
+        foreach (var (k, v) in Weddings) t.Weddings[k] = v;
         t.Siblings.UnionWith(Siblings);
         return t;
     }
@@ -90,9 +96,16 @@ internal sealed class Tree
         Siblings.RemoveWhere(k => k.Item1 == id || k.Item2 == id);
     }
 
+    // A wedding date lasts exactly as long as its marriage.
+    public void DropLooseWeddings()
+    {
+        foreach (var k in Weddings.Keys.Where(k => !Marriages.ContainsKey(k)).ToList()) Weddings.Remove(k);
+    }
+
     public void Remove(Guid id)
     {
         RemoveLinksOf(id);
+        DropLooseWeddings();
         People.Remove(id);
     }
 
@@ -103,7 +116,7 @@ internal sealed class Tree
     public string Signature(Func<Guid, string> label) => string.Join("\n",
         People.OrderBy(p => p.Key).Select(p => $"{label(p.Key)}: {p.Value}")
             .Concat(ParentLinks.Select(l => $"{label(l.Parent)} parent of {label(l.Child)}").Order())
-            .Concat(Marriages.Select(m => $"{label(m.Key.Item1)} {(m.Value ? "married to" : "formerly married to")} {label(m.Key.Item2)}").Order())
+            .Concat(Marriages.Select(m => $"{label(m.Key.Item1)} {(m.Value ? "married to" : "formerly married to")} {label(m.Key.Item2)}{(Weddings.TryGetValue(m.Key, out var on) ? $" since {on}" : "")}").Order())
             .Concat(Siblings.Select(s => $"{label(s.Item1)} sibling of {label(s.Item2)}").Order()));
 
     // Everything that can't be right in a family, whatever the screens allow. Each problem
@@ -115,12 +128,12 @@ internal sealed class Tree
         {
             if (string.IsNullOrWhiteSpace(p.First) || string.IsNullOrWhiteSpace(p.Last))
                 problems.Add($"[name] {label(id)} has a blank name");
-            if (p.Birth > today || p.Death > today)
+            if (p.Birth?.Earliest > today || p.Death?.Earliest > today)
                 problems.Add($"[date-range] {label(id)} has a date in the future");
-            if (p.Birth < new DateOnly(1800, 1, 1))
+            if (p.Birth?.Latest < new DateOnly(1800, 1, 1))
                 problems.Add($"[date-range] {label(id)} was born before 1800");
-            if (p.Birth >= p.Death)
-                problems.Add($"[date-range] {label(id)} died on or before their birth");
+            if (p.Birth?.Earliest > p.Death?.Latest)
+                problems.Add($"[date-range] {label(id)} died before their birth");
         }
 
         var graph = new ParentGraph(ParentLinks);

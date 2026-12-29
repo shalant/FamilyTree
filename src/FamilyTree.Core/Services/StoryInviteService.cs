@@ -53,6 +53,14 @@ public class StoryInviteService(
             if (person is null)
                 return ServiceResponse.Fail($"Person {dto.PersonId} not found.");
 
+            // The others must be in the same family as the person, for the super-user too: their
+            // names go out in the email.
+            var alsoIds = dto.AlsoAboutIds.Where(id => id != person.Id).Distinct().ToList();
+            var found = await ctx.People.Where(p => alsoIds.Contains(p.Id) && p.FamilyId == person.FamilyId)
+                .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}".Trim(), ct);
+            if (found.Count != alsoIds.Count)
+                return ServiceResponse.Fail("Someone you added wasn't found on this family's tree.");
+
             var ttlDays = config.GetValue("Stories:InviteTtlDays", 30);
             var token = Convert.ToBase64String(
                     System.Security.Cryptography.RandomNumberGenerator.GetBytes(64))
@@ -69,6 +77,7 @@ public class StoryInviteService(
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(ttlDays),
                 IsUsed = false,
+                AlsoAbout = alsoIds.Select(id => new StoryInvitePerson { PersonId = id }).ToList(),
             };
             ctx.StoryInvites.Add(invite);
             await ctx.SaveChangesAsync(ct);
@@ -82,6 +91,8 @@ public class StoryInviteService(
 
             var personName = $"{person.FirstName} {person.LastName}".Trim();
 
+            var subjects = NameList.Join([personName, .. alsoIds.Select(id => found[id])]);
+
             var link = $"{baseUrl.TrimEnd('/')}/story/respond/{token}";
             var html = StoryInviteEmailBuilder.Build(
                 inviterName: inviterName ?? "A family member",
@@ -90,13 +101,14 @@ public class StoryInviteService(
                 birthYear: person?.BirthDate?.Year,
                 deathYear: person?.DeathDate?.Year,
                 personalNote: dto.PersonalNote,
-                respondLink: link);
+                respondLink: link,
+                subjects: subjects);
 
             try
             {
                 await emailSender.SendAsync(
                     invite.InvitedEmail,
-                    $"{inviterName ?? "Someone"} would love to hear your memory of {personName}",
+                    $"{inviterName ?? "Someone"} would love to hear your memory of {subjects}",
                     html,
                     ct);
             }
@@ -143,6 +155,7 @@ public class StoryInviteService(
                         : ctx.UserFamilies.Any(uf => uf.UserId == i.InvitedByUserId && uf.FamilyId == familyId))))
                 .AsNoTracking()
                 .Include(i => i.Person)
+                .Include(i => i.AlsoAbout).ThenInclude(t => t.Person)
                 .Include(i => i.InvitedByUser)
                 .OrderByDescending(i => i.CreatedAt)
                 .ToListAsync(ct);
@@ -152,7 +165,7 @@ public class StoryInviteService(
                 Id = i.Id,
                 InvitedEmail = i.InvitedEmail,
                 PersonId = i.PersonId,
-                PersonName = i.Person is not null ? $"{i.Person.FirstName} {i.Person.LastName}".Trim() : null,
+                PersonName = i.Person is not null ? NameList.Join([FullName(i.Person), .. AlsoNames(i)]) : null,
                 UnlinkedPersonName = i.UnlinkedPersonName,
                 InvitedByDisplayName = i.InvitedByUser?.DisplayName,
                 CreatedAt = i.CreatedAt,
@@ -185,6 +198,7 @@ public class StoryInviteService(
             var invite = await ctx.StoryInvites
                 .AsNoTracking()
                 .Include(i => i.Person)
+                .Include(i => i.AlsoAbout).ThenInclude(t => t.Person)
                 .Include(i => i.InvitedByUser)
                 .FirstOrDefaultAsync(i => i.Token == token, ct);
 
@@ -202,6 +216,7 @@ public class StoryInviteService(
                 PersonName = invite.Person is not null
                     ? $"{invite.Person.FirstName} {invite.Person.LastName}".Trim()
                     : null,
+                AlsoAboutNames = AlsoNames(invite),
                 PersonPhotoUrl = InvitePhotoUrl(invite.Person?.ProfilePhotoUrl, token),
                 BirthYear = invite.Person?.BirthDate?.Year,
                 DeathYear = invite.Person?.DeathDate?.Year,
@@ -236,6 +251,7 @@ public class StoryInviteService(
 
             var invite = await ctx.StoryInvites
                 .Include(i => i.Person)
+                .Include(i => i.AlsoAbout).ThenInclude(t => t.Person)
                 .FirstOrDefaultAsync(i => i.Token == dto.Token, ct);
 
             if (invite is null)
@@ -263,6 +279,8 @@ public class StoryInviteService(
                 Body = dto.Body.Trim(),
                 IsApproved = false,
                 CreatedAt = DateTime.UtcNow,
+                AlsoAbout = invite.PersonId is null ? []
+                    : invite.AlsoAbout.Select(t => new StoryPerson { PersonId = t.PersonId }).ToList(),
             };
             ctx.Stories.Add(story);
 
@@ -330,6 +348,11 @@ public class StoryInviteService(
             return ServiceResponse<StoryDto>.Fail("An error occurred submitting your memory.");
         }
     }
+
+    private static string FullName(Person p) => $"{p.FirstName} {p.LastName}".Trim();
+
+    private static List<string> AlsoNames(StoryInvite invite) =>
+        invite.AlsoAbout.Select(t => FullName(t.Person)).Order(StringComparer.OrdinalIgnoreCase).ToList();
 
     // The subject's photo for someone who isn't signed in (S8): the invite token unlocks it
     // through /media/invite/{token} (IMediaAccessService), since /media/{blob} needs a

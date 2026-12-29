@@ -23,7 +23,9 @@ public class E2eAppFixture : IAsyncLifetime
     /// </summary>
     protected virtual string RegistrationMode => "Open";
 
-    private const int Port = 44777;
+    // E2E_Port, with E2E_ConnectionString naming another database, lets several collections run at once
+    // in processes of their own; within one process they still take turns.
+    private static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("E2E_Port"), out var port) ? port : 44777;
     public string BaseUrl { get; } = $"https://localhost:{Port}";
     public string ConnectionString { get; private set; } = "";
 
@@ -161,6 +163,7 @@ public class E2eAppFixture : IAsyncLifetime
         psi.Environment["ConnectionStrings__DefaultConnection"] = ConnectionString;
         psi.Environment["Email__SmtpHost"] = "";              // forces LogEmailSender, never a real send
         psi.Environment["SuperUser__Email"] = "";
+        psi.Environment["Layout__OfferBetter"] = "Everyone"; // members too, since there is no super-user here
         psi.Environment["Google__ClientId"] = "";
         psi.Environment["Google__ClientSecret"] = "";
         psi.Environment["AzureStorage__ConnectionString"] = ""; // forces the UseDevelopmentStorage=true fallback

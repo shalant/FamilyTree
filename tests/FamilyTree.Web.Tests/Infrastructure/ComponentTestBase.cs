@@ -1,4 +1,6 @@
-﻿using Bunit;
+﻿using FamilyTree.Web.Tests;
+using FamilyTree.Web.Tests.ComponentTests;
+using Bunit;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared.DTOs.StoryInvite;
 using FamilyTree.Web.Services;
@@ -8,6 +10,8 @@ using MudBlazor.Services;
 
 public abstract class ComponentTestBase : TestContext
 {
+    protected FakeLifeEventService LifeEvents { get; } = new();
+    protected FakePlacementService Placement { get; } = new();
     // A signed-in family member by default; set IsSuperUser before rendering to test
     // super-user-only UI (e.g. the layout engine picker).
     protected FakeCurrentUserService CurrentUser { get; } = new();
@@ -18,6 +22,10 @@ public abstract class ComponentTestBase : TestContext
     {
         // App services
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<IPersonService>(new FamilyTree.Web.Tests.ComponentTests.FakePersonService());   // a test that needs its own registers it after this
+        Services.AddSingleton<IRelationshipService, UnusedRelationshipService>();
+        Services.AddSingleton<ILifeEventService>(LifeEvents);
+        Services.AddSingleton<IPlacementService>(Placement);
         Services.AddSingleton<IUploadFailureReporter>(UploadFailures);
         Services.AddSingleton<IFamilyTreeLayoutEngine, FamilyTreeLayoutEngine>();
         Services.AddSingleton<ICurrentUserService>(CurrentUser);
@@ -36,6 +44,14 @@ public abstract class ComponentTestBase : TestContext
 
         // TimeProvider for MudTextField
         Services.AddSingleton(TimeProvider.System);
+
+        // Never started, so it only holds what the Dashboard shows and asks.
+        Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        Services.AddSingleton<TreeChangeSignal>();
+        Services.AddSingleton<SiteActivity>();
+        Services.AddSingleton<LayoutImprover>();
+        Services.AddSingleton<FamilyTree.Core.Services.IFamilyFileImportService>(new FamilyTree.Core.Services.FamilyFileImportService(
+            null!, CurrentUser, null!, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)); // refuses all but the super-user before touching the database
 
         // Mock StoryInviteService
         //Services.AddSingleton<IStoryInviteService, FakeStoryInviteService>();

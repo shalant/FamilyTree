@@ -1,0 +1,88 @@
+@using FamilyTree.Shared.DTOs.Medium
+@using FamilyTree.Shared.DTOs.Person
+@using FamilyTree.Web.Modules.Components
+@using MudBlazor
+
+@inject IMediumService MediumService
+@inject ToastService Toast
+@inject IJSRuntime JS
+@inject IUploadFailureReporter UploadFailures
+
+<MudDialog>
+    <DialogContent>
+        <MediaUploadZone @ref="_zone" Label="Drop photos here or click to browse" TouchLabel="Tap to choose photos"
+                         Hint="JPG, PNG, WebP · max 8 MB each" Accept="image/*" Multiple="true"
+                         OnFilesSelected="@(files => _files = files)" OnCleared="@(() => _files = [])" />
+        <div class="mt-4">
+            <PeopleInPhoto People="People" Selected="_selected" OnChanged="@(() => StateHasChanged())" />
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())" Disabled="_saving">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save"
+                   Disabled="@(_saving || _files.Count == 0 || _selected.Count == 0)">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>Adding…</span>
+            }
+            else
+            {
+                <span>Add</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public List<PersonDto> People { get; set; } = [];
+    /// <summary>Already tagged when it opens, such as whoever the page is showing.</summary>
+    [Parameter] public Guid? StartWith { get; set; }
+
+    private MediaUploadZone? _zone;
+    private IReadOnlyList<IBrowserFile> _files = [];
+    private HashSet<Guid> _selected = [];
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        if (StartWith is { } id) _selected.Add(id);
+    }
+
+    private async Task Save()
+    {
+        _saving = true;
+        var people = _selected.ToList();
+        var added = 0;
+        for (var i = 0; i < _files.Count; i++)
+        {
+            var file = _files[i];
+            try
+            {
+                var (bytes, mime, name) = await PhotoUpload.ReadAsync(JS, file, _zone?.InputId, i);
+                using var stream = new MemoryStream(bytes);
+                var result = await MediumService.CreateAsync(new MediumUpsertDto
+                {
+                    PersonId = people[0],
+                    PersonIds = people,
+                    FileName = name,
+                    MimeType = mime,
+                    Type = "photo"
+                }, stream);
+                if (result.Success) added++;
+                else Toast.Error($"Failed to upload {file.Name}: {result.Message}");
+            }
+            catch (Exception ex)
+            {
+                Toast.Error(UploadFailure.MessageFor(file.Size, PhotoUpload.MaxBytes));
+                await UploadFailures.ReportAsync(file, PhotoUpload.MaxBytes, ex);
+            }
+        }
+        _saving = false;
+
+        if (added == 0) return;
+        Toast.Success(added == 1 ? "Photo added" : $"{added} photos added");
+        MudDialog.Close(added);
+    }
+}

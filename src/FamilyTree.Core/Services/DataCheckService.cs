@@ -33,6 +33,8 @@ public class DataCheckService(
             var relationships = await ctx.Relationships.AsNoTracking()
                 .Where(r => visibleIds.Contains(r.PersonAId) && visibleIds.Contains(r.PersonBId))
                 .ToListAsync(ct);
+            var events = await ctx.LifeEvents.AsNoTracking().Include(e => e.People)
+                .Where(e => isSuperUser || e.FamilyId == familyId).ToListAsync(ct);
             var familyNames = await ctx.Families.AsNoTracking()
                 .ToDictionaryAsync(f => f.Id, f => f.Name, ct);
 
@@ -50,7 +52,7 @@ public class DataCheckService(
                     .ToList();
                 var familyName = family.Key is { } fk && familyNames.TryGetValue(fk, out var fn) ? fn : "(no family)";
 
-                result.AddRange(DataCheckRules.Find([.. family], familyLinks, today).Select(f => new DataCheckFindingDto
+                result.AddRange(DataCheckRules.Find([.. family], familyLinks, today, [.. events.Where(e => e.FamilyId == family.Key)]).Select(f => new DataCheckFindingDto
                 {
                     Rule = f.Rule.ToString(),
                     IsImpossible = f.IsImpossible,

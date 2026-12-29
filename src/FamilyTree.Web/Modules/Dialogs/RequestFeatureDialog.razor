@@ -19,11 +19,13 @@
                               RequiredError="Please give your idea a short title."
                               Variant="Variant.Outlined"
                               Counter="80"
-                              MaxLength="80" />
+                              MaxLength="80"
+                              aria-label="Feature title" />
 
+                <div class="ft-field-label">Category</div>
                 <MudSelect @bind-Value="_category"
-                           Label="Category"
-                           Variant="Variant.Outlined">
+                           Variant="Variant.Outlined"
+                           aria-label="Category">
                     <MudSelectItem Value="@("UI / Visual design")">UI / Visual design</MudSelectItem>
                     <MudSelectItem Value="@("Import & export")">Import & export</MudSelectItem>
                     <MudSelectItem Value="@("Data & fields")">Data & fields</MudSelectItem>
@@ -41,11 +43,13 @@
                               Lines="4"
                               Variant="Variant.Outlined"
                               Counter="1000"
-                              MaxLength="1000" />
+                              MaxLength="1000"
+                              aria-label="Description" />
 
+                <div class="ft-field-label">How important is this to you?</div>
                 <MudSelect @bind-Value="_priority"
-                           Label="How important is this to you?"
-                           Variant="Variant.Outlined">
+                           Variant="Variant.Outlined"
+                           aria-label="How important is this to you?">
                     <MudSelectItem Value="@("Nice to have")">Nice to have</MudSelectItem>
                     <MudSelectItem Value="@("Would use regularly")">Would use regularly</MudSelectItem>
                     <MudSelectItem Value="@("Blocking my use of the app")">Blocking my use of the app</MudSelectItem>
@@ -57,7 +61,8 @@
                               InputType="InputType.Email"
                               Variant="Variant.Outlined"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Outlined.Email" />
+                              AdornmentIcon="@Icons.Material.Outlined.Email"
+                              aria-label="Your email (optional)" />
             </MudStack>
 
             @if (_error is not null)

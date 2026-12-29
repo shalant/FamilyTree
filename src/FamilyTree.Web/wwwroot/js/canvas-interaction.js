@@ -17,6 +17,15 @@ let _lastX = 0;
 let _lastY = 0;
 let _activePointers = new Map(); // pointerId -> {x, y}
 let _pinchStartDist = null;      // distance between the two active pointers, updated each move
+let _press = null;               // a press on a person that may turn into a drag
+let _panned = false;             // that drag happened, so its click must not open anyone
+
+// How far a press on a person must move to count as a drag rather than a tap.
+const DRAG_SLOP = 8;
+
+// Zoomed out past this, names can't be read. It sits under the 0.3 floor of the opening view,
+// so going back to it always clears "Back to me".
+const TOO_SMALL_ZOOM = 0.28;
 
 export function init(viewportId, transformId, focusX, focusY, genTopY, genBotY, genLeftX, genRightX) {
     dispose();
@@ -38,6 +47,8 @@ export function init(viewportId, transformId, focusX, focusY, genTopY, genBotY, 
     _viewport.addEventListener('pointerup', _onPointerUp);
     _viewport.addEventListener('pointercancel', _onPointerCancel);
     _viewport.addEventListener('pointerleave', _onPointerUp);
+    _viewport.addEventListener('click', _onClick, true);
+    _viewport.addEventListener('dragstart', _onDragStart);
     _viewport.style.cursor = 'grab';
 }
 
@@ -49,15 +60,13 @@ export function resetView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX)
     _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX);
 }
 
-// Phones and tablets (the app's one mobile breakpoint): the fixed app bar covers the top of the
-// full-screen canvas, so the framed area starts below it.
-const MOBILE_MAX_WIDTH = 768;
-
 // Width of the decade-label column on the left (label at left:10px, about 34px wide, plus room).
 const TIMELINE_GUTTER = 52;
 
-function _appBarBottom(viewportWidth) {
-    if (viewportWidth > MOBILE_MAX_WIDTH) return 0;
+// On a phone the fixed app bar covers the top of the full-screen canvas, so the framed area starts
+// below it.
+function _appBarBottom() {
+    if (!window.ftIsPhone()) return 0;
     const bar = document.getElementById('ft-appbar');
     return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
 }
@@ -70,8 +79,8 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
         // width is known, fit that across too: a tall narrow phone is limited by width, not height,
         // and fitting only the height zoomed in until the parents were cut off.
         const genHeight = genBotY - genTopY;
-        const padding = 80;
-        const topInset = _appBarBottom(rect.width);
+        const padding = 140; // air above and below, so grandparents and grandchildren peek in
+        const topInset = _appBarBottom();
         const availH = Math.max(rect.height - topInset, 100);
         const zoomH = availH / (genHeight + padding * 2);
 
@@ -84,12 +93,14 @@ function _applyDefaultView(focusX, focusY, genTopY, genBotY, genLeftX, genRightX
 
         let zoomW = Infinity;
         if (genLeftX != null && genRightX != null && genRightX > genLeftX) {
-            zoomW = availW / (genRightX - genLeftX);
+            // A margin either side where there is room; a phone needs all its width.
+            const side = window.ftIsPhone() ? 0 : 80;
+            zoomW = availW / (genRightX - genLeftX + side * 2);
         }
 
-        // Capped at 1.5x (was 2.5x until 2026-12-21): a family of three or four filled the whole
-        // window with names the size of headlines.
-        const fit = Math.min(zoomH, 1.5);
+        // Capped at 1.1x (2.5x, then 1.5x until 2026-12-23): a small family filled the whole
+        // window, and nothing hinted that there was more tree above or below.
+        const fit = Math.min(zoomH, 1.1);
         const widthLimited = zoomW < fit;
         _zoom = Math.max(Math.min(fit, zoomW), 0.3);
 
@@ -119,10 +130,14 @@ export function dispose() {
         _viewport.removeEventListener('pointerup', _onPointerUp);
         _viewport.removeEventListener('pointercancel', _onPointerCancel);
         _viewport.removeEventListener('pointerleave', _onPointerUp);
+        _viewport.removeEventListener('click', _onClick, true);
+        _viewport.removeEventListener('dragstart', _onDragStart);
         _viewport.style.cursor = '';
     }
     _activePointers.clear();
     _pinchStartDist = null;
+    _press = null;
+    _panned = false;
     _dragging = false;
     _viewport = null;
     _transform = null;
@@ -203,7 +218,20 @@ function _midpoint(p1, p2) {
 
 function _onPointerDown(e) {
     if (e.button !== 0) return;
-    if (e.target.closest('.person-node')) return;
+    _panned = false;
+    // A press on a person is left alone until it moves: capturing the pointer now would send
+    // its click to the viewport. Anything clickable on a person must be listed. (Until
+    // 2026-12-23 such a press never panned, so the tree seemed stuck when faces filled a phone.)
+    if (_activePointers.size === 0 && e.target.closest('.person-node, .person-story-mark, .person-add-photo')) {
+        _press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        return;
+    }
+    if (_press) { // a second finger while one rests on a person: that is a pinch
+        _activePointers.set(_press.id, { x: _press.x, y: _press.y });
+        _viewport.setPointerCapture(_press.id);
+        _press = null;
+        _panned = true;
+    }
 
     _viewport.setPointerCapture(e.pointerId);
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -222,6 +250,17 @@ function _onPointerDown(e) {
 }
 
 function _onPointerMove(e) {
+    if (_press && _press.id === e.pointerId) {
+        if (Math.hypot(e.clientX - _press.x, e.clientY - _press.y) < DRAG_SLOP) return;
+        _viewport.setPointerCapture(e.pointerId);
+        _activePointers.set(e.pointerId, { x: _press.x, y: _press.y });
+        _lastX = _press.x;
+        _lastY = _press.y;
+        _press = null;
+        _dragging = true;
+        _panned = true;
+        if (e.pointerType === 'mouse') _viewport.style.cursor = 'grabbing';
+    }
     if (!_activePointers.has(e.pointerId)) return;
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -247,7 +286,20 @@ function _onPointerMove(e) {
     _applyTransform();
 }
 
+// A drag that began on a person must not also open them. The click, if the browser sends one,
+// arrives before this timer.
+function _onClick(e) {
+    if (_panned) e.stopPropagation();
+}
+
+// Photos and links can otherwise be dragged off as files, which cancels the pan.
+function _onDragStart(e) {
+    e.preventDefault();
+}
+
 function _onPointerUp(e) {
+    if (_press && _press.id === e.pointerId) _press = null;
+    if (_panned) setTimeout(() => { _panned = false; }, 0);
     _activePointers.delete(e.pointerId);
     if (_viewport && _viewport.hasPointerCapture && _viewport.hasPointerCapture(e.pointerId)) {
         _viewport.releasePointerCapture(e.pointerId);
@@ -292,23 +344,93 @@ function _clampPan() {
     // positive panX values.
     _panX = Math.min(vw / 2, Math.max(vw / 2 - cw, _panX));
     _panY = Math.min(vh / 2, Math.max(vh / 2 - ch, _panY));
+    _keepSomeoneInView(content, vw, vh);
+}
+
+// A tree has big empty corners (old generations on one side, young on the other), so staying on
+// the canvas still let a viewer drag to a blank screen. The middle of the window is kept within
+// reach of the people level with it. Gaps between people stay crossable: an earlier rule that
+// pulled back to the nearest person trapped the view on whoever it was leaving.
+function _keepSomeoneInView(content, vw, vh) {
+    const people = [...content.querySelectorAll('.person-node')].map(node => {
+        const half = parseFloat(node.style.width) / 2;
+        return { x: parseFloat(node.style.left) + half, y: parseFloat(node.style.top) + half };
+    });
+    if (!people.length) return;
+
+    // How far from the middle of the window a person can be and still be clear of its edges and
+    // the bars across the top, in canvas units.
+    const sx = Math.max(0, vw / 2 - Math.min(90, vw / 4)) / _zoom;
+    const up = Math.max(0, vh / 2 - Math.min(150, vh / 3)) / _zoom;
+    const down = Math.max(0, vh / 2 - Math.min(110, vh / 4)) / _zoom;
+    const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
+
+    const ys = people.map(p => p.y);
+    const cy = clamp((vh / 2 - _panY) / _zoom, Math.min(...ys) - down, Math.max(...ys) + up);
+
+    // Sideways, people level with the window set the limits. Those above or below it count less
+    // the farther off they are, so the limits change smoothly while dragging up or down.
+    let left = Infinity, right = -Infinity;
+    for (const p of people) {
+        const off = Math.max(0, p.y - (cy + down), (cy - up) - p.y);
+        left = Math.min(left, p.x - sx + off * 3);
+        right = Math.max(right, p.x + sx - off * 3);
+    }
+    const cx = clamp((vw / 2 - _panX) / _zoom, left, right);
+
+    _panX = vw / 2 - cx * _zoom;
+    _panY = vh / 2 - cy * _zoom;
 }
 
 function _applyTransform() {
     if (!_transform) return;
     _transform.style.transform = `translate(${_panX}px, ${_panY}px) scale(${_zoom})`;
     _syncTimeline();
+    _syncBackToMe();
 }
+
+// Offers "Back to me" once the viewer's own person has left the window, or the tree is too small
+// to read (seen on a phone 2026-12-24: zoomed right out, nothing led back). Blazor shows the button
+// too when the tree is centred on someone else; it never writes this attribute, so it survives.
+function _syncBackToMe() {
+    const button = document.getElementById('ft-back-to-me');
+    const me = _transform.querySelector('.person-node--me');
+    if (!button || !me || !_viewport) return;
+    const half = parseFloat(me.style.width) / 2;
+    const x = (parseFloat(me.style.left) + half) * _zoom + _panX;
+    const y = (parseFloat(me.style.top) + half) * _zoom + _panY;
+    const off = _zoom < TOO_SMALL_ZOOM
+        || x < 40 || x > _viewport.clientWidth - 40 || y < 120 || y > _viewport.clientHeight - 60;
+    button.toggleAttribute('data-offscreen', off);
+}
+
+let _yearsTimer = null;
 
 function _syncTimeline() {
     const timeline = document.getElementById('ft-timeline');
     if (!timeline) return;
+    // On a phone the years show only while the tree is moving (app.css).
+    timeline.classList.add('ft-timeline--moving');
+    clearTimeout(_yearsTimer);
+    _yearsTimer = setTimeout(() => timeline.classList.remove('ft-timeline--moving'), 1200);
     const vh = _viewport ? _viewport.clientHeight : window.innerHeight;
     const labels = timeline.querySelectorAll('[data-canvas-y]');
     labels.forEach(el => {
         const canvasY = parseFloat(el.dataset.canvasY);
-        const screenY = canvasY * _zoom + _panY;
-        el.style.top = screenY + 'px';
-        el.style.visibility = (screenY < -20 || screenY > vh + 20) ? 'hidden' : 'visible';
+        el.style.top = (canvasY * _zoom + _panY) + 'px';
+    });
+
+    // A year never sits on a person or their name: it steps aside until they have moved on
+    // (seen on a phone 2026-12-24). Positions are all set first, so the page is measured once.
+    const edge = timeline.getBoundingClientRect().right;
+    const covered = [...(_transform?.querySelectorAll('.person-node, .person-label') ?? [])]
+        .map(el => el.getBoundingClientRect())
+        .filter(r => r.left < edge);
+    labels.forEach(el => {
+        const screenY = parseFloat(el.style.top);
+        const box = el.getBoundingClientRect();
+        const hidden = screenY < -20 || screenY > vh + 20 || covered.some(r =>
+            r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top);
+        el.style.visibility = hidden ? 'hidden' : 'visible';
     });
 }

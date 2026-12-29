@@ -5,6 +5,11 @@ namespace FamilyTree.Core.Services;
 
 public sealed record InvitedPersonName(string FirstName, string LastName);
 
+/// <summary>What an invite's holder is told before signing up: their own first name if the invite
+/// names them, the inviter's first name, and how many people are on the tree. No relative's name or
+/// photo, since a forwarded link shows this to whoever holds it.</summary>
+public sealed record InviteWelcome(string? FirstName, string InviterFirstName, int PeopleCount);
+
 public interface IAuthService
 {
     Task<ServiceResponse<Guid>> RegisterAsync(string firstName, string lastName, string email, string password, Guid? inviteId = null);
@@ -52,6 +57,9 @@ public interface IAuthService
     /// open, or the person has since been claimed or removed.
     /// </summary>
     Task<ServiceResponse<InvitedPersonName?>>    GetInvitedPersonNameAsync(Guid inviteId);
+
+    /// <summary>Null unless the invite is open and was sent by a person with an account.</summary>
+    Task<ServiceResponse<InviteWelcome?>>        GetInviteWelcomeAsync(Guid inviteId);
     string                                       GetRegistrationMode();
 
     Task<ServiceResponse>                        SaveFocusPersonAsync(Guid userId, Guid? personId);

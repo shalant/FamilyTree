@@ -34,16 +34,15 @@ export function init(dotNetRef) {
 // target rather than being silently ignored by a stale "already watching" guard
 // (which previously left later page instances with no viewport reports at all).
 let _activeDotNetRef = null;
-let _lastReportedWidth = null;
+let _lastReportedPhone = null;
 let _resizeListenerAttached = false;
 
 function watchViewport(dotNetRef) {
     _activeDotNetRef = dotNetRef;
 
-    // Always report current width to this (possibly new) ref immediately,
-    // regardless of whether the raw number matches a previous report.
-    _lastReportedWidth = window.innerWidth;
-    dotNetRef.invokeMethodAsync('OnViewportWidthChanged', _lastReportedWidth);
+    // Always report to this (possibly new) ref immediately, whatever an earlier one was told.
+    _lastReportedPhone = window.ftIsPhone();
+    dotNetRef.invokeMethodAsync('OnPhoneLayoutChanged', _lastReportedPhone);
 
     if (_resizeListenerAttached) return;
     _resizeListenerAttached = true;
@@ -52,9 +51,10 @@ function watchViewport(dotNetRef) {
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
-            if (window.innerWidth === _lastReportedWidth) return;
-            _lastReportedWidth = window.innerWidth;
-            _activeDotNetRef?.invokeMethodAsync('OnViewportWidthChanged', _lastReportedWidth);
+            const phone = window.ftIsPhone();
+            if (phone === _lastReportedPhone) return;
+            _lastReportedPhone = phone;
+            _activeDotNetRef?.invokeMethodAsync('OnPhoneLayoutChanged', phone);
         }, 120);
     });
 }

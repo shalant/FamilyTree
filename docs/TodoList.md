@@ -2,6 +2,455 @@
 
 ---
 
+## Low, Medium and High look (asked 2026-12-27, shelved the same day)
+
+Shelved: every later page change would need checking in three looks, for little gain to the family. An untested
+draft is on the branch `feat/look-levels`; don't delete it or `feat/hills-that-open`.
+
+- [ ] Only if asked again: one choice in Settings that sets how rich the app looks. Low: plain page headers, plain circles instead of
+      leaves, no animation. Medium (default): today's look. High: "hills that open" (look 21, on
+      `feat/hills-that-open`). It sets the existing Leaves and Gentle motion switches, which can still be changed.
+
+---
+
+## Stories page: new look and a list view (asked 2026-12-27, branch `feat/stories-hill-list`)
+
+- [x] The Stories page has the "page is the hill" look that Add, Edit and Admin got (#242), with a leaf for
+      each person the stories are about.
+- [x] Stories are a list, one row each, instead of one card each.
+
+---
+
+## Children under their parents (2026-12-27, branch `feat/children-below-parents`)
+
+Details and scores: ADR 004, "Children under their parents".
+
+- [x] Background search: children under their parents matter more than who stands between siblings; new step that
+      reorders the families round a crowded couple. Live tree: 3 crossings to 2, children 152 to about 110 from under their parents.
+- [x] Dotted sibling links go over people and names instead of through them.
+- [x] Tried on 150 people, and on three trees with 100 invented people added, many without dates.
+- [x] Ratchet loosened by hand, agreed 2026-12-27: 39 more crossings against 57 fewer lines through people on the generated families.
+- [x] Cut as v7, not as the best (family still sees v5). Tag `layout-v7` on the merge commit.
+- [x] Fixed 2026-12-27 (branch `fix/phone-years-and-sideways`): on a phone, faint decade labels show only while
+      the tree is being moved, then fade. A phone held sideways gets the phone layout.
+- [ ] Check both on a real phone.
+
+---
+
+## Fewer crossings, children nearer their parents (2026-12-27, branch `feat/fewer-crossings`)
+
+Details and scores: ADR 004, "Arranging a family a part at a time".
+
+- [x] New search that arranges a family a part at a time. 150 people: 5 crossings (branch moves alone) to 4 while waiting and 3 or 4
+      after a night, no lines through people or names, children 310 to about 230 from under their parents.
+- [x] 80 people and under are drawn as before until a background search is accepted. All fixtures unchanged.
+- [ ] After importing the document, time the first drawing and "Look for a better layout now" on the live site.
+- [ ] More strangers stand between siblings at 150 people than when only branches move (3 to 10, was 0). Look at it and decide.
+- [x] Cut as v6, not as the best (family still sees v5). Tag `layout-v6` on the merge commit.
+
+---
+
+## Importing a relative's family document (2026-12-27, branch `feat/family-file-import`)
+
+- [x] One-time file import, super-user only, with preview, trial family and undo.
+- [x] Tried on the local database: 16 of 89 matched the live tree, 73 added, nothing refused. The joined
+      150 people: v5 draws 9 crossings, v6 7 before any background search.
+- [ ] Answer the open questions the preview lists under "To check", then import on the live site.
+- [ ] After importing, press "Look for a better layout now".
+
+---
+
+## Layout v6 for large trees, first part (2026-12-27, branch `feat/layout-v6-large-trees`)
+
+Goal: a relative's 89-person document joined to the live tree (150 people) drawn as well as possible.
+Details and scores: ADR 004, "Large trees".
+
+- [x] Private test files built from the document (gitignored), alone and joined to the live tree.
+- [x] Second search above 80 people that moves whole branches. 150 people: 8 crossings to 5, strangers
+      between siblings 9 to 0. 80 people and under: unchanged.
+- [x] Scoring one drawing made faster, with identical results.
+- [x] Made-up 156-person family in the repo (`large-three-families`), with ratchet limits and a regression test.
+- [ ] Look at it as "Newest" in the super-user's picker once the tree has more than 80 people (cut as v6, 2026-12-27).
+- [x] Better drawings are looked for in the background and offered, so nobody waits for the long search
+      (branch `feat/overnight-layout`, ADR 004, "Looking for a better drawing overnight").
+- [ ] Try it as the super-user on the live site: time the search there and check that pages stay quick
+      (Admin, Dashboard, "Look for a better layout now"). Check that "Always On" is set on the App
+      Service, or the site sleeps at night and never looks.
+- [ ] Then offer it to the family: `Layout__OfferBetter=Everyone`.
+- [x] Fixed 2026-12-27 (branch `fix/admin-rows-and-phone-layout-picker`): the phone panel has the layout choice
+      too, for anyone with more than one, so someone who said yes there can switch back.
+- [ ] After switching back and reloading, the improved layout is no longer in the picker, on any screen.
+- [ ] Confirm the unclear entries in the document before any import.
+
+---
+
+## Export the tree from Admin (2026-12-27, branch `feat/export-tree-for-layout`, asked by the user)
+
+- [x] Admin > Dashboard has "Export tree for layout testing" for the super-user: their own family as a
+      layout fixture, focus and anchor already set, instead of pasting SQL into the Azure portal.
+- [ ] Export before adding 10-15 relatives and after the layout jumbles, then fix the jumble in
+      `TimelineLayoutEngine` as a new version.
+
+---
+
+## The page is the hill (2026-12-27, #242, deployed, chosen by the user)
+
+- [x] Add person, Edit person and Admin use look 17: a tree hill at the top, the family on the curve, plain
+      page below, in light and dark, checked by screenshot at desktop and 390px widths.
+- [x] Admin lists what is waiting (stories, people to place, data check findings), and its section names
+      wrap instead of hiding behind arrows.
+- [x] Fixed on the way: the Admin counts ran off a phone screen.
+- [ ] After deploying: try adding and editing someone on a phone.
+- [ ] Later, maybe: a "heavy graphics" setting using look 21, built and pushed on `feat/hills-that-open`
+      (not merged; keep the branch).
+- [ ] Decide whether People, Dashboard, Photos, Stories and Settings get the same look.
+- [x] Fixed 2026-12-27 (branch `fix/admin-rows-and-phone-layout-picker`): Admin Overview's "Deleted people" and
+      "Users" rows open their tabs. Users shows only for the super-user, who alone has that tab.
+
+---
+
+## Brand fonts never loaded (2026-12-26, branch `fix/load-brand-fonts`)
+
+- [x] Fixed: the page loads Lora and Inter (it loaded only Roboto, so headings showed as Georgia and text as
+      the system font). Headings that named Georgia use `--ft-font-display`. Checked in a local browser.
+- [ ] Look at it on a phone after deploying: the new fonts are a little wider, so long names may wrap differently.
+- [ ] Decide whether to keep Lora and Inter.
+
+---
+
+## Who made this (2026-12-25, branch `feat/maker-credit`, asked by the user)
+
+- [x] "Made by Doug Rosenberg" in the page footer, the sign-in card and the phone menu, leading to a "Who made
+      this" section on About (portfolio, custom software, album app). Deliberately not on the tree or the story
+      reply page.
+- [x] The Photos page says a separate photo album app is coming soon.
+- [ ] Link the album app from both places once it can be visited.
+
+---
+
+## Phone menu stayed open (2026-12-25, branch `fix/drawer-closes-on-theme`)
+
+- [x] Choosing Light or Dark mode in the phone menu now closes it, like its other choices.
+
+---
+
+## Slow loading: full-size photos (2026-12-25, branch `fix/small-tree-photos`)
+
+- [x] The tree, the top bar and the person panel now load the 480px small copies. Measured on the live site:
+      12 photos came to 12.3 MB for small circles; one was 828 KB full and 37 KB small. The large photo viewer
+      still shows the full picture.
+- [x] Missing small copies are made in the background (`PhotoThumbnailer`) when the site starts and after a
+      photo is saved, each under 100 KB.
+- [ ] After deploying: time a first visit on a phone.
+
+---
+
+## Form boxes and story people (2026-12-25, branch `feat/field-titles-story-people`)
+
+- [x] Fixed (2026-12-25, branch `fix/cursor-jumps-back`): on a slow connection, clicking a box and moving to
+      the next one quickly pulled the cursor back, so part of a last name landed in First name. MudBlazor asks
+      for focus when a box is clicked, and the request arrived late; `ftUtils.js` now ignores a request to
+      return to a box just left.
+- [ ] `ANewMothersChildren_...` (desktop) failed once on GitHub (2026-12-25, PR #235): the pop-up's "Last name"
+      was empty. That test fills boxes without clicking, so the fix above may not cover it. Not reproduced.
+      Seen again 2026-12-27 (phone, local, six browser suites at once); 8 of 8 passed when repeated.
+- [x] A Photos page (branch `feat/photos-page`, 2026-12-25, asked by the user): every family photo in one place,
+      who is in each, tap a name to see only theirs, and add one saying who is in it. "Who's in it" now searches by
+      typing instead of one long list.
+- [x] Photos page for thousands of photos (branch `feat/photos-views`, 2026-12-25, chosen from five mock-ups): a
+      Gallery / List switch (the choice is remembered), one menu per photo, 48 to a page, search by name or caption,
+      order by date added, "Without a caption", and small copies of pictures, made the first time each is shown.
+- [ ] Photo search and filters are not indexed. Revisit if the page feels slow with a large collection.
+- [ ] Photos with nobody named yet, so relatives can help work out who is in old pictures. Needs rules for who
+      may see them.
+- [x] Edit a photo (branch `feat/photo-editing`, 2026-12-25, after an old photo went in upside down): "Rotate or crop"
+      on each photo turns, mirrors, crops, sets brightness and contrast, or makes it black and white. The upload is
+      kept and "Back to original" returns to it. For the uploader or an admin.
+- [x] Fixed on the way: the security header blocked `blob:` images, so photos were never shrunk in the browser
+      before upload (the server still cut them to 2000px).
+- [x] Every box, dropdowns too, is a complete rectangle with its title above it and an example inside. None
+      uses MudBlazor's `Label`, which sits in a gap cut in the border. `FieldTitleTests` keeps it so, and every
+      box now has a name for screen readers.
+- [x] Edit story can say who a story about a typed name is about, and tag others in the same save. "Tag people"
+      on the story's page does it too. A story already about someone can't be moved to someone else.
+- [x] Fixed on the way: the "Drag to explore the tree" hint sat on top of dialogs, and on a phone covered the
+      life event form's Save.
+- [x] Fixed on the way: the Records tab listed the document groups ("Vital records", "Immigration"…) on the page
+      under the dropdown.
+
+---
+
+## Has died, date not known (2026-12-25, branch `feat/died-date-unknown`)
+
+- [x] A tick box on Add and Edit person marks someone as died without a date (migration `AddPersonHasDied`).
+      They stop counting as living and no age is shown. This was the review's last High finding (B1).
+- [ ] After deploying: tick it for the undated ancestors. Nothing is ticked automatically.
+
+---
+
+## Loading screen jitter (2026-12-25, branch `fix/loading-screen-continuity`)
+
+- [x] Fixed leaves and hills jumping when the second loading screen replaced the first: it restarted the
+      animations, and now carries on from where the first had got to.
+- [x] Faster loads (measured by eye on the live site under v5: 10 s the first time after a deploy, 3 s after).
+      Done 2026-12-25 (branch `perf/share-layout-search`): one search is shared by everyone signed in.
+- [x] Done 2026-12-25 (branch `perf/background-layout-search`): the site works the layout out when it starts
+      and 3 seconds after people or relationships are saved (`LayoutWarmer`). The search took 1.9 s for the
+      live tree on the dev machine against 8 ms remembered; the live server is slower.
+- [ ] After deploying: time the first load again, and look for "Tree layout worked out ahead of time" in the logs.
+
+---
+
+## Crossing lines after new people were added (2026-12-24, branch `feat/layout-search`)
+
+- [x] Fixed the tangle in the newest layout (v5): the lines drawn weren't the ones the engine had scored,
+      and changed with who was clicked. The live tree goes from 8 crossings to 1 (ADR 004, "Drawing what
+      was scored").
+- [x] Made v5 the frozen best, the family's layout (branch `feat/layout-v5-best`, 2026-12-25).
+
+---
+
+## Writing a story, and adding people as you go (2026-12-24, branch `fix/story-form-and-detail`)
+
+Found live 2026-12-24 while a story was being written.
+
+- [x] Fixed the "who is it about?" box: a name typed quickly lost its first letters, leaving the box with Tab
+      cleared the name without a word, and the list could open by itself over the form. Every person box in
+      a form is now one component, `PersonPicker`: what you type stays, and it says when nobody is chosen yet.
+- [x] "Anyone else in this story?" can be searched. It was one long list, seen once with its outline drawn
+      over the box below. That drawing fault was never reproduced; the control it happened in is gone.
+- [x] "Add someone new" is in every person box on the person form, stories, story invites and life events.
+      It asks for a name and optionally a birth date, plus how they are related where the box doesn't say.
+      They join the tree only when the form is saved. A name like one already on the tree asks first.
+- [x] Each story has its own page, `/stories/{id}`; the Stories page shows the start of each. The author or an
+      admin can edit or delete it there.
+- [x] A child added from a parent's form can be linked to the parent's partner in the same save: tick
+      "… is also …'s child" (branch `feat/also-their-child`). Not ticked unless you tick it, and only offered
+      for a newly added child with no other parent.
+- [x] On a story's page, its author or an admin can tag people without opening Edit ("Tag people"), and
+      tagged people's names in the text are links. Full and maiden names, and a first name only one tagged
+      person has (branch `feat/also-their-child`).
+- [x] Admin › Stories and Admin › Users add someone new in the same small box as everywhere else, without
+      leaving Admin (branch `feat/admin-quick-add`). On Stories they are then chosen, ready to link.
+
+---
+
+## Approximate dates (asked 2026-12-24)
+
+- [x] Births and deaths (branch `feat/approximate-dates`): type "1920", "about 1920", "March 1920" or a
+      full date, or pick one from the calendar. How exact it is is stored beside the date, so no screen or
+      export shows an invented day. Ages worked out from such a date say "about".
+- Decided 2026-12-24: dates saved before this are not converted. 1 January still reads as "only the year"
+  until someone types the date again; a birthday really on 1 January is recorded by typing it in full.
+- Saves are refused only when no day the dates could mean would work. "About" allows 5 years either way
+  after a mother's death; elsewhere it counts as that year, since a parent "about" their child's age is wrong.
+- [x] Fixed on the way: a refused save no longer clears what had been typed into the person form, and a baby
+      who was born and died in the same year can be saved with the years alone.
+- [x] A baby who died on the day they were born can be saved with both exact dates (branch
+      `fix/born-and-died-same-day`, 2026-12-24). Only a death before the birth is refused. Someone who died
+      before their first birthday reads "Lived less than a year" (or "a day") rather than "Lived 0".
+- [x] Flaky test `DeletedTabTests.RestoringOneRow_...` (branch `fix/flaky-tests`, 2026-12-25): it clicked
+      without waiting for the click to finish. It now waits, and still fails if a restored row is removed.
+- [x] Flaky browser test `ANewMothersChildren_...` (same branch): a real bug, not the test. After picking
+      someone, the person box went on writing empty text into itself, so on a slow connection the next
+      name lost its first letters ("Ida" became "a") or vanished. Each pick now gets a new box, which
+      takes the cursor. `SlowConnectionTypingTests` delays the server by 250 ms and fails without the fix.
+      Letters typed in the moment before the new box arrives are still lost.
+- [x] Marriages (branch `feat/marriage-dates`): each spouse and former partner on the person form has a
+      "When did they marry?" box. The person panel says when, and the GEDCOM export carries it.
+- [x] Life events (branch `feat/life-events`): see below.
+
+---
+
+## Life events (2026-12-24, branch `feat/life-events`)
+
+- [x] The person panel has a "Life" list in date order: birth, marriages and death from where they are
+      already stored, plus moves, military service, graduations, bar and bat mitzvahs, work and "something
+      else". One event can name several people, so a family's move is entered once.
+- Decided 2026-12-24: permissions follow photos. Any member may add one and change or delete their own; an
+  Editor or Admin may change any. Births, deaths and marriages are never stored as events.
+- [x] "On this day" marks graduations and bar and bat mitzvahs of living people, when known to the day. The
+      other kinds never come up unasked.
+- [x] The Data check reports an event dated before someone in it was born, or after they died.
+- [x] Life events are in the GEDCOM export (2026-12-24, branch `feat/gedcom-life-events`), on each person in
+      them, with the others named in the note. Graduations and bar and bat mitzvahs have their own tags; the
+      rest are general events, since GEDCOM's nearest tags would claim more than was recorded.
+- [x] Fixed on the way: a long note no longer gets a line break every 200 characters in the export.
+- [ ] Maybe: attach a story to an event. `Story.EventId` exists but nothing uses it or checks it.
+
+---
+
+## Stories with several people (2026-12-24, branch `feat/story-people`)
+
+- [x] A story can name others besides the person it is about. It shows on each one's panel, marks each on
+      the tree and lists them on the Stories page. Set when writing it, or by an admin editing it.
+- The new `StoryPeople` table holds only the others, so no existing story changed and who may see a story
+  is decided as before. A deleted main person still hides the story.
+- [x] A story invite can ask about several people (branch `fix/story-tags-and-invites`, 2026-12-24). The
+      email and reply page name them all, and the story written in reply has them tagged. New table
+      `StoryInvitePeople`.
+- [x] Fixed: in "Add a story", the people tagged so far vanished when the main person was taken off or "not in
+      the tree yet" was ticked. They stay now, and it says when they can't be kept.
+
+---
+
+## On this day (2026-12-24, branch `feat/on-this-day`)
+
+- [x] Today's birthdays, and who died on this date, take over the line above the tree, on phones too;
+      pressing one opens the person.
+- [x] Graduations and bar and bat mitzvahs (2026-12-24, `feat/life-events`).
+- [x] Wedding anniversaries (2026-12-24, `feat/marriage-dates`): shown for couples still married and both
+      living, when the date is known to the day.
+- [ ] Maybe: "coming up this week", so the line has something most weeks.
+---
+
+## To think through: inviting someone who isn't a direct relative (2026-12-24)
+
+- [x] Sign-up has "Another relative, or not sure" (2026-12-24, branch `feat/finding-your-place`): they say how
+      in their own words, nothing is added, and the owner places them from Admin > Users. Meanwhile they see
+      the tree. Close family still joins at once (decided 2026-12-24); the owner gets an email.
+- [x] Fixed on the way: sign-up could give a married person a second current spouse.
+- [x] Admin fits a phone (its tab list pushed every panel off the screen).
+- [x] Sign-up saves the new person, their link and the account in one go, so a failure partway adds
+      nobody, and records it in the audit log (branch `fix/signup-saves-together`, 2026-12-25).
+- Still the quickest for a distant relative: add them and the people in between first, then invite with
+  "Who is this?" filled in, which skips every question.
+
+---
+
+## Warmer invite email (2026-12-24, branch `feat/warm-invite-email`)
+
+- [x] The account invite opens with the welcome screen's greeting, leaves, hills and pill button.
+      The story invite email is unchanged.
+- [x] 2026-12-24, `feat/long-loading-bar`: the bar is now one long fill that carries on between the two
+      loading screens, not a sliding segment.
+- [x] Loading screen: the hills bob softly and, after 1.5 seconds, a moving bar shows. Both stop with
+      gentle motion off or reduced motion.
+
+## Later, from the UX/UI overhaul (2026-12-24)
+
+- [ ] Once the look is decided: write down the visual standards and move colours, type, corners and
+      buttons into one shared CSS tokens file. Deliberately not now.
+- [x] Tabs already open now say "ArborKin is updating" during a restart and reload by themselves when
+      it is back, without the yellow error banner (branch `feat/updating-screen`, 2026-12-25).
+- [ ] Still open: a page of our own for someone who arrives during the restart after a deploy (visitors see "502" for up to a minute or so).
+      Azure's custom error pages need a Premium plan; a service worker could cover returning visitors
+      for free.
+
+---
+
+## Easier "who are you?" after sign-up (2026-12-24, branch `fix/welcome-questions`)
+
+- [x] The questions open by themselves. People with the newcomer's name are offered as buttons, there
+      is an "I'm not sure", and the dialog has the welcome screen's hills and type.
+- [x] Nobody can claim someone who has died (hidden from the list and refused on save).
+- [x] Removed the pointer to a Settings control that doesn't exist and the promise of automatic story
+      linking. Fixed the sign-up page's privacy link and the box around page titles.
+
+---
+
+## Diagrams on the invite paths page (2026-12-24, branch `feat/invite-diagrams`)
+
+- [x] A map of every way in, and a flowchart of the "who are you?" questions, drawn in HTML and CSS.
+
+---
+
+## Hills rise on the loading screen (2026-12-24, branch `feat/loading-hills`)
+
+- [x] The three ridges rise into place behind the growing leaves and end where the tree's hills are.
+      Still for a return to the tree, with gentle motion off, and under reduced motion.
+
+---
+
+## Tests run once per pull request (2026-12-24, branch `chore/ci-once`)
+
+- [x] CI runs for pull requests and for pushes to master, no longer for every branch push as well. A
+      branch without a pull request is not tested until one is opened.
+
+---
+
+## IP address and town on the Users tab (2026-12-24, branch `feat/device-location`)
+
+- [x] Admin › Users (super-user only) shows each device's latest internet address and town, kept 90
+      days. Town from ipwho.is, asked only when an address changes. The privacy page says so. This
+      reverses the earlier "never the network address" rule, on the owner's decision.
+
+---
+
+## The front door (2026-12-24, branch `feat/front-door`)
+
+- [x] An account invite sent from Admin › Users now opens on a welcome ("Hello, …. … saved you a
+      place.", how many people are on the tree, one button) before the sign-up form. No relative's
+      name or photo appears until they are in. Invites sent before this have no sender recorded and
+      open on the form as before, as do story contributors.
+- [ ] Local weather on the canvas, off until chosen: use the US National Weather Service (chosen
+      2026-12-24; free, no key, US only). See "seasons" below.
+
+---
+
+## Invite paths page (2026-12-24, branch `feat/invite-paths`)
+
+- [x] `/invite-paths`, for Admins, Editors and the super-user (avatar menu and phone menu): every way
+      in, the "who are you?" questions, and where they go wrong.
+
+Found while mapping them; each needs a decision:
+
+- [x] The "No / not sure" message no longer points to Settings.
+- [x] The older story-subject path no longer promises the story links automatically.
+- [x] "Who are you?" leaves out people who have died, and the server refuses them.
+- [x] A newcomer can say "another relative" and is placed by the owner (2026-12-24, `feat/finding-your-place`).
+- [ ] Any member can send a story invite, which leads to an account without the super-user.
+
+---
+
+## Phone check after the immersion deploy (2026-12-24, branch `fix/phone-zoomed-out`)
+
+- [x] "Back to me" also appears when the tree is zoomed too small to read.
+- [x] The years down the left step aside instead of running through a person or their name.
+- [x] A 1 January birth or death date shows as just the year, in the person panel and on the People
+      page, since that is how year-only dates were typed in. Display only. A real 1 January birthday
+      loses its day until "just the year" dates exist. (2026-12-24, `fix/first-of-january`: such a date
+      no longer brings the birthday bird on 1 January or a "Born this month" fact through January.)
+
+---
+
+## Assumed lifespan (2026-12-23, branch `feat/assumed-lifespan`)
+
+- [x] Someone with no death date, born more than 100 years ago, shows as having died with an age of
+      100, and the person panel and People page say so. Display only: nothing is stored, and the CSV
+      export keeps what was recorded.
+
+---
+
+## The tree's edges (2026-12-23, branch `fix/pan-limits`)
+
+- [x] The tree can no longer be dragged to a blank screen: someone always stays in view.
+- [x] The facts banner is a pill; its full-width blur cut a strip through people behind it.
+- [x] Soft glow round the night moon.
+- [x] A "Back to me" button appears when your own leaf is off screen or the tree is centred on
+      someone else (branch `feat/back-to-me`). The opening view also sits a little farther out (at most
+      1.1x, more room above and below).
+
+---
+
+## Immersion ideas, first two (2026-12-23)
+
+From the "ArborKin immersion ideas" mock-up: the aim is that a relative who is bad with computers
+finds their own family within one tap.
+
+- [x] Story marks (branch `feat/story-marks`): a gold bookmark on anyone with an approved story;
+      tapping it opens the drawer at the stories. Also fixed: the add-photo badge on the tree never
+      worked, because the canvas captured the click to pan.
+- [x] Story text in the drawer is 16px, was 12px (branch `feat/back-to-me`).
+- [x] "How am I related?", words (branch `feat/how-related`): the person panel says it under the
+      name ("Your mother's cousin"). Rules and cases in `Kinship` and `KinshipTests`.
+- [x] A drag that starts on a person now moves the tree; a tap still opens them (branch
+      `fix/drag-from-people`).
+- [x] "How am I related?", picture (branch `feat/show-path`): "Show me on the tree" in the person
+      panel fades the others and draws a gold line from you to them, until Done.
+
+---
+
 ## UX/UI tidy-up from the 2026-12-22 re-score (branch `fix/uxui-86-to-88`)
 
 - [x] N4: About and FAQ say .NET 11 and C# 15; About's chips share one quiet style.
@@ -148,9 +597,20 @@ The bar: a sceptical older relative starts using it because it is beautiful and 
 
 ---
 
+- [x] Night theme, after seeing it on the live tree (2026-12-23): the moon moved to the top left, and the
+      teal leaf, which read as blue on navy, is olive in dark mode (branch `fix/night-moon-leaves`).
+
+- [x] Faint layered hills are the default background, day and night (2026-12-23, branch
+      `feat/hills-background`). Deliberately no sun, clouds, birds or cartoon trees: the mock-ups with them
+      read as a children's book. Keep scenery quiet; photos and lettering carry the character.
+
+- [x] Removed the faint stripes behind each generation (2026-12-23): they were only as wide as the tree,
+      so their edges showed against the hills. Decade labels stay.
+
 ## Enter just a year (asked by Jillian, 2026-12-19)
 
-- [ ] Let someone enter a year alone for a birth or death date, when they don't know the day.
+- [x] (Done 2026-12-24, "Approximate dates" at the top of this file.)
+      Let someone enter a year alone for a birth or death date, when they don't know the day.
       Dates are `DateOnly`, so this needs a stored "year only" flag: saving 1 January would invent
       a date, which the app must never do. Then check everything that reads a date: the form, the
       drawer, ages, `PlausibilityRules` (compare by year only), the Data check and the export
@@ -1664,8 +2124,9 @@ PR #43).
 - [ ] **Non-security bugs found by the same review (not fixed, not verified by test):**
       ~~PersonAdd's post-create `UpdateAsync` (photo back-fill, sibling linking) fails
       silently for Members yet toasts success~~ (fixed 2026-10-25, Outreach A2);
-      `RelationshipService` canonical GUID ordering inverts Parent/Adopted rows (latent,
-      no UI caller); ~~`RelationshipService.UpdateAsync` always fails on an active spouse
+      ~~`RelationshipService` canonical GUID ordering inverts Parent/Adopted rows~~ (fixed
+      2026-12-24, `feat/also-their-child`: the other-parent tick box was its first caller;
+      `RelationshipDirectionTests`); ~~`RelationshipService.UpdateAsync` always fails on an active spouse
       (counts itself as the other marriage)~~ (fixed 2026-10-25, Outreach A2); ~~`RestoreAsync` revives relationships to a still-deleted
       partner~~ (fixed 2026-10-25, B7); the unfiltered `(PersonAId, PersonBId, Type)` unique index blocks re-adding
       a soft-deleted pair; ~~`PersonService.CreateAsync` isn't transactional~~ (fixed 2026-10-25,
@@ -1804,7 +2265,7 @@ replace `FamilyTreeLayoutEngineTests`. It covers ground those tests don't.
         `Invariant7b_ParentCycleDoesNotCrash` un-skipped; new `Invariant7c` (random
         families with 1-2 injected cycles, incl. self-parent) plus a generator sanity test.
         There was no `KnownOpen` flag for R0 (only the skipped test), so nothing to delete.
-      - *Left alone, not part of R0.* The latent Parent-direction inversion in
+      - *Left alone, not part of R0* (fixed 2026-12-24). The latent Parent-direction inversion in
         `RelationshipService` is still open (entry below); the new loop check just
         accounts for it.
 - [x] **[LAYOUT FUZZ 2026-10-10] R1 — a person linked only by an ended marriage is laid

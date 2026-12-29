@@ -1,9 +1,10 @@
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.Enums;
 
 namespace FamilyTree.Core.Services;
 
 /// <summary>A person's name, dates and gender: all the plausibility rules look at.</summary>
-public sealed record LifeDates(string Name, DateOnly? BirthDate, DateOnly? DeathDate, Gender? Gender);
+public sealed record LifeDates(string Name, KnownDate? BirthDate, KnownDate? DeathDate, Gender? Gender);
 
 public enum PlausibilitySeverity
 {
@@ -26,6 +27,12 @@ public sealed record PlausibilityFinding(PlausibilitySeverity Severity, string M
 ///
 /// Only biological parent links are checked: an adoptive parent can be any age, and could
 /// adopt after a death in the family.
+///
+/// A date may be known only to the month or year (2026-12-24). A finding is raised only if no
+/// day it could mean would be fine, so "1920" is never treated as 1 January. "About" counts as
+/// that year, except after a mother's death, where <see cref="KnownDate.AboutYears"/> either
+/// way are allowed: a parent "about" the child's age is still wrong, and would be drawn below
+/// their own child.
 /// </summary>
 public static class PlausibilityRules
 {
@@ -42,13 +49,14 @@ public static class PlausibilityRules
     /// from PersonService (B8, 2026-10-27) so the Data check can find rows that slipped past
     /// it (an older import path, a direct database edit).
     /// </summary>
-    public static IEnumerable<PlausibilityFinding> CheckRecordedDates(DateOnly? birth, DateOnly? death, DateOnly today)
+    public static IEnumerable<PlausibilityFinding> CheckRecordedDates(KnownDate? birth, KnownDate? death, DateOnly today)
     {
-        if (birth > today) yield return Error("Birth date cannot be in the future.");
-        if (birth < EarliestBirth) yield return Error("Birth date cannot be before 1800.");
-        if (death > today) yield return Error("Death date cannot be in the future.");
-        if (birth.HasValue && death.HasValue && birth.Value >= death.Value)
-            yield return Error("Birth date must be before death date.");
+        if (birth?.Earliest > today) yield return Error("Birth date cannot be in the future.");
+        if (birth?.Latest < EarliestBirth) yield return Error("Birth date cannot be before 1800.");
+        if (death?.Earliest > today) yield return Error("Death date cannot be in the future.");
+        // The same day is allowed: a baby can die on the day they are born.
+        if (birth?.Earliest > death?.Latest)
+            yield return Error("Birth date can't be after the death date.");
     }
 
     public static IEnumerable<PlausibilityFinding> CheckPerson(LifeDates person, DateOnly today)
@@ -57,15 +65,14 @@ public static class PlausibilityRules
 
         if (person.DeathDate is { } died)
         {
-            var ageAtDeath = AgeOn(born, died);
-            if (ageAtDeath > MaxLifespan)
-                yield return Warn($"{person.Name} would have been {ageAtDeath} when they died.");
+            if (YoungestOn(born, died) > MaxLifespan)
+                yield return Warn($"{person.Name} would have been {AgeText(born, died)} when they died.");
         }
         else
         {
-            var age = AgeOn(born, today);
-            if (age > MaxLifespan)
-                yield return Warn($"{person.Name} would be {age} today. If they have died, add a death date.");
+            var now = new KnownDate(today, DatePrecision.Day);
+            if (YoungestOn(born, now) > MaxLifespan)
+                yield return Warn($"{person.Name} would be {AgeText(born, now)} today. If they have died, add a death date.");
         }
     }
 
@@ -75,34 +82,37 @@ public static class PlausibilityRules
 
         if (parent.BirthDate is { } parentBorn)
         {
-            if (parentBorn >= childBorn)
+            if (parentBorn.Earliest >= childBorn.Latest)
             {
-                yield return Error($"{parent.Name} was born on {Format(parentBorn)}, not before {child.Name} " +
-                                   $"({Format(childBorn)}), so can't be {child.Name}'s parent.");
+                yield return Error($"{parent.Name} was born {parentBorn.InSentence}, not before {child.Name} " +
+                                   $"({childBorn}), so can't be {child.Name}'s parent.");
                 yield break;
             }
 
-            var age = AgeOn(parentBorn, childBorn);
-            if (age < MinParentAge)
+            var age = AgeText(parentBorn, childBorn);
+            var youngest = YoungestOn(parentBorn, childBorn);
+            if (OldestOn(parentBorn, childBorn) < MinParentAge)
                 yield return Warn($"{parent.Name} would have been {age} when {child.Name} was born.");
-            else if (age > MaxParentAge)
+            else if (youngest > MaxParentAge)
                 yield return Warn($"{parent.Name} would have been {age} when {child.Name} was born.");
-            else if (parent.Gender == Gender.Female && age > MaxMotherAge)
+            else if (parent.Gender == Gender.Female && youngest > MaxMotherAge)
                 yield return Warn($"{parent.Name} would have been {age} when she gave birth to {child.Name}.");
         }
 
-        if (parent.DeathDate is { } parentDied && childBorn > parentDied)
+        if (parent.DeathDate is { } parentDied && childBorn.Earliest > parentDied.Latest)
         {
             // A mother can't give birth after her death. A father can die before the birth,
             // but not much more than nine months before; a year leaves room for a date
             // that's only roughly right. Gender unknown: could be either, so no finding
             // inside the year.
-            if (parent.Gender == Gender.Female)
-                yield return Error($"{parent.Name} died on {Format(parentDied)}, before {child.Name} was born " +
-                                   $"({Format(childBorn)}), so can't be {child.Name}'s mother.");
-            else if (childBorn > parentDied.AddYears(1))
-                yield return Warn($"{parent.Name} died on {Format(parentDied)}, more than a year before " +
-                                  $"{child.Name} was born ({Format(childBorn)}).");
+            if (parent.Gender == Gender.Female && childBorn.EarliestPossible > parentDied.LatestPossible)
+                yield return Error($"{parent.Name} died {parentDied.InSentence}, before {child.Name} was born " +
+                                   $"({childBorn}), so can't be {child.Name}'s mother.");
+            else if (parent.Gender == Gender.Female)
+                yield return Warn($"{parent.Name} died {parentDied.InSentence}, before {child.Name} was born ({childBorn}).");
+            else if (childBorn.Earliest > parentDied.Latest.AddYears(1))
+                yield return Warn($"{parent.Name} died {parentDied.InSentence}, more than a year before " +
+                                  $"{child.Name} was born ({childBorn}).");
         }
     }
 
@@ -115,9 +125,9 @@ public static class PlausibilityRules
     /// </summary>
     public static PlausibilityFinding? CheckAncestor(LifeDates ancestor, LifeDates descendant, int generations)
     {
-        if (ancestor.BirthDate is not { } a || descendant.BirthDate is not { } d || a < d) return null;
+        if (ancestor.BirthDate is not { } a || descendant.BirthDate is not { } d || a.Earliest < d.Latest) return null;
         var kin = generations switch { 2 => "grandparent", 3 => "great-grandparent", _ => "ancestor" };
-        return Error($"{ancestor.Name} was born on {Format(a)}, not before {descendant.Name} ({Format(d)}), " +
+        return Error($"{ancestor.Name} was born {a.InSentence}, not before {descendant.Name} ({d}), " +
                      $"so can't be {descendant.Name}'s {kin}. Check the parents and children in between.");
     }
 
@@ -128,46 +138,75 @@ public static class PlausibilityRules
     /// </summary>
     public static PlausibilityFinding? CheckAncestorGap(LifeDates ancestor, LifeDates descendant, int generations)
     {
-        if (ancestor.BirthDate is not { } a || descendant.BirthDate is not { } d || a >= d) return null;
-        var gap = AgeOn(a, d);
-        if (gap >= MinParentAge * generations) return null;
+        if (ancestor.BirthDate is not { } a || descendant.BirthDate is not { } d || a.Earliest >= d.Latest) return null;
+        if (OldestOn(a, d) >= MinParentAge * generations) return null;
         var kin = generations switch { 2 => "grandparent", 3 => "great-grandparent", _ => "ancestor" };
-        return Warn($"{ancestor.Name} would have been {gap} when {descendant.Name} was born, but is recorded as " +
+        return Warn($"{ancestor.Name} would have been {AgeText(a, d)} when {descendant.Name} was born, but is recorded as " +
                     $"{descendant.Name}'s {kin}. Check the parents and children in between.");
     }
 
     /// <summary>
-    /// A marriage's dates against its partners' lives (B8, 2026-10-27). Warnings only for now:
-    /// the Data check reports them; the write path and the form don't use them yet.
+    /// A marriage's dates against its partners' lives (B8, 2026-10-27), for the Data check.
     /// </summary>
     public static IEnumerable<PlausibilityFinding> CheckMarriage(
-        LifeDates a, LifeDates b, DateOnly? start, DateOnly? end)
+        LifeDates a, LifeDates b, KnownDate? start, KnownDate? end)
     {
         // Someone married to a partner who died before they were born (B7).
         foreach (var (p, q) in new[] { (a, b), (b, a) })
-            if (p.DeathDate is { } died && q.BirthDate is { } born && died < born)
-                yield return Warn($"{p.Name} died on {Format(died)}, before {q.Name} was born ({Format(born)}), " +
+            if (p.DeathDate is { } died && q.BirthDate is { } born && died.Latest < born.Earliest)
+                yield return Warn($"{p.Name} died {died.InSentence}, before {q.Name} was born ({born}), " +
                                   $"but they're recorded as married.");
 
-        if (start is { } s && end is { } e && e < s)
-            yield return Warn($"The marriage of {a.Name} and {b.Name} ends ({Format(e)}) before it starts ({Format(s)}).");
+        if (start is { } s && end is { } e && e.Latest < s.Earliest)
+            yield return Warn($"The marriage of {a.Name} and {b.Name} ends ({e}) before it starts ({s}).");
+
+        foreach (var f in CheckWedding([a, b], start, null)) yield return f;
 
         foreach (var p in new[] { a, b })
+            if (end is { } en && p.DeathDate is { } died2 && en.Earliest > died2.Latest)
+                yield return Warn($"The marriage of {a.Name} and {b.Name} ends ({en}) after " +
+                                  $"{p.Name} died ({died2}).");
+    }
+
+    /// <summary>When a couple married, against each partner's life. Refused when it is set
+    /// (RelationshipService.SetMarriageDateAsync) and by the form; since a later change to a birth or
+    /// death date isn't checked against it on the server, the Data check looks again.</summary>
+    public static IEnumerable<PlausibilityFinding> CheckWedding(
+        IEnumerable<LifeDates> partners, KnownDate? married, DateOnly? today)
+    {
+        if (married is not { } on) yield break;
+        if (on.Earliest > today) yield return Error("A wedding date cannot be in the future.");
+
+        foreach (var p in partners)
         {
-            if (start is { } st && p.BirthDate is { } born)
+            if (p.BirthDate is { } born)
             {
-                if (st < born)
-                    yield return Warn($"The marriage of {a.Name} and {b.Name} starts ({Format(st)}) before " +
-                                      $"{p.Name} was born ({Format(born)}).");
-                else if (AgeOn(born, st) < MinMarriageAge)
-                    yield return Warn($"{p.Name} would have been {AgeOn(born, st)} when they married.");
+                if (on.Latest < born.Earliest)
+                    yield return Error($"The wedding ({on}) is before {p.Name} was born ({born}).");
+                else if (OldestOn(born, on) < MinMarriageAge)
+                    yield return Warn($"{p.Name} would have been {AgeText(born, on)} when they married.");
             }
-            if (start is { } st2 && p.DeathDate is { } died && st2 > died)
-                yield return Warn($"The marriage of {a.Name} and {b.Name} starts ({Format(st2)}) after " +
-                                  $"{p.Name} died ({Format(died)}).");
-            if (end is { } en && p.DeathDate is { } died2 && en > died2)
-                yield return Warn($"The marriage of {a.Name} and {b.Name} ends ({Format(en)}) after " +
-                                  $"{p.Name} died ({Format(died2)}).");
+            if (p.DeathDate is { } died && on.Earliest > died.Latest)
+                yield return Error($"The wedding ({on}) is after {p.Name} died ({died}).");
+        }
+    }
+
+    /// <summary>A life event against the lives of the people in it. After a death is only unlikely (a
+    /// posthumous medal, a reburial); before a birth can't be.</summary>
+    public static IEnumerable<PlausibilityFinding> CheckLifeEvent(
+        IEnumerable<LifeDates> people, KnownDate? when, KnownDate? until, DateOnly today)
+    {
+        if (when?.Earliest > today || until?.Earliest > today) yield return Error("An event cannot be in the future.");
+        if (when is { } from && until is { } to && to.LatestPossible < from.EarliestPossible)
+            yield return Error($"It ends ({to}) before it starts ({from}).");
+        if ((when ?? until) is not { } on) yield break;
+
+        foreach (var p in people)
+        {
+            if (p.BirthDate is { } born && on.LatestPossible < born.EarliestPossible)
+                yield return Error($"This ({on}) is before {p.Name} was born ({born}).");
+            if (p.DeathDate is { } died && (until ?? on).EarliestPossible > died.LatestPossible)
+                yield return Warn($"This ({until ?? on}) is after {p.Name} died ({died}).");
         }
     }
 
@@ -176,10 +215,9 @@ public static class PlausibilityRules
     public static PlausibilityFinding? CheckSiblings(LifeDates a, LifeDates b)
     {
         if (a.BirthDate is not { } x || b.BirthDate is not { } y) return null;
-        var (older, younger, ob, yb) = x <= y ? (a, b, x, y) : (b, a, y, x);
-        var gap = AgeOn(ob, yb);
-        return gap > MaxSiblingGap
-            ? Warn($"{older.Name} and {younger.Name} are recorded as siblings but were born {gap} years apart.")
+        var (older, younger, ob, yb) = x.Date <= y.Date ? (a, b, x, y) : (b, a, y, x);
+        return YoungestOn(ob, yb) > MaxSiblingGap
+            ? Warn($"{older.Name} and {younger.Name} are recorded as siblings but were born {AgeText(ob, yb)} years apart.")
             : null;
     }
 
@@ -191,7 +229,12 @@ public static class PlausibilityRules
         return age;
     }
 
-    private static string Format(DateOnly d) => d.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    // The least and most someone's age could have been, given what is known of both dates.
+    private static int YoungestOn(KnownDate birth, KnownDate on) => AgeOn(birth.Latest, on.Earliest);
+    private static int OldestOn(KnownDate birth, KnownDate on) => AgeOn(birth.Earliest, on.Latest);
+
+    private static string AgeText(KnownDate birth, KnownDate on) =>
+        (birth.IsExact && on.IsExact ? "" : "about ") + AgeOn(birth.Date, on.Date);
 
     private static PlausibilityFinding Error(string message) => new(PlausibilitySeverity.Error, message);
     private static PlausibilityFinding Warn(string message) => new(PlausibilitySeverity.Warning, message);

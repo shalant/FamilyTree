@@ -20,5 +20,6 @@ public class StoryInvite
     public string? SendError { get; set; }
 
     public virtual Person? Person { get; set; }
+    public virtual List<StoryInvitePerson> AlsoAbout { get; set; } = [];
     public virtual AppUser? InvitedByUser { get; set; }
 }

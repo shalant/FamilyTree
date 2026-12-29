@@ -59,3 +59,16 @@ sparse/inconsistent imported data.
   coverage for the layout edge cases that make bulk import risky today
 - `docs/FEATURE_PLAN_INVITE_LINKING_MODAL.md` — related scope-boundary decision from
   the same session (one-hop self-service linking)
+
+## One-time family file import (2026-12-27)
+
+The general import stays off. For one relative's spreadsheet (89 people) there is now a narrow path:
+Admin, Dashboard, "Import a family file", super-user only (`FamilyFileImportService`). The document is
+turned into a file by hand, in the layout export's format with `aliases` (names a person has on the tree)
+and `check` (a question about an unconfirmed link). It shows everything before saving, only adds, reuses
+people already there, saves through `PersonService` and `RelationshipService` so their rules apply, can
+be tried in a new empty family first, and offers to remove what it just added. It can be run again:
+only what is missing is added. The file holds real names, so it never goes into the repo.
+
+The reason for turning bulk import off (layout faults arriving all at once) is answered for this case by
+the v6 search and the background optimiser (ADR 004), which were tried on the joined 150-person tree.

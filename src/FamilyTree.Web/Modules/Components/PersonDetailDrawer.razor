@@ -3,12 +3,16 @@
 @using FamilyTree.Core.Services
 @using MudBlazor
 
+@using FamilyTree.Shared.DTOs.LifeEvent
 @using FamilyTree.Shared.DTOs.Story
 @using FamilyTree.Web.Modules.Dialogs
+@using FamilyTree.Web.Services
 
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject IMediumService MediumService
 @inject IStoryService StoryService
+@inject ILifeEventService LifeEvents
 @inject IDialogService DialogService
 @inject ICurrentUserService CurrentUser
 @inject FamilyTree.Web.Services.ToastService Toast
@@ -34,6 +38,21 @@
                     font-family:var(--ft-font-display); color:var(--ft-green-800);
                     line-height:1.2;">
                     @Person.FullName
+                    @if (_kinship is not null)
+                    {
+                        <div class="ft-kinship" style="font-style:normal; font-family:var(--ft-font-body);
+                            font-size:16px; font-weight:600; color:var(--ft-gray-700); margin-top:4px;">
+                            @_kinship.Words
+                        </div>
+                        @if (_kinship.Path.Count > 1)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                       Class="mt-2" StartIcon="@Icons.Material.Outlined.Timeline"
+                                       OnClick="() => OnShowPath.InvokeAsync(_kinship)">
+                                Show me on the tree
+                            </MudButton>
+                        }
+                    }
                 </div>
                 <MudIconButton aria-label="Close" Icon="@Icons.Material.Filled.Close"
                                Size="Size.Small"
@@ -57,7 +76,7 @@
                             border:2px solid var(--ft-focus-border);">
                             @if (!string.IsNullOrWhiteSpace(Person.ProfilePhotoUrl) && !photoBroken)
                             {
-                                <img class="ft-photo" src="@Person.ProfilePhotoUrl" alt="@Person.FullName"
+                                <img class="ft-photo" src="@MediaPaths.Small(Person.ProfilePhotoUrl)" alt="@Person.FullName"
                                      @onerror="() => MarkBroken(Person.ProfilePhotoUrl)"
                                      style="width:100%; height:100%; object-fit:cover;" />
                             }
@@ -97,7 +116,7 @@
                             <MudIcon Icon="@Icons.Material.Outlined.Cake"
                                      Style="font-size:16px; color:var(--ft-text-muted); margin-top:1px;" />
                             <span style="font-size:13px; color:var(--ft-gray-700); line-height:1.5;">
-                                Born @Person.BirthDate.Value.ToString("d MMM yyyy")
+                                Born @Person.Born
                                 @if (!string.IsNullOrWhiteSpace(Person.BirthPlace))
                                 {
                                     <br /><span style="color:var(--ft-gray-400);">@Person.BirthPlace</span>
@@ -119,7 +138,21 @@
                             <MudIcon Icon="@Icons.Material.Outlined.EventBusy"
                                      Style="font-size:16px; color:var(--ft-text-muted); margin-top:1px;" />
                             <span style="font-size:13px; color:var(--ft-gray-700); line-height:1.5;">
-                                Died @Person.DeathDate.Value.ToString("d MMM yyyy")
+                                Died @Person.Died
+                                @if (!string.IsNullOrWhiteSpace(Person.DeathPlace))
+                                {
+                                    <br /><span style="color:var(--ft-gray-400);">@Person.DeathPlace</span>
+                                }
+                            </span>
+                        </div>
+                    }
+                    else if (Person.HasDied)
+                    {
+                        <div style="display:flex; align-items:flex-start; gap:9px;">
+                            <MudIcon Icon="@Icons.Material.Outlined.EventBusy"
+                                     Style="font-size:16px; color:var(--ft-text-muted); margin-top:1px;" />
+                            <span style="font-size:13px; color:var(--ft-gray-700); line-height:1.5;">
+                                Died, date not known
                                 @if (!string.IsNullOrWhiteSpace(Person.DeathPlace))
                                 {
                                     <br /><span style="color:var(--ft-gray-400);">@Person.DeathPlace</span>
@@ -141,7 +174,11 @@
                             <MudIcon Icon="@Icons.Material.Outlined.Person"
                                      Style="font-size:16px; color:var(--ft-text-muted);" />
                             <span style="font-size:13px; color:var(--ft-gray-500);">
-                                @(Person.IsDeceased ? "Lived" : "Age") @Person.Age
+                                @(Person.IsDeceased ? "Lived" : "Age") @Person.AgeText
+                                @if (Person.IsPresumedDeceased)
+                                {
+                                    <span style="display:block; font-size:12px; color:var(--ft-text-muted);">@PersonDto.AssumedLifespanNote</span>
+                                }
                             </span>
                         </div>
                     }
@@ -201,8 +238,46 @@
                     </div>
                 }
 
+                @* ── Life ─────────────────────────────────────────────────── *@
+                <div class="ft-life">
+                    <div class="ft-life-head">
+                        <span>Life</span>
+                        <button type="button" class="ft-life-add" @onclick="() => OpenEvent(null)">
+                            <MudIcon Icon="@Icons.Material.Outlined.AddCircleOutline" Style="font-size:15px;" />
+                            Add event
+                        </button>
+                    </div>
+                    @{ var life = LifeStory.For(Person, _events, AllPeople); }
+                    @if (life.Count == 0)
+                    {
+                        <p class="ft-life-empty">Nothing dated yet.</p>
+                    }
+                    else
+                    {
+                        <ol class="ft-life-list">
+                            @foreach (var entry in life)
+                            {
+                                <li>
+                                    <div class="ft-life-body">
+                                        @if (entry.Dates.Length > 0) { <div class="ft-life-date">@entry.Dates</div> }
+                                        <div class="ft-life-title">@entry.Title</div>
+                                        @if (!string.IsNullOrWhiteSpace(entry.Place)) { <div class="ft-life-more">@entry.Place</div> }
+                                        @if (entry.With is not null) { <div class="ft-life-more">With @entry.With</div> }
+                                        @if (entry.Notes is not null) { <div class="ft-life-more ft-life-notes">@entry.Notes</div> }
+                                    </div>
+                                    @if (entry.Event is { CanChange: true } changeable)
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                                       aria-label="@($"Edit {entry.Title}")" OnClick="() => OpenEvent(changeable)" />
+                                    }
+                                </li>
+                            }
+                        </ol>
+                    }
+                </div>
+
                 @* ── Stories ──────────────────────────────────────────────── *@
-                <div style="margin-top:20px; padding-top:16px;
+                <div id="ft-drawer-stories" style="margin-top:20px; padding-top:16px;
                     border-top:0.5px solid var(--ft-line-border);">
                     <div style="display:flex; align-items:center;
                         justify-content:space-between; margin-bottom:10px;">
@@ -239,18 +314,22 @@
                                 <div style="padding:9px 10px; border-radius:6px;
                                     background:var(--ft-surface-card);
                                     border:0.5px solid var(--ft-line-border);">
-                                    <div style="font-size:13px; font-weight:500;
-                                        color:var(--ft-gray-700); margin-bottom:3px;">
-                                        @story.Title
+                                    <div style="font-size:17px; font-weight:600;
+                                        color:var(--ft-gray-700); margin-bottom:6px;">
+                                        <a href="/stories/@story.Id" style="color:inherit;">@story.Title</a>
                                     </div>
-                                    <p style="font-size:12px; color:var(--ft-gray-500);
-                                        line-height:1.55; margin:0 0 4px;">
+                                    <p style="font-size:16px; color:var(--ft-gray-700);
+                                        line-height:1.6; margin:0 0 8px;">
                                         @story.Body
                                     </p>
-                                    <div style="font-size:11px; color:var(--ft-text-muted);">
+                                    <div style="font-size:13px; color:var(--ft-text-muted);">
                                         @(story.AuthorDisplayName ?? story.AuthorName ?? "Unknown")
                                         · @story.CreatedAt.ToString("d MMM yyyy")
                                     </div>
+                                    @if (OthersIn(story) is { Length: > 0 } others)
+                                    {
+                                        <div style="font-size:13px; color:var(--ft-text-muted);">With @others</div>
+                                    }
                                 </div>
                             }
                         </div>
@@ -312,7 +391,7 @@
                                     {
                                         <button type="button" class="ft-photo-open" aria-label="View larger photo"
                                                 @onclick="() => OpenPreviewPhoto(url)">
-                                            <img class="ft-photo" src="@url" alt="Photo" @onerror="() => MarkBroken(url)" />
+                                            <img class="ft-photo" src="@MediaPaths.Small(url)" alt="Photo" @onerror="() => MarkBroken(url)" />
                                         </button>
                                     }
                                 </div>
@@ -362,12 +441,24 @@
     [Parameter] public EventCallback<PersonDto> OnEdit { get; set; }
     [Parameter] public EventCallback<PersonDto> OnFocusPerson { get; set; }
     [Parameter] public EventCallback<PersonDto> OnDelete { get; set; }
+    /// <summary>A new number asks the drawer to scroll to the stories (a story mark was tapped).</summary>
+    [Parameter] public int StoriesRequest { get; set; }
+    [Parameter] public EventCallback OnStoriesChanged { get; set; }
+    /// <summary>The viewer's own person, to say how the one shown is related to them.</summary>
+    [Parameter] public Guid? MeId { get; set; }
+
+    [Parameter] public EventCallback<Kinship.Answer> OnShowPath { get; set; }
+
+    private Kinship.Answer? _kinship;
+
+    private int _shownStoriesRequest;
 
     private record RelatedPerson(PersonDto Person, string Kind);
 
     private List<RelatedPerson> _related = [];
     private List<string> _previewPhotos = [];  // populated by media API when ready
     private List<StoryDto> _stories = [];
+    private List<LifeEventDto> _events = [];
     // Photo URLs that failed to load. Keyed by URL, so another person's photo (or a
     // fixed URL after an edit) is tried afresh.
     private readonly HashSet<string> _brokenPhotos = [];
@@ -381,7 +472,10 @@
     protected override async Task OnParametersSetAsync()
     {
         _related = [];
+        _kinship = null;
+        if (_eventsOf != Person?.Id) _events = [];  // never one person's events under another's name
         if (Person is null) return;
+        if (MeId is { } me) _kinship = Kinship.Find(AllPeople, me, Person.Id);
 
         // Order: parents → spouses → children
         foreach (var id in Person.ParentIds ?? [])
@@ -411,6 +505,14 @@
         }
 
         await LoadStories();
+        await LoadEvents();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (StoriesRequest == _shownStoriesRequest || Person is null || _stories.Count == 0) return;
+        _shownStoriesRequest = StoriesRequest;
+        await JS.InvokeVoidAsync("ftShowStories");
     }
 
     private async Task OpenPreviewPhoto(string url)
@@ -425,6 +527,34 @@
             new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
     }
 
+    private Guid? _eventsOf;
+
+    private async Task LoadEvents()
+    {
+        if (Person?.Id is not { } id) return;
+        var result = await LifeEvents.GetForPersonAsync(id);
+        if (Person?.Id != id) return;
+        (_eventsOf, _events) = (id, result.Success ? result.Data! : []);
+        if (!result.Success) Toast.Error(result.Message);
+    }
+
+    private async Task OpenEvent(LifeEventDto? existing)
+    {
+        if (Person is null) return;
+        var parameters = new DialogParameters<LifeEventDialog>
+        {
+            { d => d.Person, Person },
+            { d => d.People, AllPeople },
+            { d => d.Existing, existing },
+        };
+        var dialog = await DialogService.ShowAsync<LifeEventDialog>(
+            existing is null ? $"Add to {Person.FirstName}'s life" : "Edit event", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is not { Canceled: false } done) return;
+        Toast.Success((string)done.Data!);
+        await LoadEvents();
+    }
+
     private async Task LoadStories()
     {
         if (Person is null) return;
@@ -432,6 +562,13 @@
         var storiesResult = await StoryService.GetByPersonAsync(Person.Id);
         _stories = storiesResult.Success ? storiesResult.Data! : [];
     }
+
+    // Everyone else in the story than the person whose panel this is.
+    private string OthersIn(StoryDto story) => string.Join(", ",
+        story.AlsoAboutIds.Append(story.PersonId ?? Guid.Empty)
+            .Where(id => id != Person?.Id)
+            .Select(id => AllPeople.FirstOrDefault(p => p.Id == id)?.FullName)
+            .Where(name => name is not null));
 
     private async Task AddStory()
     {
@@ -450,7 +587,10 @@
         var result = await dialog.Result;
 
         if (result is { Canceled: false })
+        {
             await LoadStories();
+            await OnStoriesChanged.InvokeAsync();
+        }
     }
 
     private async Task InviteStory()

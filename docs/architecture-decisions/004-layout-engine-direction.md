@@ -543,6 +543,188 @@ attaching couple lines (crossings 797, merged lines 669).
 Known gaps: someone with three or more partners still has one couple line running along another;
 a child of two people not recorded as a couple gets two lines that meet above them.
 
+## Drawing what was scored (2026-12-25, v5)
+
+Seen on the live tree under v4 the day six people were added: lines crossing all over the middle.
+The search had scored its arrangement at 2 crossings, but 9 were drawn. How many depended on who was
+focused: 1 to 8 on the same 60 people. Three steps after the search didn't use what it had scored:
+
+- **Bar heights** were chosen again with the real circle sizes, which depend on focus. A bar's
+  usual place moved by 5, and that could swap which of two bars went on top. This was the whole of the
+  live fault: fixing it alone takes that tree from 8 crossings to 1.
+- **Spacing** was solved again with those sizes, so blocks could collide that hadn't in the search.
+- **Mirroring** (the anchor's side on the left) reversed the rows and solved again, but the solver
+  isn't symmetrical, so the mirror image was a different drawing.
+
+Now everything but the circles themselves uses one size, and finished positions are mirrored. So
+clicking someone moves nobody and no line, and two relatives see the same tree or its mirror image
+(`DrawnAsScoredTests`; both fail on v4).
+
+**Both starting orders are now improved**, not only the better one, since single moves can't always
+get from one to the other. The second must win by 50 (`ClearlyBetter`): without that, adding one
+child flipped a tree between two arrangements about as good
+(`ChildlessHalfBrotherGainsAChild_NobodyIsRearranged`).
+
+| | v4 | v5 |
+|---|---|---|
+| Live tree, crossings (over all 60 people as focus) | 1 to 8 | 1 |
+| Live tree with each person left out in turn, mean crossings (measured just before the final tuning) | 5.1 | 1.2 |
+| Live tree, worst family off-centre | 780 | 399 |
+| 500 generated families, crossings | 600 | 573 |
+| lines through people / names | 180 / 187 | 171 / 185 |
+
+Cost: the search takes about twice as long, once per change to the family (Release build, 60 people:
+about 0.2 s to 0.6 s warm, 1.4 s to 2.0 s in a fresh process). After that the arrangement is remembered.
+
+Ratchet limits loosened by hand: v4's scores were for a drawing the search hadn't chosen, so some
+fixtures came out better by luck. `extreme` has 5 crossings (was 2) but 5 merged lines (8), 2 lines
+through people (3) and its worst family 600 off-centre (920); `realistic-ego-centred` has a family
+254 off-centre (155). Most of the rest is bars sitting 5 higher.
+
+Tried and dropped: shuffled starting orders (4 to 10 times the time, no fewer crossings on the live
+tree) and moving whole branches at once (a 1% better score on the generated families, nothing on the live tree).
+
+## Large trees (2026-12-27, v6)
+
+A relative's document joined to the live tree makes 150 people, and v5 fell apart on it: its search
+gives up after 1,500 drawings per starting order, long before it runs out of improvements. Moving one
+couple at a time also can't bring two families past each other, since every step on the way scores worse.
+
+Above 80 people (`LargeTree`) `OrderLayers` now runs a second search, `Rearrange`, from v5's result.
+Most of its moves lift out a whole branch (everyone reached through one link that splits the tree) and
+set it down beside another branch, elsewhere, or turned round. A slightly worse drawing is sometimes
+kept, less and less often, over 4 rounds of 4,000 drawings. The best one replaces v5's only if it scores
+at least 5% better. The random numbers have a fixed seed and the length is counted in drawings, not
+seconds, so the same family always gets the same tree. At 80 people and under nothing changes:
+checked on all 16 fixtures and live exports of that size with 12 or more people.
+
+| | v5 | moving branches |
+|---|---|---|
+| Real tree joined with the document, 150 people: crossings | 8 | 5 |
+| lines through people / names | 2 / 5 | 1 / 4 |
+| strangers between siblings | 9 | 0 |
+| `large-three-families` (made up, 156): crossings / names / strangers | 5 / 4 / 4 | 1 / 1 / 0 |
+| Made up, 204 people: crossings / through people / names / strangers | 23 / 6 / 8 / 31 | 1 / 0 / 1 / 2 |
+| Made up, 258 people | 33 / 19 / 13 / 37 | 11 / 0 / 2 / 7 |
+
+One score is worse on the real tree: 1 line lies along another family's (v5: 0).
+
+The solver, bar router and judge were made faster without changing any drawing (family centres
+remembered, implied spacing rules skipped, lines sorted, a drawing dropped once it is sure to be worse).
+
+Cost: with several runs going at once on a laptop, 150 people took about 16 s against 4 s, and 258 took
+39 s against 12 s, once per change to the family. The live server is slower, and `LayoutGate` makes a
+visitor wait for a search in progress. **Solve that before the family is switched to v6**, for example by
+showing the previous drawing until the new one is ready.
+
+Tried and dropped: unfolding the tree outwards from each couple as another starting order (scored far
+worse to begin with and ended about the same), one long round instead of four, and a last pass of
+single moves (under 1%).
+
+## Looking for a better drawing overnight (2026-12-27)
+
+A long search finds more than a visitor can wait for, so `LayoutImprover` runs it in the background:
+
+- **When:** between 1 and 5 am Central (`Layout:NightStart`, `Layout:NightEnd`) if the tree has changed
+  and nobody has touched the site for 15 minutes; it pauses if someone comes back. For about a minute
+  and a half of work, at half speed, soon after five people have been added, so whoever added them may
+  see the result, or when the super-user asks (Admin, Dashboard). It never polls the database.
+- **What:** `TimelineLayoutEngine.FindBetter` starts from what people see now, in runs of 30 rounds (six
+  before the search by parts, below), then afresh. A result counts only if it scores 5% better **and has no more tangled lines** (crossings, merged
+  lines, lines through people or names): on the real 69-person tree one scored 6% better with 3 crossings
+  instead of 1.
+- **Then:** it is saved (`SavedLayouts`, places by person id, no names, the newest ten per tree) and offered
+  in a dialog, once per browser. Saying yes adds an "Improved" choice to the layout picker and selects it.
+- **Afterwards:** `ComputeKept` draws the chosen one without searching. People added later are fitted in
+  beside their relatives and everyone else keeps their order.
+
+Only the super-user is asked until `Layout:OfferBetter` is `Everyone`.
+
+Measured from v5's drawing, 45 s per run, two runs each: 69 people 4783 to 4131 and 4765; 77 people 4801 to
+4767 both times, so nothing would be offered; 150 people 19042 to 9744 and 10034 (crossings 8 to 3 and 4).
+
+## Arranging a family a part at a time (2026-12-27, v6)
+
+Asked for: fewer crossings, and children nearer to below their parents. Changing weights alone, longer runs
+and more fresh starts all ended at about the same drawings, because moving branches changes a whole tree a little at a
+time and never gets the big things right, such as which family stands left of which. So the search changed:
+
+- **Parts.** Cut the family at one of the links that split it most evenly, arrange each part on its own
+  (cutting it again above 45 people), then join the two either way round at whatever distance draws best.
+- **Combining.** Keep the best eight different drawings and set a branch from one into another.
+- **New moves:** two branches change places, a branch swings over to the other side of where it joins the
+  rest, slides a little, or goes beside another branch of the same couple.
+- **A glance first.** A rough solve, for a fifth of the time, throws out most changes before the full one.
+- **An orphan sibling may stand on either side** of their sibling. The fixed side ruled out good drawings.
+- **New weights** (`DrawingJudge.Closer`): a line through somebody or their name always costs more than a
+  crossing, and a child costs more the further they are beyond 150 from under their parents.
+- **Two faults that weren't counted:** a line just under a name (circles are drawn smaller than they are
+  scored), and a crossing hidden in the small kink of an only child's line.
+
+Where it runs: in the background search for every tree, and while a visitor waits only above 80 people and
+only if the branch-moving search's drawing still has more than 3 faults (crossings, merged lines, lines through people or names).
+Otherwise `ComputeLayout` is exactly as before: the same drawing for all 16 fixtures, so no ratchet limit moved.
+
+Measured on a laptop. "Children" is how far a child stands from the line down from their parents, on average;
+strangers are people standing between brothers and sisters.
+
+| | crossings | through people / names | children | strangers | width | time |
+|---|---|---|---|---|---|---|
+| Real tree, 77 people: v5, and moving branches | 3 | 0 / 0 | 152 | 3 | 3428 | 2 s |
+| v6 background search (4 of 4 runs) | 3 | 0 / 0 | 121 | 1 | 3566 | 31 s to 2.5 min |
+| Joined with the document, 150 people: v5 | 8 | 2 / 5 | 339 | 9 | 6274 | 5 s |
+| Moving branches only | 5 | 1 / 4 | 310 | 0 | 6360 | 15 s |
+| v6 while waiting | 4 | 0 / 0 | 233 | 10 | 7249 | 25 s |
+| v6 soon after an import, two runs | 6 and 3 | 0 / 0 | 241 and 245 | 10 and 8 | 7089 and 6931 | 1.5 min |
+| v6 at night, two runs | 4 and 3 | 0 / 0 | 217 and 239 | 8 and 3 | 6917 and 7120 | 6 min |
+
+What it costs: at 150 people the tree is about 10% wider, more strangers stand between siblings than when only branches move,
+and whoever waits for the first drawing waits longer. The live server is slower than the laptop.
+
+The 77-person tree can be drawn with 2 crossings, but then one child stands 1,150 from under her parents and
+7 strangers stand between siblings, so the weights prefer 3. Drawing every large tree with the new search
+was tried too: `large-three-families` came out with nearer children (about 155 against 218) but 6 strangers
+between siblings and 23 wider than its ratchet limit, so the branch-moving drawing stays wherever it is already clean.
+
+Tried and dropped: keeping every branch strictly together in one stretch (worse), a more exact solver (no
+difference), and one long, hotter run (worse than many short ones).
+
+### Children under their parents (2026-12-27, branch `feat/children-below-parents`)
+
+Asked by the user after seeing v6 on the live tree: two daughters stood half a screen to the right of their
+parents, and three brothers' children crossed each other. All of this is in `TimelineLayoutEngine` only.
+
+- **Standing between brothers and sisters costs nothing in the background search** (`Closer`, was 800 a person).
+  A couple has two sides. When his brothers, her family and a daughter's in-laws all want to be beside them, somebody
+  has to stand between somebody, and the old cost pushed the daughters away from their parents instead.
+- **`Regroup`:** the search sets the families round one crowded couple side by side in many orders, improves
+  the best six different orders a little, and carries on with the best one it doesn't have yet. Without it, full searches kept ending
+  on the same second-best drawing.
+- **Sibling links go over people.** A raised bar was counted as lying on the sibling's own line up to
+  their parents, so a straight dotted line through other people's circles won. It now also avoids names.
+- **A crossing that wasn't counted:** circles are drawn up to 5 smaller than scored, so a couple's line down
+  starts a little higher than the search thought (`DrawnSmaller`).
+
+Measured on a laptop, on the code as committed:
+
+| | crossings | through people / names | children |
+|---|---|---|---|
+| Real tree, 77 people: v5, also the first drawing | 3 | 0 / 0 | 152 |
+| Background search at night (3 of 3 runs) | 2 | 0 / 0 | 106 to 114 |
+| Background search soon after an import, two runs | 3 and 2 | 0 / 0 | 101 and 117 |
+| Joined with the document, 150 people: v5 | 8 | 2 / 5 | 339 |
+| First drawing, while waiting (busy laptop, 74 s) | 4 | 0 / 0 | 234 |
+| Background search at night, one run | 3 | 0 / 0 | 229 |
+
+Three trees of about 178 were also made by adding 100 invented people, about 42 of them without a birth date, with single
+parents, second marriages, siblings with unknown parents and people linked to nobody. In 100 seconds each: 10, 11 and 14
+crossings (v5: 22, 29 and 26), 2 to 4 lines through people (v5: 5 to 25) and 0 to 3 through names (v5: 5 to 14). The 150 with 100 invented people
+added (252), 200 seconds, two runs the same: 13 crossings (v5: 40), 3 through people (20), 1 through names (18), 2 merged lines (2).
+
+What it costs on the 500 generated families, which are drawn without the background search: crossings 573 to 612, merged
+lines 469 to 475 and mean line length 2498 to 2544, against lines through people 171 to 114 and through names 185 to 171.
+That is the sibling links going round people instead of through them.
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the

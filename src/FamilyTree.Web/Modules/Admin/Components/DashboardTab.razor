@@ -5,6 +5,8 @@
 @using FamilyTree.Web.Components
 @using FamilyTree.Web.Services
 @inject IDashboardService DashboardService
+@inject ILayoutExportService LayoutExport
+@inject LayoutImprover LayoutImprover
 @inject IJSRuntime JS
 @inject NavigationManager NavManager
 
@@ -20,7 +22,7 @@ else
     </div>
 
     @* ── Stat cards ────────────────────────────────────────────── *@
-    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:16px; margin-bottom:28px;">
 
         <div class="ft-admin-stat" style="padding:18px 20px; border-radius:10px;
             background:var(--ft-surface-card);" @onclick='() => NavManager.NavigateTo("/admin", forceLoad: true)'>
@@ -102,7 +104,7 @@ else
     </div>
 
     @* ── Two-column body ───────────────────────────────────────── *@
-    <div style="display:grid; grid-template-columns:2fr 1fr; gap:20px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px;">
 
         @* Recent activity *@
         <MudPaper Elevation="0" Class="pa-4"
@@ -161,8 +163,7 @@ else
                 Manage
             </div>
 
-            <div class="ft-admin-nav-row" style="display:flex; align-items:center; gap:10px;
-                padding:10px 8px;">
+            <button type="button" class="ft-admin-nav-row ft-admin-open-deleted" @onclick="OnOpenDeleted">
                 <MudIcon Icon="@Icons.Material.Outlined.DeleteSweep"
                          Style="font-size:20px; color:var(--ft-gray-400);" />
                 <div>
@@ -176,19 +177,22 @@ else
                     <MudBadge Content="@_deletedCount" Color="Color.Warning"
                               Style="margin-left:auto;" />
                 }
-            </div>
+            </button>
 
-            <div class="ft-admin-nav-row" style="display:flex; align-items:center; gap:10px;
-                padding:10px 8px;">
-                <MudIcon Icon="@Icons.Material.Outlined.Group"
-                         Style="font-size:20px; color:var(--ft-gray-400);" />
-                <div>
-                    <div style="font-size:13px; color:var(--ft-gray-700);">Users</div>
-                    <div style="font-size:11px; color:var(--ft-gray-300);">
-                        @(_userCount == 0 ? "Ready for auth" : $"{_userCount} registered")
+            @* The Users tab is the super-user's alone (finding S2, docs/security.md). *@
+            @if (_siteWide)
+            {
+                <button type="button" class="ft-admin-nav-row ft-admin-open-users" @onclick="OnOpenUsers">
+                    <MudIcon Icon="@Icons.Material.Outlined.Group"
+                             Style="font-size:20px; color:var(--ft-gray-400);" />
+                    <div>
+                        <div style="font-size:13px; color:var(--ft-gray-700);">Users</div>
+                        <div style="font-size:11px; color:var(--ft-gray-300);">
+                            @(_userCount == 0 ? "Ready for auth" : $"{_userCount} registered")
+                        </div>
                     </div>
-                </div>
-            </div>
+                </button>
+            }
 
             <div style="margin-top:20px; padding-top:16px;
                 border-top:.5px solid var(--ft-line-border);">
@@ -208,6 +212,27 @@ else
                              Style="font-size:20px; color:var(--ft-gray-400);" />
                     <div style="font-size:13px; color:var(--ft-gray-700);">Family dashboard</div>
                 </div>
+                @if (_siteWide)
+                {
+                    <div style="padding:14px 8px 0;">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-layout-export"
+                                   StartIcon="@Icons.Material.Outlined.Download"
+                                   Disabled="_exporting" OnClick="ExportLayoutAsync">
+                            Export tree for layout testing
+                        </MudButton>
+                        <div style="font-size:13px; color:var(--ft-text-secondary); margin-top:8px;">
+                            Your family's names, birth dates and links. Keep the file private.
+                        </div>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="ft-layout-look" Style="margin-top:14px"
+                                   StartIcon="@Icons.Material.Outlined.AutoFixHigh" OnClick="LookForLayout">
+                            Look for a better layout now
+                        </MudButton>
+                        <div style="font-size:13px; color:var(--ft-text-secondary); margin-top:8px;">
+                            @LastLook It also looks at night, when nobody is on the site.
+                        </div>
+                        <FamilyFileImport />
+                    </div>
+                }
             </div>
         </MudPaper>
 
@@ -215,6 +240,10 @@ else
 }
 
 @code {
+    /// <summary>Opens the tab a row under Manage is about; the tabs are the page's.</summary>
+    [Parameter] public EventCallback OnOpenDeleted { get; set; }
+    [Parameter] public EventCallback OnOpenUsers { get; set; }
+
     private bool _loading = true;
     private bool _siteWide;
 
@@ -232,6 +261,32 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadDashboardAsync();
+    }
+
+    private string LastLook => LayoutImprover.Looking ? "Looking now."
+        : LayoutImprover.Last is not { } last ? "Hasn't looked since the site last restarted."
+        : $"Last looked {_time.Local(last.At):d MMM, h:mm tt}: {(last.Gain > 0 ? $"found one {last.Gain:P0} better." : "nothing clearly better.")}";
+
+    private void LookForLayout()
+    {
+        LayoutImprover.Ask();
+        ToastService.Success("Looking for a better layout. If there is one, the tree will ask you about it in a few minutes.");
+    }
+
+    private bool _exporting;
+
+    private async Task ExportLayoutAsync()
+    {
+        _exporting = true;
+        var json = await TryAsync(() => LayoutExport.ExportAsync(), "Export");
+        if (json is not null)
+        {
+            // To the minute, so a "before" and an "after" on one day don't share a name.
+            await JS.InvokeVoidAsync("ftDownloadFile",
+                $"live-{_time.Local(DateTime.UtcNow):yyyy-MM-dd-HHmm}.json", json, "application/json");
+            ToastService.Success("Tree exported to your downloads.");
+        }
+        _exporting = false;
     }
 
     private async Task LoadDashboardAsync()

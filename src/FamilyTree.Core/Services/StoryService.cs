@@ -58,6 +58,31 @@ public class StoryService(
             .OrderBy(uf => uf.JoinedAt).Select(uf => (Guid?)uf.FamilyId).FirstOrDefaultAsync(ct);
     }
 
+    // Whether the story can be about this person: someone the caller can see, in the story's own family,
+    // so a story can't be moved into, or attached to, another family (finding S4).
+    private async Task<bool> CanBeAboutAsync(
+        AppDbContext ctx, Story story, Guid personId, IQueryable<Person> people, CancellationToken ct)
+    {
+        var familyId = await StoryFamilyIdAsync(ctx, story, ct);
+        return await people.AnyAsync(p => p.Id == personId &&
+            (familyId == null ? currentUser.IsSuperUser : p.FamilyId == familyId), ct);
+    }
+
+    // Who else may be named in a story about ownerId: living entries of the same family. For the
+    // super-user too, whose own scope is every family.
+    private async Task<(List<Guid> Ids, string? Refused)> CheckAlsoAboutAsync(
+        AppDbContext ctx, Guid? ownerId, List<Guid>? wanted, CancellationToken ct)
+    {
+        var ids = (wanted ?? []).Where(id => id != ownerId).Distinct().ToList();
+        if (ids.Count == 0) return (ids, null);
+        if (ownerId is null)
+            return (ids, "Choose who the story is about before adding anyone else.");
+
+        var familyId = await ScopedPeople(ctx).Where(p => p.Id == ownerId).Select(p => p.FamilyId).FirstOrDefaultAsync(ct);
+        var found = await ScopedPeople(ctx).CountAsync(p => ids.Contains(p.Id) && p.FamilyId == familyId, ct);
+        return (ids, found == ids.Count ? null : "Someone you added wasn't found on this family's tree.");
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  GET BY PERSON
     // ─────────────────────────────────────────────────────────────
@@ -74,7 +99,9 @@ public class StoryService(
             var stories = await ScopedStories(ctx)
                 .AsNoTracking()
                 .Include(s => s.Author)
-                .Where(s => s.PersonId == personId && s.IsApproved && !s.IsHidden)
+                .Include(s => s.AlsoAbout)
+                .Where(s => (s.PersonId == personId || s.AlsoAbout.Any(t => t.PersonId == personId))
+                    && s.IsApproved && !s.IsHidden)
                 .OrderByDescending(s => s.CreatedAt)
                 .ToListAsync(ct);
 
@@ -85,6 +112,24 @@ public class StoryService(
             logger.LogError(ex, "Error loading stories for person {PersonId}", personId);
             return ServiceResponse<List<StoryDto>>.Fail(
                 "An error occurred loading stories for this person.");
+        }
+    }
+
+    // Same rule as GetByPersonAsync, so a mark never leads to an empty list.
+    public async Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            var shown = ScopedStories(ctx).Where(s => s.IsApproved && !s.IsHidden);
+            var about = await shown.Where(s => s.PersonId != null).Select(s => s.PersonId!.Value).ToListAsync(ct);
+            var alsoAbout = await shown.SelectMany(s => s.AlsoAbout).Select(t => t.PersonId).ToListAsync(ct);
+            return ServiceResponse<List<Guid>>.Ok(about.Union(alsoAbout).ToList());
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error loading which people have stories");
+            return ServiceResponse<List<Guid>>.Fail("An error occurred loading stories.");
         }
     }
 
@@ -118,6 +163,10 @@ public class StoryService(
                     return ServiceResponse<StoryDto>.Fail($"Person {dto.PersonId} not found.");
             }
 
+            var (alsoAbout, refused) = await CheckAlsoAboutAsync(ctx, dto.PersonId, dto.AlsoAboutIds, ct);
+            if (refused is not null)
+                return ServiceResponse<StoryDto>.Fail(refused);
+
             var userId = currentUser.UserId;
             var story = new Story
             {
@@ -130,6 +179,7 @@ public class StoryService(
                 EventId = dto.EventId,
                 IsApproved = true,
                 CreatedAt = DateTime.UtcNow,
+                AlsoAbout = alsoAbout.Select(id => new StoryPerson { PersonId = id }).ToList(),
             };
 
             ctx.Stories.Add(story);
@@ -164,11 +214,33 @@ public class StoryService(
 
             // Unlinked stories used to be in scope for every caller (!s.PersonId.HasValue).
             // Now: in the caller's family, and the caller is its author or an Admin.
-            var story = await ScopedStories(ctx).FirstOrDefaultAsync(s => s.Id == id, ct);
+            var story = await ScopedStories(ctx).Include(s => s.AlsoAbout).FirstOrDefaultAsync(s => s.Id == id, ct);
             if (story is null)
                 return ServiceResponse<StoryDto>.Fail($"Story {id} not found.");
             if (!IsAdmin && story.AuthorId != currentUser.UserId)
                 return ServiceResponse<StoryDto>.Fail("You can only edit stories you wrote.");
+
+            // A story about a typed name can be put on someone here, in the same save as its tags.
+            // One already about someone keeps them, whatever is sent.
+            if (story.PersonId is null && dto.PersonId is { } about)
+            {
+                if (!await CanBeAboutAsync(ctx, story, about, ScopedPeople(ctx), ct))
+                    return ServiceResponse<StoryDto>.Fail("The person you chose wasn't found on this family's tree.");
+                story.PersonId = about;
+                story.UnlinkedPersonName = null;
+            }
+
+            if (dto.AlsoAboutIds is not null)
+            {
+                var (alsoAbout, refused) = await CheckAlsoAboutAsync(ctx, story.PersonId, dto.AlsoAboutIds, ct);
+                if (refused is not null)
+                    return ServiceResponse<StoryDto>.Fail(refused);
+
+                story.AlsoAbout.RemoveAll(t => !alsoAbout.Contains(t.PersonId));
+                story.AlsoAbout.AddRange(alsoAbout
+                    .Where(pid => story.AlsoAbout.All(t => t.PersonId != pid))
+                    .Select(pid => new StoryPerson { StoryId = story.Id, PersonId = pid }));
+            }
 
             story.Title = dto.Title;
             story.Body = dto.Body;
@@ -231,6 +303,7 @@ public class StoryService(
             var stories = await ScopedStories(ctx)
                 .AsNoTracking()
                 .Include(s => s.Author)
+                .Include(s => s.AlsoAbout)
                 .Where(s => s.IsApproved && !s.IsHidden)
                 .OrderBy(s => s.SortOrder)
                 .ThenByDescending(s => s.CreatedAt)
@@ -243,6 +316,30 @@ public class StoryService(
             logger.LogError(ex, "Error loading all approved stories");
             return ServiceResponse<List<StoryDto>>.Fail(
                 "An error occurred loading stories.");
+        }
+    }
+
+    // The same answer for a story that is hidden, waiting, another family's or gone.
+    public async Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+
+            var story = await ScopedStories(ctx)
+                .AsNoTracking()
+                .Include(s => s.Author)
+                .Include(s => s.AlsoAbout)
+                .FirstOrDefaultAsync(s => s.Id == id && s.IsApproved && !s.IsHidden, ct);
+
+            return story is null
+                ? ServiceResponse<StoryDto>.Fail("That story isn't here any more.")
+                : ServiceResponse<StoryDto>.Ok(MapToDto(story));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error loading story {Id}", id);
+            return ServiceResponse<StoryDto>.Fail("An error occurred loading this story.");
         }
     }
 
@@ -261,6 +358,7 @@ public class StoryService(
                 .AsNoTracking()
                 .Include(s => s.Author)
                 .Include(s => s.Person)
+                .Include(s => s.AlsoAbout)
                 .OrderBy(s => s.SortOrder)
                 .ThenByDescending(s => s.CreatedAt)
                 .ToListAsync(ct);
@@ -287,7 +385,7 @@ public class StoryService(
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var story = await ScopedStories(ctx).FirstOrDefaultAsync(s => s.Id == storyId, ct);
+            var story = await ScopedStories(ctx).Include(s => s.AlsoAbout).FirstOrDefaultAsync(s => s.Id == storyId, ct);
             if (story is null)
                 return ServiceResponse<StoryDto>.Fail($"Story {storyId} not found.");
 
@@ -445,19 +543,13 @@ public class StoryService(
 
             // Two callers: Admin > Stories (an Admin linking any story in their family) and
             // the post-signup LinkToTreeModal, which runs before the new user is signed in.
-            // Either way the person must sit in the story's own family, so a story can't
-            // be moved into, or attached to, another family (finding S4).
             var story = IsAdmin
-                ? await ScopedStories(ctx).FirstOrDefaultAsync(s => s.Id == storyId, ct)
+                ? await ScopedStories(ctx).Include(s => s.AlsoAbout).FirstOrDefaultAsync(s => s.Id == storyId, ct)
                 : await ctx.Stories.FirstOrDefaultAsync(s => s.Id == storyId && s.PersonId == null, ct);
             if (story is null)
                 return ServiceResponse<StoryDto>.Fail($"Story {storyId} not found.");
 
-            var storyFamilyId = await StoryFamilyIdAsync(ctx, story, ct);
-            var people = IsAdmin ? ScopedPeople(ctx) : ctx.People;
-            var personExists = await people.AnyAsync(p => p.Id == personId &&
-                (storyFamilyId == null ? currentUser.IsSuperUser : p.FamilyId == storyFamilyId), ct);
-            if (!personExists)
+            if (!await CanBeAboutAsync(ctx, story, personId, IsAdmin ? ScopedPeople(ctx) : ctx.People, ct))
                 return ServiceResponse<StoryDto>.Fail($"Person {personId} not found.");
 
             story.PersonId = personId;
@@ -489,7 +581,7 @@ public class StoryService(
         {
             await using var ctx = await dbFactory.CreateDbContextAsync(ct);
 
-            var story = await ScopedStories(ctx).FirstOrDefaultAsync(s => s.Id == storyId, ct);
+            var story = await ScopedStories(ctx).Include(s => s.AlsoAbout).FirstOrDefaultAsync(s => s.Id == storyId, ct);
             if (story is null)
                 return ServiceResponse<StoryDto>.Fail($"Story {storyId} not found.");
 
@@ -516,6 +608,7 @@ public class StoryService(
     {
         Id = story.Id,
         PersonId = story.PersonId,
+        AlsoAboutIds = story.AlsoAbout.Select(t => t.PersonId).ToList(),
         UnlinkedPersonName = story.UnlinkedPersonName,
         AuthorId = story.AuthorId,
         AuthorDisplayName = story.Author?.DisplayName,

@@ -13,7 +13,9 @@ public partial class Relationship
     public string? Notes { get; set; }
 
     public DateOnly? StartDate { get; set; }
+    public DatePrecision StartDatePrecision { get; set; }
     public DateOnly? EndDate { get; set; }
+    public DatePrecision EndDatePrecision { get; set; }
 
     // A marriage can have ended without anyone knowing when. A set EndDate also
     // counts as ended, so rows written before this flag existed still read right.

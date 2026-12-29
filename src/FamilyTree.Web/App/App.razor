@@ -11,7 +11,8 @@
     <link rel="icon" type="image/png"     href="/img/arborkin-icon.png" sizes="32x32" />
     <script src="/js/theme-init.js?v=@AssetVersion("js/theme-init.js")"></script>
     <script src="/js/leaf-intro.js?v=@AssetVersion("js/leaf-intro.js")"></script>
-    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet" />
     <link href="css/app.css?v=@AssetVersion("css/app.css")" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
     <HeadOutlet @rendermode="@_interactiveNoPrerender" />
@@ -38,6 +39,10 @@
                 <div class="ft-reconnect-leaves"><svg class="ft-reconnect-leaf" style="--i:0" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg><svg class="ft-reconnect-leaf" style="--i:1" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg><svg class="ft-reconnect-leaf" style="--i:2" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg></div>
                 <p>Reconnecting…</p>
                 <p class="ft-reconnect-sub">Hang tight, this only takes a moment.</p>
+            </div>
+            <div class="ft-reconnect-body ft-reconnect-body--updating">
+                <p>ArborKin is updating</p>
+                <p class="ft-reconnect-sub">Back in a minute. This page will reload by itself.</p>
             </div>
             <div class="ft-reconnect-body ft-reconnect-body--failed">
                 <div class="ft-reconnect-icon ft-reconnect-icon--droop"><svg class="ft-reconnect-leaf" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M2 20A18 18 0 0 1 20 2L35 2Q38 2 38 5V20A18 18 0 0 1 20 38L5 38Q2 38 2 35Z" /></svg></div>

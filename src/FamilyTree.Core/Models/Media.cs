@@ -7,6 +7,8 @@ public partial class Medium
     public Guid PersonId { get; set; }
 
     public string Url { get; set; } = null!;
+    /// <summary>The upload, kept once the photo has been edited. Null if it never was.</summary>
+    public string? OriginalUrl { get; set; }
     public string FileName { get; set; } = null!;
     public string? Caption { get; set; }
     public string? MimeType { get; set; }

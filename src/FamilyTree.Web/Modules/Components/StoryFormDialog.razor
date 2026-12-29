@@ -4,6 +4,7 @@
 @using MudBlazor
 
 @inject IStoryService StoryService
+@inject IPersonService PersonService
 
 <MudDialog>
     <DialogContent>
@@ -29,36 +30,50 @@
                               Placeholder="Type their name"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              Class="mb-3" />
+                              Class="mb-3"
+                              aria-label="Their name" />
             }
             else
             {
-                <MudAutocomplete @ref="_personAc"
-                                  T="PersonDto"
-                                  MaxItems="25"
-                                  SearchFunc="SearchPeople"
-                                  ValueChanged="SelectPerson"
-                                  ToStringFunc="@(p => p?.FullName ?? "")"
-                                  Placeholder="Search by name…"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Dense="true"
-                                  Class="mb-3" />
+                <div class="mb-3">
+                    @if (_selectedPerson is null)
+                    {
+                        <PersonPicker Label="Who is this story about?" People="Everyone" Everyone="Everyone" Drafts="_drafts"
+                                      AskRelation="true" OnPicked="SelectPerson" />
+                    }
+                    else
+                    {
+                        <PersonChip Person="_selectedPerson" New="_drafts.IsUnsaved(_selectedPerson.Id)" OnRemove="@(() => _selectedPerson = null)" />
+                    }
+                </div>
             }
         }
 
+        @* Always shown: it used to come and go with the person above, and the names picked so far
+           seemed to vanish (found live 2026-12-24). *@
+        <AlsoAboutPicker People="AllPeople" MainPersonId="MainPersonId" @bind-Value="_alsoAbout" Drafts="_drafts" />
+        @if (TagsWouldBeLost)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@UntaggableMessage</MudAlert>
+        }
+
+        <div class="ft-field-label">Title</div>
         <MudTextField @bind-Value="_dto.Title"
-                       Label="Title"
                        Placeholder="Her years in Cleveland"
                        MaxLength="300"
                        Immediate="true"
-                       Class="mb-3" />
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Class="mb-3"
+                       aria-label="Title" />
+        <div class="ft-field-label">Story</div>
         <MudTextField @bind-Value="_dto.Body"
-                       Label="Story"
                        Placeholder="Share what you remember..."
                        Lines="8"
                        MaxLength="10000"
-                       Immediate="true" />
+                       Variant="Variant.Outlined"
+                       Immediate="true"
+                       aria-label="Story" />
         @if (!string.IsNullOrWhiteSpace(_error))
         {
             <MudAlert Severity="Severity.Error" Class="mt-3" Dense="true">@_error</MudAlert>
@@ -70,7 +85,7 @@
                    Variant="Variant.Filled"
                    Color="Color.Primary"
                    Disabled="_saving">
-            Save
+            @(_saving ? "Saving…" : "Save")
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -82,31 +97,39 @@
     [Parameter] public string? PersonName { get; set; }
     [Parameter] public List<PersonDto> AllPeople { get; set; } = [];
 
-    private MudAutocomplete<PersonDto>? _personAc;
+    private readonly PersonDrafts _drafts = new();
+    private List<PersonDto> Everyone => [.. AllPeople, .. _drafts.People];
     private PersonDto? _selectedPerson;
     private string _typedName = "";
     private bool _isUnlinkedPerson;
     private readonly StoryUpsertDto _dto = new();
     private string? _error;
     private bool _saving;
+    private List<Guid> _alsoAbout = [];
 
-    // Ordered by relevance and capped generously rather than at 8 — a family with more
-    // than a handful of same-surname members used to silently hide anyone past the 8th
-    // match with no indication more existed.
-    private Task<IEnumerable<PersonDto>> SearchPeople(string value, CancellationToken _)
+    private Guid? MainPersonId => PersonId ?? (_isUnlinkedPerson ? null : _selectedPerson?.Id);
+
+    // Only a story about someone on the tree can name others.
+    private bool TagsWouldBeLost => PersonId is null && _isUnlinkedPerson && _alsoAbout.Count > 0;
+    private const string UntaggableMessage =
+        "Others can be tagged only when the story is about someone on the tree. Untick \"They're not in the tree yet\", or take these names off.";
+
+    private void SelectPerson(PersonDto person)
     {
-        IEnumerable<PersonDto> matches = string.IsNullOrWhiteSpace(value)
-            ? AllPeople.OrderBy(p => p.FullName, StringComparer.OrdinalIgnoreCase)
-            : AllPeople.Where(p => p.FullName.Contains(value, StringComparison.OrdinalIgnoreCase))
-                       .OrderByDescending(p => p.FullName.StartsWith(value, StringComparison.OrdinalIgnoreCase))
-                       .ThenBy(p => p.FullName, StringComparer.OrdinalIgnoreCase);
-        return Task.FromResult(matches.Take(25));
+        _error = null;
+        _selectedPerson = person;
+        _alsoAbout.Remove(person.Id);
     }
 
-    private void SelectPerson(PersonDto? person) => _selectedPerson = person;
+    private void ReplaceDraft(Guid draft, Guid saved)
+    {
+        if (_selectedPerson?.Id == draft) _selectedPerson = _drafts.People.First(p => p.Id == saved);
+        if (_alsoAbout.IndexOf(draft) is >= 0 and var i) _alsoAbout[i] = saved;
+    }
 
     private async Task Save()
     {
+        if (_saving) return;
         _error = null;
 
         if (string.IsNullOrWhiteSpace(_dto.Title) || string.IsNullOrWhiteSpace(_dto.Body))
@@ -115,16 +138,29 @@
             return;
         }
 
-        _dto.PersonId = PersonId ?? (_isUnlinkedPerson ? null : _selectedPerson?.Id);
+        _dto.PersonId = MainPersonId;
         _dto.UnlinkedPersonName = (PersonId is null && _isUnlinkedPerson) ? _typedName.Trim() : null;
 
         if (_dto.PersonId is null && string.IsNullOrWhiteSpace(_dto.UnlinkedPersonName))
         {
-            _error = "Choose an existing person or type a name.";
+            _error = _isUnlinkedPerson ? "Type their name." : "Choose who the story is about.";
+            return;
+        }
+
+        if (TagsWouldBeLost)
+        {
+            _error = UntaggableMessage;
             return;
         }
 
         _saving = true;
+        if (MainPersonId is { } main)
+        {
+            _error = await _drafts.SaveAsync(PersonService, [main, .. _alsoAbout], ReplaceDraft);
+            if (_error is not null) { _saving = false; return; }
+        }
+        _dto.PersonId = MainPersonId;
+        _dto.AlsoAboutIds = _dto.PersonId is null ? null : _alsoAbout;
         var result = await StoryService.CreateAsync(_dto);
         _saving = false;
 

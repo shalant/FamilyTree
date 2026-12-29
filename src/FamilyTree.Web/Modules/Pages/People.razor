@@ -19,7 +19,7 @@
               Justify="Justify.SpaceBetween" Class="mb-4 ft-page-toolbar">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
             <MudText Typo="Typo.h5"
-                     Style="font-style:italic; font-family:Georgia,serif;
+                     Style="font-style:italic; font-family:var(--ft-font-display);
                 color:var(--ft-green-800);">
                 Family members
             </MudText>
@@ -34,12 +34,15 @@
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="ft-people-actions">
             <MudTextField @bind-Value="_search"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
                           Placeholder="Search by name or place…"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
                           Immediate="true"
                           Style="min-width:220px;"
-                          Class="search-field" />
+                          Class="search-field"
+                          aria-label="Search by name or place" />
             <MudToggleGroup T="string" @bind-Value="_statusFilter"
                             SelectionMode="SelectionMode.SingleSelection"
                             Style="height:36px;">
@@ -118,12 +121,14 @@
                         </span>
                     }
                 </MudTd>
-                <MudTd DataLabel="Born">@person.BirthDate?.ToString("d MMM yyyy")</MudTd>
+                <MudTd DataLabel="Born">@person.Born</MudTd>
                 <MudTd DataLabel="Birthplace" Style="color:var(--ft-gray-500); font-size:13px;">
                     @person.BirthPlace
                 </MudTd>
-                <MudTd DataLabel="Died">@person.DeathDate?.ToString("d MMM yyyy")</MudTd>
-                <MudTd DataLabel="Age">@person.Age</MudTd>
+                <MudTd DataLabel="Died">@(person.Died?.ToString() ?? (person.HasDied ? "Date not known" : ""))</MudTd>
+                <MudTd DataLabel="Age">
+                    @person.AgeText@if (person.IsPresumedDeceased){<span title="@PersonDto.AssumedLifespanNote">*</span>}
+                </MudTd>
                 <MudTd>
                     <MudTooltip Text="Edit" Placement="Placement.Left">
                         <MudIconButton aria-label='@($"Edit {person.FullName}")' Icon="@Icons.Material.Filled.Edit"
@@ -138,6 +143,10 @@
                 <MudTablePager />
             </PagerContent>
         </MudTable>
+        @if (_people.Any(p => p.IsPresumedDeceased))
+        {
+            <MudText Typo="Typo.caption" Class="pa-3">* @PersonDto.AssumedLifespanNote</MudText>
+        }
     }
 </MudPaper>
 

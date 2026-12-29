@@ -18,7 +18,7 @@ public class AdminUserDto
     public List<AdminUserDeviceDto> Devices { get; set; } = [];
 }
 
-public record AdminUserDeviceDto(string Device, DateTime FirstSeenAt, DateTime LastSeenAt);
+public record AdminUserDeviceDto(string Device, DateTime FirstSeenAt, DateTime LastSeenAt, string? IpAddress = null, string? Location = null);
 
 public class AdminInviteDto
 {

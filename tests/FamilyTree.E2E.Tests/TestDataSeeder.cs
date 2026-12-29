@@ -62,12 +62,25 @@ public sealed class TestDataSeeder(string connectionString)
         return user.Id;
     }
 
+    public async Task MakeSuperUserAsync(Guid userId)
+    {
+        await using var db = NewContext();
+        (await db.Users.SingleAsync(u => u.Id == userId)).IsSuperUser = true;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<List<Person>> GetPeopleAsync(Guid familyId)
+    {
+        await using var db = NewContext();
+        return await db.People.AsNoTracking().Where(p => p.FamilyId == familyId).ToListAsync();
+    }
+
     // Mirrors AuthService.CreateInviteAsync's shape directly against the DB, so the
     // golden-path test doesn't need an authenticated admin browser session just to get
     // a valid invite link — the interesting, historically-fragile part of that flow is
     // everything downstream of a valid invite already existing (see docs/TodoList.md's
     // Golden-Path Walkthrough), not the admin-side invite form itself.
-    public async Task<Guid> CreateUserInviteAsync(string email, Guid familyId, int ttlDays = 7, Guid? personId = null)
+    public async Task<Guid> CreateUserInviteAsync(string email, Guid familyId, int ttlDays = 7, Guid? personId = null, Guid? createdBy = null)
     {
         await using var db = NewContext();
         var invite = new UserInvite
@@ -76,6 +89,7 @@ public sealed class TestDataSeeder(string connectionString)
             Email = email.Trim().ToLowerInvariant(),
             FamilyId = familyId,
             PersonId = personId,
+            CreatedBy = createdBy,
             RoleToGrant = "Member",
             Token = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
                 .Replace("+", "-").Replace("/", "_").TrimEnd('='),
@@ -131,6 +145,47 @@ public sealed class TestDataSeeder(string connectionString)
         return user.Id;
     }
 
+    // Written about a typed name, so it isn't linked to anyone on the tree.
+    public async Task<Guid> CreateUnlinkedStoryAsync(Guid authorId, string typedName, string title, string body)
+    {
+        await using var db = NewContext();
+        var story = new Story
+        {
+            Id = Guid.NewGuid(), AuthorId = authorId, UnlinkedPersonName = typedName,
+            Title = title, Body = body, IsApproved = true, CreatedAt = DateTime.UtcNow,
+        };
+        db.Stories.Add(story);
+        await db.SaveChangesAsync();
+        return story.Id;
+    }
+
+    public async Task CreateStoryAsync(Guid personId, string title, string body)
+    {
+        await using var db = NewContext();
+        db.Stories.Add(new Story
+        {
+            Id = Guid.NewGuid(),
+            PersonId = personId,
+            Title = title,
+            Body = body,
+            AuthorName = "A relative",
+            IsApproved = true,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    public async Task CreateSavedLayoutAsync(Guid familyId, Dictionary<Guid, double> places)
+    {
+        await using var db = NewContext();
+        db.SavedLayouts.Add(new SavedLayout
+        {
+            Id = Guid.NewGuid(), FamilyId = familyId, Places = System.Text.Json.JsonSerializer.Serialize(places),
+            Score = 1, ShownScore = 2, CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
     public async Task CreateParentLinkAsync(Guid parentId, Guid childId)
     {
         await using var db = NewContext();
@@ -167,7 +222,7 @@ public sealed class TestDataSeeder(string connectionString)
         return await db.People.Where(p => childIds.Contains(p.Id)).ToListAsync();
     }
 
-    public async Task<Guid> CreatePersonAsync(string firstName, string lastName, Guid? familyId = null)
+    public async Task<Guid> CreatePersonAsync(string firstName, string lastName, Guid? familyId = null, DateOnly? birthDate = null)
     {
         await using var db = NewContext();
         var person = new Person
@@ -176,6 +231,7 @@ public sealed class TestDataSeeder(string connectionString)
             FirstName = firstName,
             LastName = lastName,
             FamilyId = familyId,
+            BirthDate = birthDate,
             CreatedAt = DateTime.UtcNow,
         };
         db.People.Add(person);
@@ -184,6 +240,19 @@ public sealed class TestDataSeeder(string connectionString)
     }
 
     // About a person on the tree when personId is given, else a free-text name.
+    /// <summary>A photo row with no file behind it; a test serves the picture itself.</summary>
+    public async Task CreatePhotoAsync(Guid personId)
+    {
+        await using var db = NewContext();
+        db.Media.Add(new Medium
+        {
+            Id = Guid.NewGuid(), PersonId = personId, People = { new MediumPerson { PersonId = personId } },
+            Url = $"http://127.0.0.1:10000/devstoreaccount1/media/photo-{Guid.NewGuid()}.png",
+            FileName = "old.png", MimeType = "image/png", Type = "photo",
+        });
+        await db.SaveChangesAsync();
+    }
+
     public async Task<string> CreateStoryInviteAsync(
         string invitedEmail, Guid invitedByUserId, string? unlinkedPersonName, int ttlDays = 30, Guid? personId = null)
     {

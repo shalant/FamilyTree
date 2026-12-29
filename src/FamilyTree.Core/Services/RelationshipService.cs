@@ -2,7 +2,9 @@
 using FamilyTree.Core.Mappers;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs;
+using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
 using FamilyTree.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -112,10 +114,7 @@ public class RelationshipService(
             if (scopeError != null)
                 return ServiceResponse<RelationshipDto>.Fail(scopeError);
 
-            // Canonical ordering — lower ID is always PersonA
-            var (a, b) = request.PersonAId < request.PersonBId
-                ? (request.PersonAId, request.PersonBId)
-                : (request.PersonBId, request.PersonAId);
+            var (a, b) = StoredPair(request);
 
             // Prevent duplicate relationships of the same type
             var exists = await ctx.Relationships.AnyAsync(
@@ -131,9 +130,13 @@ public class RelationshipService(
             if (ruleError != null)
                 return ServiceResponse<RelationshipDto>.Fail(ruleError);
 
-            var loopError = await ValidateNoParentLoopAsync(ctx, request, a, b, excludeRelationshipId: null, ct);
+            var loopError = await ValidateNoParentLoopAsync(ctx, request, excludeRelationshipId: null, ct);
             if (loopError != null)
                 return ServiceResponse<RelationshipDto>.Fail(loopError);
+
+            var ancestorError = await ValidateAncestorsAsync(ctx, request, excludeRelationshipId: null, ct);
+            if (ancestorError != null)
+                return ServiceResponse<RelationshipDto>.Fail(ancestorError);
 
             var userId = currentUser.UserId;
             var relationship = new Relationship
@@ -142,7 +145,9 @@ public class RelationshipService(
                 PersonBId = b,
                 Type = request.Type,
                 StartDate = request.StartDate,
+                StartDatePrecision = request.StartDate is null ? default : request.StartDatePrecision,
                 EndDate = request.EndDate,
+                EndDatePrecision = request.EndDate is null ? default : request.EndDatePrecision,
                 IsEnded = request.IsEnded || request.EndDate.HasValue,
                 Notes = request.Notes?.Trim(),
                 CreatedAt = DateTime.UtcNow,
@@ -203,19 +208,20 @@ public class RelationshipService(
             if (scopeError != null)
                 return ServiceResponse<RelationshipDto>.Fail(scopeError);
 
-            // Canonical ordering
-            var (a, b) = request.PersonAId < request.PersonBId
-                ? (request.PersonAId, request.PersonBId)
-                : (request.PersonBId, request.PersonAId);
+            var (a, b) = StoredPair(request);
 
             // Validate updated relationship
             var ruleError = await ValidateNewRelationshipAsync(ctx, request, ct, excludeRelationshipId: rel.Id);
             if (ruleError != null)
                 return ServiceResponse<RelationshipDto>.Fail(ruleError);
 
-            var loopError = await ValidateNoParentLoopAsync(ctx, request, a, b, excludeRelationshipId: rel.Id, ct);
+            var loopError = await ValidateNoParentLoopAsync(ctx, request, excludeRelationshipId: rel.Id, ct);
             if (loopError != null)
                 return ServiceResponse<RelationshipDto>.Fail(loopError);
+
+            var ancestorError = await ValidateAncestorsAsync(ctx, request, excludeRelationshipId: rel.Id, ct);
+            if (ancestorError != null)
+                return ServiceResponse<RelationshipDto>.Fail(ancestorError);
 
             // Apply updates
             var userId = currentUser.UserId;
@@ -223,7 +229,9 @@ public class RelationshipService(
             rel.PersonBId = b;
             rel.Type = request.Type;
             rel.StartDate = request.StartDate;
+            rel.StartDatePrecision = request.StartDate is null ? default : request.StartDatePrecision;
             rel.EndDate = request.EndDate;
+            rel.EndDatePrecision = request.EndDate is null ? default : request.EndDatePrecision;
             rel.IsEnded = request.IsEnded || request.EndDate.HasValue;
             rel.Notes = request.Notes?.Trim();
             rel.UpdatedAt = DateTime.UtcNow;
@@ -301,15 +309,18 @@ public class RelationshipService(
         }
     }
 
+    // A marriage or sibling link reads the same both ways, so the lower id goes first and it can't be
+    // stored twice. A parent link doesn't: PersonA is the parent.
+    private static (Guid A, Guid B) StoredPair(RelationshipUpsertDto request) =>
+        request.Type is RelationshipType.Spouse or RelationshipType.Sibling
+            ? RelationshipMapper.CanonicalPair(request.PersonAId, request.PersonBId)
+            : (request.PersonAId, request.PersonBId);
+
     // Refuses a Parent link that would make someone their own ancestor (R0, docs/TodoList.md):
-    // a Parent loop sends the layout engine into unbounded recursion. A link is stored
-    // lower-GUID-first for every type (see CreateAsync), so a Parent row can land in the
-    // opposite direction to the one requested; both directions are judged, because the
-    // stored one is what the tree will actually read. When updating, the row being replaced is
-    // left out of the graph.
+    // a Parent loop sends the layout engine into unbounded recursion. When updating, the row being
+    // replaced is left out of the graph.
     private static async Task<string?> ValidateNoParentLoopAsync(
-        AppDbContext ctx, RelationshipUpsertDto request, Guid storedA, Guid storedB,
-        Guid? excludeRelationshipId, CancellationToken ct)
+        AppDbContext ctx, RelationshipUpsertDto request, Guid? excludeRelationshipId, CancellationToken ct)
     {
         if (request.Type != RelationshipType.Parent) return null;
 
@@ -320,17 +331,44 @@ public class RelationshipService(
                 .ToListAsync(ct))
             .Select(r => (r.PersonAId, r.PersonBId)));
 
-        foreach (var (parent, child) in new[] { (request.PersonAId, request.PersonBId), (storedA, storedB) }.Distinct())
-        {
-            if (!graph.WouldCreateLoop(parent, child)) continue;
+        var (parent, child) = (request.PersonAId, request.PersonBId);
+        if (!graph.WouldCreateLoop(parent, child)) return null;
 
-            var names = await ctx.People.AsNoTracking()
-                .Where(p => p.Id == parent || p.Id == child)
-                .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}", ct);
-            return $"{names.GetValueOrDefault(parent, "That person")} can't be recorded as a parent of " +
-                   $"{names.GetValueOrDefault(child, "that person")}: that would create a loop in the family tree.";
-        }
-        return null;
+        var names = await ctx.People.AsNoTracking()
+            .Where(p => p.Id == parent || p.Id == child)
+            .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}", ct);
+        return $"{names.GetValueOrDefault(parent, "That person")} can't be recorded as a parent of " +
+               $"{names.GetValueOrDefault(child, "that person")}: that would create a loop in the family tree.";
+    }
+
+    // The person form's rule that nobody is born on or after a grandchild, or anyone further down,
+    // applied to a parent link made on its own. Until 2026-12-24 only the person save ran it.
+    private static async Task<string?> ValidateAncestorsAsync(
+        AppDbContext ctx, RelationshipUpsertDto request, Guid? excludeRelationshipId, CancellationToken ct)
+    {
+        if (request.Type != RelationshipType.Parent) return null;
+
+        var childId = request.PersonBId;
+        var child = await ctx.People.AsNoTracking().FirstOrDefaultAsync(p => p.Id == childId, ct);
+        if (child is null) return null;
+        var links = await ctx.Relationships.AsNoTracking()
+            .Where(r => r.Type == RelationshipType.Parent && r.Id != excludeRelationshipId &&
+                        (r.PersonAId == childId || r.PersonBId == childId))
+            .Select(r => new { r.PersonAId, r.PersonBId })
+            .ToListAsync(ct);
+
+        return await PersonService.ValidateAncestorDatesAsync(ctx, childId, new PersonUpsertDto
+        {
+            FirstName = child.FirstName,
+            LastName = child.LastName,
+            BirthDate = child.BirthDate,
+            BirthDatePrecision = child.BirthDatePrecision,
+            DeathDate = child.DeathDate,
+            DeathDatePrecision = child.DeathDatePrecision,
+            Gender = child.Gender,
+            ParentIds = [.. links.Where(l => l.PersonBId == childId).Select(l => l.PersonAId), request.PersonAId],
+            ChildIds = [.. links.Where(l => l.PersonAId == childId).Select(l => l.PersonBId)],
+        }, datesChanged: false, ct);
     }
 
     // excludeRelationshipId: the row being updated, which must not count as the "other"
@@ -415,6 +453,59 @@ public class RelationshipService(
     // or deleted — without this, any authenticated user who knew two GUIDs from
     // different families could link them together, or read/modify a relationship
     // that belongs entirely to someone else's family.
+    // Changes one date and nothing else. Saving a person replaces everything it is sent
+    // (PersonService.UpdateAsync), so a wedding date carried there would be wiped by any page
+    // that forgot it.
+    public async Task<ServiceResponse> SetMarriageDateAsync(
+        Guid personId, Guid spouseId, KnownDate? married, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+
+            const string notFound = "That marriage was not found in your family.";
+            if (await ValidateBothPeopleInScopeAsync(ctx, personId, spouseId, ct) != null)
+                return ServiceResponse.Fail(notFound);
+
+            var (a, b) = RelationshipMapper.CanonicalPair(personId, spouseId);
+            var rel = await ctx.Relationships.FirstOrDefaultAsync(
+                r => r.Type == RelationshipType.Spouse && r.PersonAId == a && r.PersonBId == b, ct);
+            if (rel is null) return ServiceResponse.Fail(notFound);
+
+            // Whoever may edit family links; and a Member who has just added the couple, since
+            // Members may add people and links.
+            var userId = currentUser.UserId;
+            if (!currentUser.CanEditTree && (userId is null || rel.CreatedBy != userId))
+                return ServiceResponse.Fail("Only an admin can change a wedding date.");
+
+            var people = await ctx.People.AsNoTracking().Where(p => p.Id == a || p.Id == b).ToListAsync(ct);
+            var impossible = PlausibilityRules.CheckWedding(
+                    people.Select(PersonService.ToLifeDates), married, DateOnly.FromDateTime(DateTime.Today))
+                .FirstOrDefault(f => f.Severity == PlausibilitySeverity.Error);
+            if (impossible != null) return ServiceResponse.Fail(impossible.Message);
+
+            rel.StartDate = married?.Date;
+            rel.StartDatePrecision = married?.Precision ?? default;
+            rel.UpdatedAt = DateTime.UtcNow;
+            rel.UpdatedBy = userId;
+
+            var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx, ct);
+            await ctx.SaveChangesAsync(ct);
+            _ = auditLog.LogAsync("Update", "Relationship", rel.Id, oldValue, newValue, userId: userId);
+            return ServiceResponse.Ok();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            logger.LogWarning(ex, "Concurrency conflict setting a marriage date");
+            return ServiceResponse.Fail("This record was modified by someone else. Please reload and try again.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error setting the date of the marriage of {PersonId} and {SpouseId}", personId, spouseId);
+            return ServiceResponse.Fail("An error occurred saving the wedding date.");
+        }
+    }
+
     private async Task<string?> ValidateBothPeopleInScopeAsync(
         AppDbContext ctx, Guid personAId, Guid personBId, CancellationToken ct)
     {

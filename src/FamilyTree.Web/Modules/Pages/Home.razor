@@ -16,6 +16,7 @@
 @using MudBlazor
 
 @inject IPersonService PersonService
+@inject IPlacementService Placement
 @inject IAuthService AuthService
 @inject IStoryService StoryService
 @inject NavigationManager Nav
@@ -25,6 +26,9 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject TreeContextService TreeContext
 @inject LayoutEngineSelector LayoutSelector
+@inject LayoutImprover LayoutImprover
+@inject ISavedLayoutService SavedLayouts
+@inject IConfiguration Configuration
 @inject UserManager<AppUser> UserManager
 
 <PageTitle>ArborKin</PageTitle>
@@ -58,11 +62,16 @@
     </NotAuthorized>
 </AuthorizeView>
 
-@if (!_authStateResolved || _loading || !_ready)
+@* Auth state still resolving (prevents LoginOverlay flashing on logout), then people and focus
+   loading. The same surface as App.razor's pre-circuit splash, so it reads as one wait. It stays on
+   top while the canvas, still invisible, is set up behind it, then fades away over it. *@
+@if (TreePending || (_people.Any() && _focusPerson != null && !_coverGone))
 {
-    @* Auth state still resolving (prevents LoginOverlay flashing on logout), then people and
-       focus loading. The same surface as App.razor's pre-circuit splash, so it reads as one wait. *@
-    <TreeLoadingSurface Resumed="true" Quiet="_returning" />
+    <TreeLoadingSurface Resumed="true" Quiet="_returning" Leaving="_canvasShown" />
+}
+
+@if (TreePending)
+{
 }
 else if (!_people.Any())
 {
@@ -77,7 +86,7 @@ else if (!_people.Any())
                   fill="none" stroke="var(--ft-green-600)" stroke-width="2" stroke-dasharray="5 5" stroke-linejoin="round" />
         </svg>
         <div style="font-size:28px; font-weight:500; font-style:italic;
-            font-family:Georgia,serif; color:var(--ft-green-800); margin-bottom:12px;">
+            font-family:var(--ft-font-display); color:var(--ft-green-800); margin-bottom:12px;">
             Your family tree
         </div>
         <div style="font-size:14px; color:var(--ft-gray-400);
@@ -91,32 +100,12 @@ else if (!_people.Any())
         </MudButton>
     </div>
 }
-else if (_currentUserIsUnlinked && _focusPerson == null)
-{
-    <div style="position:fixed; inset:0; display:flex; flex-direction:column;
-        align-items:center; justify-content:center; text-align:center; padding:0 24px; z-index:10;">
-        <div style="font-size:28px; font-weight:500; font-style:italic;
-            font-family:Georgia,serif; color:var(--ft-green-800); margin-bottom:12px;">
-            Let's get you linked to the tree
-        </div>
-        <div style="font-size:14px; color:var(--ft-gray-400);
-            max-width:360px; line-height:1.7; margin-bottom:28px;">
-            A few quick questions and you'll be able to see where you fit in.
-        </div>
-
-        <MudButton Color="Color.Primary" Variant="Variant.Filled"
-                   StartIcon="@Icons.Material.Filled.AccountTree"
-                   OnClick="ResumeLinkingAsync">
-            Complete your profile&nbsp;→
-        </MudButton>
-    </div>
-}
 else if (_focusPerson == null && _people.Any())
 {
     <div style="position:fixed; inset:0; display:flex; flex-direction:column;
         align-items:center; justify-content:center; text-align:center; padding:0 24px; z-index:10;">
         <div style="font-size:28px; font-weight:500; font-style:italic;
-            font-family:Georgia,serif; color:var(--ft-green-800); margin-bottom:12px;">
+            font-family:var(--ft-font-display); color:var(--ft-green-800); margin-bottom:12px;">
             Choose your starting point
         </div>
         <div style="font-size:14px; color:var(--ft-gray-400);
@@ -138,13 +127,32 @@ else
                       Couples="_couples"
                       FocusId="_focusPerson?.Id"
                       AnchorPersonId="_anchorPersonId"
-                      OnPersonSelected="HandlePersonSelected" />
+                      OnPersonSelected="HandlePersonSelected"
+                      StoryPersonIds="_storyPersonIds"
+                      OnStorySelected="HandleStorySelected"
+                      OnBackToMe="BackToMe"
+                      Path="_path"
+                      PathCaption="@_pathCaption"
+                      OnPathDone="ClearPath"
+                      OnShown="UncoverTreeAsync" />
 
-    <FamilyFactsBanner People="_people" />
+    <FamilyFactsBanner People="_people"
+                       OnPersonSelected="@(id => { if (_people.FirstOrDefault(p => p.Id == id) is { } p) HandlePersonSelected(p); })" />
 
     @* First-visit hint. Stays until the first touch on the tree or "Got it": a toast timed out
        after five seconds, which a new relative looking at the screen for the first time missed. *@
-    @if (_treeHint is not null)
+    @if (_currentUserIsUnlinked)
+    {
+        @* Not beside the open questions, which it would sit on top of. *@
+        @if (!_linkingOpen)
+        {
+            <div class="ft-tree-hint" role="status">
+                <span>@(_waitingToBePlaced ? "We're finding your place on the tree." : "You're not on the tree yet.")</span>
+                <button type="button" class="ft-tree-hint-btn" @onclick="ResumeLinkingAsync">@(_waitingToBePlaced ? "Tell us more" : "Find your place")</button>
+            </div>
+        }
+    }
+    else if (_treeHint is not null)
     {
         <div class="ft-tree-hint" role="status">
             <span>@_treeHint</span>
@@ -159,7 +167,7 @@ else
                        OnReset="HandleReset"
                        OnRefresh="RefreshDataAsync"
                        OnExport="HandleExport"
-                       ForceCollapsed="_isNarrowViewport" />
+                       ForceCollapsed="_isPhone" />
     </div>
 
     <HeroOverlayComponent FocusPerson="_focusPerson"
@@ -179,6 +187,10 @@ else
 <PersonDetailDrawer Person="_detailPerson"
                     AllPeople="_people"
                     OnClose="() => _detailPerson = null"
+                    StoriesRequest="_storiesRequest"
+                    MeId="_anchorPersonId"
+                    OnShowPath="ShowPath"
+                    OnStoriesChanged="LoadStoryMarksAsync"
                     OnEdit="@(p => Nav.NavigateTo($"/people/{p.Id}/edit"))"
                     OnFocusPerson="SetFocus"
                     OnDelete="PromptDelete" />
@@ -196,6 +208,23 @@ else
     private List<CoupleDto> _couples = [];
     private PersonDto? _focusPerson;
     private PersonDto? _detailPerson;
+    private HashSet<Guid> _storyPersonIds = [];
+    private IReadOnlyList<Guid> _path = [];
+    private string? _pathCaption;
+    private int _storiesRequest;  // bumped by a story mark, so the drawer shows the stories
+    private bool _canvasShown;   // the canvas has placed itself and is fading in
+    private bool _coverGone;     // the loading surface has finished fading off it
+    private bool TreePending => !_authStateResolved || _loading || !_ready;
+
+    private async Task UncoverTreeAsync()
+    {
+        _canvasShown = true;
+        StateHasChanged();
+        await Task.Delay(600); // as long as .ft-loading-surface--leaving takes
+        _coverGone = true;
+        await OfferBetterLayoutAsync();
+    }
+
     private bool _loading = true;
     private bool _returning;  // the tree has already been shown in this visit
     private bool _ready   = false;  // true once JS-dependent focus init is done
@@ -205,6 +234,8 @@ else
     private Guid? _lastHandledView;   // prevents re-processing the same View on re-renders
     private Guid? _currentUserId;
     private bool _currentUserIsUnlinked;
+    private bool _waitingToBePlaced;  // said how they fit in; the owner hasn't placed them yet
+    private bool _linkingOpen;
     private Guid? _anchorPersonId; // the logged-in user's own linked Person — drives lineage-side ordering
     private bool _noFocusToastShown;
 
@@ -213,14 +244,14 @@ else
     private DotNetObjectReference<Home>? _dotNetRef;
     private (double Left, double Top)? _toolbarPos;
     private (double Left, double Top)? _heroPos;
-    private bool _isNarrowViewport;
+    private bool _isPhone;
     private bool _treeHintChecked = false;
     private string? _treeHint;
     private bool _linkingModalChecked = false;
 
     // Mobile/tablet always anchors bottom-left, ignoring any saved drag position from
     // a wider session — a position dragged-to on desktop may not even be on-screen here.
-    private string _toolbarStyle => _toolbarPos.HasValue && !_isNarrowViewport
+    private string _toolbarStyle => _toolbarPos.HasValue && !_isPhone
         ? $"position:fixed; left:{(int)_toolbarPos.Value.Left}px; top:{(int)_toolbarPos.Value.Top}px; z-index:1200;"
         : "position:fixed; bottom:24px; left:24px; z-index:1200;";
 
@@ -254,6 +285,7 @@ else
         {
             _people = result.Data!;
             _couples = CoupleHelper.Derive(_people);
+            await LoadStoryMarksAsync();
 
             // An authenticated user with no resolvable linked Person has no "their tree"
             // to show — either they never linked (claimedPersonId is null), or their
@@ -262,6 +294,7 @@ else
             // _currentUserId) are unaffected.
             _currentUserIsUnlinked = _currentUserId.HasValue
                 && !LinkedPersonResolver.IsResolved(claimedPersonId, _people);
+            await LoadWaitingAsync();
 
             if (!_people.Any())
             {
@@ -271,18 +304,18 @@ else
             {
                 // Explicit URL focus param (shared link, login redirect)
                 _lastHandledFocus = Focus.Value;
-                _focusPerson = _people.FirstOrDefault(p => p.Id == Focus.Value)
-                            ?? (_currentUserIsUnlinked ? null : _people.FirstOrDefault());
+                _focusPerson = _people.FirstOrDefault(p => p.Id == Focus.Value) ?? StartingPoint();
                 TreeContext.SetContext(_focusPerson, _people.Count, _couples.Count);
                 await PersistFocusAsync(_focusPerson?.Id);
                 _ready = true;
             }
             else if (_currentUserIsUnlinked)
             {
-                // No focus param and not yet linked — leave _focusPerson null so the
-                // existing "Choose your starting point" empty state renders instead of
-                // an arbitrary stranger's tree, while CheckAndShowLinkingModalIfNeededAsync
-                // (OnAfterRenderAsync) re-prompts them to finish linking.
+                // The family's tree, from someone they named or whoever has most relatives on it,
+                // while CheckAndShowLinkingModalIfNeededAsync asks who they are. Until 2026-12-24
+                // this was a page asking them to link, with no way to see the tree.
+                _focusPerson = await ResolveFocusAsync();
+                TreeContext.SetContext(_focusPerson, _people.Count, _couples.Count);
                 _ready = true;
             }
             else if (_currentUserId.HasValue)
@@ -309,14 +342,38 @@ else
         }
     }
 
-    // Bound to the "Complete your profile →" button in the unlinked-user empty state —
+    // The button on the "You're not on the tree yet" note —
     // re-opens the same modal CheckAndShowLinkingModalIfNeededAsync shows automatically,
     // for when the user skipped it (or dismissed it) the first time around.
-    private async Task ResumeLinkingAsync() => await CheckAndShowLinkingModalIfNeededAsync();
+    private async Task ResumeLinkingAsync() => await CheckAndShowLinkingModalIfNeededAsync(asked: true);
 
-    private async Task CheckAndShowLinkingModalIfNeededAsync()
+    private async Task LoadWaitingAsync()
     {
-        if (!_currentUserId.HasValue) return;
+        if (!_currentUserIsUnlinked) { _waitingToBePlaced = false; return; }
+        var waiting = await Placement.AmIWaitingAsync();
+        _waitingToBePlaced = waiting is { Success: true, Data: true };
+    }
+
+    // For someone with no place of their own yet: whoever has the most relatives, since the first
+    // name in the alphabet can be a loose end with nobody around them.
+    private PersonDto? StartingPoint() => !_currentUserIsUnlinked ? _people.FirstOrDefault()
+        : _people.MaxBy(p => (p.ParentIds?.Count ?? 0) + (p.ChildIds?.Count ?? 0) + (p.SpouseIds?.Count ?? 0) + (p.SiblingIds?.Count ?? 0));
+
+    private const string LinkingAskedKey = "ft-linking-asked";
+
+    private async Task CheckAndShowLinkingModalIfNeededAsync(bool asked = false)
+    {
+        if (!_currentUserId.HasValue || !_currentUserIsUnlinked || _linkingOpen) return;
+        if (!asked)
+        {
+            if (_waitingToBePlaced) return;
+            // Answered or skipped a moment ago, while signing up: don't ask again on arrival.
+            if (await JS.InvokeAsync<string?>("sessionStorage.getItem", LinkingAskedKey) == "1")
+            {
+                await JS.InvokeVoidAsync("sessionStorage.removeItem", LinkingAskedKey);
+                return;
+            }
+        }
 
         try
         {
@@ -326,7 +383,10 @@ else
             var isResolved = LinkedPersonResolver.IsResolved(user?.PersonId, _people);
             if (user != null && !isResolved && _people.Any())
             {
-                await ShowLinkingModalAsync(user, isRecovery: true);
+                _linkingOpen = true;
+                StateHasChanged();
+                try { await ShowLinkingModalAsync(user, isRecovery: true); }
+                finally { _linkingOpen = false; }
 
                 // After modal completes, reload user to get updated PersonId and refresh focus
                 user = await UserManager.FindByIdAsync(_currentUserId.Value.ToString());
@@ -357,8 +417,17 @@ else
                     await PersistFocusAsync(_focusPerson.Id);
                     StateHasChanged();
                 }
-                // else: dismissed without resolving to a valid person — stay in the
-                // unlinked state so the recovery prompt remains available next time.
+                else
+                {
+                    // Skipped, or waiting to be placed: the tree, around whoever they named.
+                    await LoadWaitingAsync();
+                    if (_waitingToBePlaced)
+                    {
+                        _focusPerson = await ResolveFocusAsync();
+                        TreeContext.SetContext(_focusPerson, _people.Count, _couples.Count);
+                    }
+                    StateHasChanged();
+                }
             }
         }
         catch (Exception ex)
@@ -396,7 +465,7 @@ else
         };
 
         var dialog = await DialogService.ShowAsync<LinkToTreeModal>(
-            isRecovery ? "Complete your profile" : "Link to your family tree",
+            "Find your place",
             parameters);
         await dialog.Result;
     }
@@ -436,7 +505,13 @@ else
         if (firstRender)
         {
             LayoutSelector.Changed += OnLayoutEngineChanged;
-            try { LayoutSelector.TrySelect(await JS.InvokeAsync<string?>("localStorage.getItem", LayoutEngineStorageKey)); }
+            LayoutImprover.FoundBetter += OnBetterLayoutFound;
+            try
+            {
+                var key = await JS.InvokeAsync<string?>("localStorage.getItem", LayoutEngineStorageKey);
+                if (key == LayoutEngineSelector.KeptKey) await UseKeptLayoutAsync();
+                else LayoutSelector.TrySelect(key);
+            }
             catch { }
         }
 
@@ -471,7 +546,7 @@ else
         // elements appearing after initial load (toolbar/hero) get wired up.
         if (_dragModule == null)
         {
-            _dragModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/ftDrag.js?v=2");
+            _dragModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/ftDrag.js?v=3");
             _dotNetRef  = DotNetObjectReference.Create(this);
 
             var tb = await _dragModule.InvokeAsync<double[]?>("loadPos", "toolbar", "ft-toolbar", 0);
@@ -536,11 +611,10 @@ else
     }
 
     [JSInvokable]
-    public void OnViewportWidthChanged(double width)
+    public void OnPhoneLayoutChanged(bool isPhone)
     {
-        var isNarrow = width <= 768;
-        if (isNarrow == _isNarrowViewport) return;
-        _isNarrowViewport = isNarrow;
+        if (isPhone == _isPhone) return;
+        _isPhone = isPhone;
         StateHasChanged();
     }
 
@@ -553,6 +627,7 @@ else
     {
         TreeContext.OnCenterTreeRequested -= OnCenterTreeFromAppBar;
         LayoutSelector.Changed -= OnLayoutEngineChanged;
+        LayoutImprover.FoundBetter -= OnBetterLayoutFound;
         TreeContext.OnZoomInRequested -= OnZoomInFromPanel;
         TreeContext.OnZoomOutRequested -= OnZoomOutFromPanel;
         TreeContext.OnResetViewRequested -= OnResetViewFromPanel;
@@ -566,13 +641,51 @@ else
     }
 
 
-    private void HandlePersonSelected(PersonDto person) =>
+    private void HandlePersonSelected(PersonDto person)
+    {
+        _path = [];
         _detailPerson = person;
+    }
+
+    private async Task ShowPath(Kinship.Answer answer)
+    {
+        var name = _detailPerson?.FirstName;
+        _path = answer.Path;
+        // "Your mother's cousin" reads on as "Nora is your mother's cousin".
+        _pathCaption = $"{name} is {char.ToLowerInvariant(answer.Words[0])}{answer.Words[1..]}";
+        _detailPerson = null;
+        StateHasChanged(); // hand the canvas the line before it frames it
+        if (_canvas != null) await _canvas.FramePath();
+    }
+
+    private void ClearPath() => _path = [];
+
+    private async Task BackToMe(PersonDto me)
+    {
+        await SetFocus(me);
+        StateHasChanged(); // hand the canvas its new focus before it reframes
+        if (_canvas != null) await _canvas.ResetView();
+    }
+
+    private void HandleStorySelected(PersonDto person)
+    {
+        _detailPerson = person;
+        _storiesRequest++;
+    }
+
+    // The marks are a nicety: if they can't be loaded (already logged by the service) the
+    // tree is shown without them.
+    private async Task LoadStoryMarksAsync()
+    {
+        var result = await StoryService.GetPersonIdsWithStoriesAsync();
+        if (result.Success) _storyPersonIds = [.. result.Data!];
+    }
 
     private async Task SetFocus(PersonDto person)
     {
         _focusPerson  = person;
         _detailPerson = null;
+        _path = [];
         TreeContext.SetContext(person, _people.Count, _couples.Count);
         await PersistFocusAsync(person.Id);
     }
@@ -587,6 +700,48 @@ else
         try { await JS.InvokeVoidAsync("localStorage.setItem", LayoutEngineStorageKey, LayoutSelector.Current.Key); }
         catch { }
     });
+
+    // ── A better drawing, found in the background ─────────────────────────────
+    private const string KeptLayoutStorageKey = "ft-kept-layout";       // the one this browser uses
+    private const string LayoutOfferStorageKey = "ft-layout-offer";     // the last one it was asked about
+    private bool _offeringLayout;
+
+    private async Task UseKeptLayoutAsync()
+    {
+        var chosen = await JS.InvokeAsync<string?>("localStorage.getItem", KeptLayoutStorageKey);
+        var layout = Guid.TryParse(chosen, out var id) ? (await SavedLayouts.GetAsync(id)).Data : null;
+        layout ??= (await SavedLayouts.GetLatestAsync()).Data; // only the newest few are kept
+        if (layout is not null) LayoutSelector.UseKept(layout);
+    }
+
+    private void OnBetterLayoutFound() => _ = InvokeAsync(OfferBetterLayoutAsync);
+
+    // Asked once per drawing found, and only over the bare tree: not while someone is reading
+    // about a person, following a path or being introduced to the family.
+    private async Task OfferBetterLayoutAsync()
+    {
+        var everyone = string.Equals(Configuration["Layout:OfferBetter"], "Everyone", StringComparison.OrdinalIgnoreCase);
+        if (_offeringLayout || !_coverGone || _linkingOpen || _detailPerson is not null || _path.Count > 0
+            || _currentUserIsUnlinked || !(everyone || LayoutSelector.IsSuperUser)) return;
+        _offeringLayout = true;
+        try
+        {
+            if ((await SavedLayouts.GetLatestAsync()).Data is not { } layout || layout.Id == LayoutSelector.KeptId) return;
+            // Found before a lot of people were added: tonight's look will do better.
+            if (_people.Count(p => !layout.Places.ContainsKey(p.Id)) >= LayoutImprover.ManyAdded) return;
+            if (await JS.InvokeAsync<string?>("localStorage.getItem", LayoutOfferStorageKey) == layout.Id.ToString()) return;
+
+            var dialog = await DialogService.ShowAsync<BetterLayoutDialog>(null, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+            var answer = await dialog.Result;
+            await JS.InvokeVoidAsync("localStorage.setItem", LayoutOfferStorageKey, layout.Id.ToString());
+            if (answer?.Data is not true) return;
+            await JS.InvokeVoidAsync("localStorage.setItem", KeptLayoutStorageKey, layout.Id.ToString());
+            LayoutSelector.UseKept(layout);
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+        finally { _offeringLayout = false; }
+    }
 
     // Saves focus to DB (if authenticated) and localStorage.
     private async Task PersistFocusAsync(Guid? personId)
@@ -629,7 +784,7 @@ else
             // No DB focus yet (e.g. registered but not yet linked) — never fall back to
             // the shared localStorage key here; it may hold a completely different
             // account's last-viewed person. Fall straight through to the generic default.
-            return _people.FirstOrDefault();
+            return StartingPoint();
         }
 
         try
@@ -682,6 +837,7 @@ else
 
         _people = result.Data!;
         _couples = CoupleHelper.Derive(_people);
+        await LoadStoryMarksAsync();
 
         _focusPerson = _focusPerson != null
             ? _people.FirstOrDefault(p => p.Id == _focusPerson.Id) ?? _people.FirstOrDefault()

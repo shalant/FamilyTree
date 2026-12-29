@@ -27,3 +27,24 @@ public class E2eIsolatedCollection : ICollectionFixture<E2eAppFixture>;
 // The production registration mode (InviteOnly); see InviteOnlyAppFixture.
 [CollectionDefinition("E2E-InviteOnly")]
 public class E2eInviteOnlyCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Its own app process, because its five sign-ins are all that /auth/do-login allows.
+[CollectionDefinition("E2E-Placement")]
+public class E2ePlacementCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Writing and reading stories: one sign-in per test, kept off the full collections above.
+[CollectionDefinition("E2E-Stories")]
+public class E2eStoriesCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// A process of its own, for its sign-in.
+[CollectionDefinition("E2E-Photos")]
+public class E2ePhotosCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Slows the connection down, so it has a process to itself.
+[CollectionDefinition("E2E-Typing")]
+public class E2eTypingCollection : ICollectionFixture<InviteOnlyAppFixture>;
+
+// Its sign-in would be the shared app's sixth in 15 minutes, one more than the site allows
+// (found in CI, 2026-12-27: the next test never got past the sign-in page).
+[CollectionDefinition("E2E-Layouts")]
+public class E2eLayoutsCollection : ICollectionFixture<E2eAppFixture>;

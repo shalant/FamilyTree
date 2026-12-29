@@ -16,99 +16,59 @@
 
 <PageTitle>Stories — ArborKin</PageTitle>
 
-<MudPaper Elevation="0" Class="pa-4 ft-stories-page" Style="background:var(--ft-surface);">
-    <MudStack Row="true" AlignItems="AlignItems.Center"
-              Justify="Justify.SpaceBetween" Class="mb-4 ft-page-toolbar">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudText Typo="Typo.h5"
-                     Style="font-style:italic; font-family:Georgia,serif;
-                color:var(--ft-green-800);">
-                Family stories
-            </MudText>
-            @if (!_loading && _stories.Any())
-            {
-                <MudChip T="string" Size="Size.Small"
-                         Style="background:var(--ft-green-50); color:var(--ft-green-700);">
-                    @_stories.Count total
-                </MudChip>
-            }
-        </MudStack>
-
-        @* With no stories the page's one action is in the empty card below; a second identical
-           button up here read as a duplicate (UX/UI review #8, 2026-11-17). *@
-        @if (_loading || _stories.Any())
+@* The page is the hill (mock-up look 17), then a plain list: one row a story, no cards. *@
+<div class="ft-form-page ft-form-page--hill">
+    <PageHill Title="Family stories" Subtitle="@Summary" Leaves="SubjectLeaves()">
+        @* With no stories the page's one action is below the hill; a second identical button up
+           here read as a duplicate (UX/UI review #8, 2026-11-17). *@
+        @if (_stories.Count > 0)
         {
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.AddCircleOutline"
-                       OnClick="AddStory">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3"
+                       StartIcon="@Icons.Material.Outlined.AddCircleOutline" OnClick="AddStory">
                 Add story
             </MudButton>
         }
-    </MudStack>
+    </PageHill>
 
-    @if (_loading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Success" Class="mb-4" />
-    }
-    else if (!_stories.Any())
-    {
-        <div class="ft-stories-empty"
-             style="max-width:460px; margin:48px auto 0; padding:32px 28px; text-align:center;
-                    background:var(--ft-surface-card); border:0.5px solid var(--ft-line-border);
-                    border-radius:var(--ft-radius-card);">
-            <MudIcon Icon="@Icons.Material.Outlined.AutoStories"
-                     Style="font-size:40px; color:var(--ft-green-600);" />
-            <div style="font-size:20px; font-style:italic; font-family:var(--ft-font-display);
-                        color:var(--ft-green-800); margin:12px 0 6px;">
-                No stories yet
+    <div class="ft-hill-column ft-stories-page">
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Success" />
+        }
+        else if (_stories.Count == 0)
+        {
+            <div class="ft-stories-empty">
+                <h2 class="ft-form-heading">No stories yet</h2>
+                <p>A story can be a memory, a saying, or how two people met. Start with someone you remember well.</p>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.AddCircleOutline" OnClick="AddStory">
+                    Write the first story
+                </MudButton>
             </div>
-            <div style="font-size:15px; color:var(--ft-gray-600); line-height:1.6;">
-                A story can be a memory, a saying, or how two people met.
-                Start with someone you remember well.
-            </div>
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.AddCircleOutline"
-                       Class="mt-5"
-                       OnClick="AddStory">
-                Write the first story
-            </MudButton>
-        </div>
-    }
-    else
-    {
-        <MudStack Spacing="3">
-            @foreach (var story in _stories)
-            {
-                <MudPaper Elevation="0" Class="pa-4"
-                          Style="background:var(--ft-surface-card); border-radius:var(--ft-radius-card);
-                    border:0.5px solid var(--ft-line-border);">
-                    <div style="font-size:15px; font-weight:600; color:var(--ft-text-primary);">
-                        @story.Title
-                    </div>
-                    <div style="font-size:12px; color:var(--ft-gray-400); margin:4px 0 10px;">
-                        About
-                        @if (story.PersonId is { } pid && _peopleById.TryGetValue(pid, out var p))
-                        {
-                            <a style="color:var(--ft-green-600); cursor:pointer; text-decoration:none;"
-                               @onclick="@(() => Nav.NavigateTo($"/?view={pid}"))">@p.FullName</a>
-                        }
-                        else
-                        {
-                            <span>@(story.UnlinkedPersonName ?? "someone not yet in the tree")</span>
-                        }
-                        · by @(story.AuthorDisplayName ?? story.AuthorName ?? "Unknown")
-                        · @story.CreatedAt.ToLocalTime().ToString("d MMM yyyy")
-                    </div>
-                    <p style="font-size:14px; color:var(--ft-gray-600); line-height:1.6; margin:0; white-space:pre-wrap;">
-                        @story.Body
-                    </p>
-                </MudPaper>
-            }
-        </MudStack>
-    }
-</MudPaper>
+        }
+        else
+        {
+            <ul class="ft-story-list">
+                @foreach (var story in _stories)
+                {
+                    var about = StoryWords.About(story, _peopleById);
+                    <li @key="story.Id">
+                        @* The whole row is the link; the people in it are links on the story's own page. *@
+                        <a class="ft-story-row" href="/stories/@story.Id">
+                            <span class="ft-story-row__leaf ft-pagehill__leaf--@Tone(story)" aria-hidden="true">@Initials(story)</span>
+                            <span class="ft-story-row__words">
+                                <span class="ft-story-row__title">@story.Title</span>
+                                <span class="ft-story-row__start">@story.Body</span>
+                                <span class="ft-story-meta">About @about, by @StoryWords.By(story)</span>
+                            </span>
+                            <span class="ft-story-row__date">@story.CreatedAt.ToLocalTime().ToString("d MMM yyyy")</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>
 
 @code {
     private List<StoryDto> _stories = [];
@@ -136,6 +96,29 @@
         _loading = false;
     }
 
+    private static readonly string[] Tones = ["gold", "sage", "orange", "teal", "clay"];
+
+    private string? Summary => _loading || _stories.Count == 0 ? null
+        : _stories.Count == 1 ? "1 story" : $"{_stories.Count} stories";
+
+    // One colour for each person, the same in the list and on the hill.
+    private static string Tone(StoryDto story) =>
+        Tones[(story.PersonId?.ToByteArray().Sum(b => b) ?? story.UnlinkedPersonName?.Sum(c => c) ?? 0) % Tones.Length];
+
+    private string Initials(StoryDto story)
+    {
+        var person = StoryWords.People(story, _peopleById).FirstOrDefault();
+        var name = person is null ? story.UnlinkedPersonName ?? "" : $"{person.FirstName} {person.LastName}";
+        return string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpper(w[0])));
+    }
+
+    // A leaf on the hill for each of the first people the stories are about.
+    private List<PageHill.Leaf> SubjectLeaves() => _stories
+        .DistinctBy(s => s.PersonId?.ToString() ?? s.UnlinkedPersonName)
+        .Take(7)
+        .Select((s, i) => new PageHill.Leaf(.42 + i * .05, Tone(s), Initials(s), "ft-pagehill__leaf--small"))
+        .ToList();
+
     private async Task AddStory()
     {
         var parameters = new DialogParameters<StoryFormDialog>
@@ -148,11 +131,10 @@
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         var result = await dialog.Result;
 
-        if (result is { Canceled: false })
+        if (result is { Canceled: false, Data: StoryDto added })
         {
             Toast.Success("Story added");
-            var refreshed = await StoryService.GetAllApprovedAsync();
-            if (refreshed.Success) _stories = refreshed.Data!;
+            Nav.NavigateTo($"/stories/{added.Id}");
         }
     }
 }

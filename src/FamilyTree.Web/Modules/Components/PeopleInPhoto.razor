@@ -1,0 +1,25 @@
+@using FamilyTree.Shared.DTOs.Person
+
+@* Who is in a photo: type a name, get a chip. Changes Selected in place. *@
+<div class="ft-field-label">Who is in it?</div>
+<div>
+    @foreach (var person in People.Where(p => Selected.Contains(p.Id)))
+    {
+        <PersonChip @key="person.Id" Person="person" OnRemove="@(() => Change(person.Id, false))" />
+    }
+</div>
+<PersonPicker Label="Who is in it?" People="People.Where(p => !Selected.Contains(p.Id))"
+              OnPicked="@(p => Change(p.Id, true))" />
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PersonDto> People { get; set; } = [];
+    [Parameter, EditorRequired] public HashSet<Guid> Selected { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private Task Change(Guid id, bool add)
+    {
+        if (add) Selected.Add(id);
+        else Selected.Remove(id);
+        return OnChanged.InvokeAsync();
+    }
+}

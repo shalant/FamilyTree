@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FamilyTree.Core.Data;
 using FamilyTree.Core.Models;
 using FamilyTree.Shared;
@@ -257,11 +258,19 @@ public class AuthService(
             if (user is null)
                 return ServiceResponse.Fail("User not found.");
 
+            // Just placed: their tree opens on them, not on the relative they named while waiting.
+            if (user.PersonId is null && personId.HasValue) user.FocusPersonId = personId;
             user.PersonId = personId;
             var result = await userManager.UpdateAsync(user);
-            return result.Succeeded
-                ? ServiceResponse.Ok()
-                : ServiceResponse.Fail(result.Errors.First().Description);
+            if (!result.Succeeded) return ServiceResponse.Fail(result.Errors.First().Description);
+
+            if (personId.HasValue)
+            {
+                await using var ctx = await dbFactory.CreateDbContextAsync();
+                await PlacementService.ResolveForLinkedUserAsync(ctx, userId);
+                await ctx.SaveChangesAsync();
+            }
+            return ServiceResponse.Ok();
         }
         catch (Exception ex)
         {
@@ -273,7 +282,7 @@ public class AuthService(
     public async Task<ServiceResponse<Guid>> CreateInviteAsync(string email, Guid? personId = null)
     {
         if (!currentUser.IsSuperUser) return ServiceResponse<Guid>.Fail(SuperUserOnly);
-        return await CreateInviteCoreAsync(email, familyId: null, personId: personId);
+        return await CreateInviteCoreAsync(email, familyId: null, personId: personId, inviterId: currentUser.UserId);
     }
 
     public async Task<ServiceResponse> SendInviteEmailAsync(Guid inviteId, string baseUrl)
@@ -328,7 +337,7 @@ public class AuthService(
         CreateInviteCoreAsync(email, familyId, reuseOpenInvite: true);
 
     private async Task<ServiceResponse<Guid>> CreateInviteCoreAsync(
-        string email, Guid? familyId, bool reuseOpenInvite = false, Guid? personId = null)
+        string email, Guid? familyId, bool reuseOpenInvite = false, Guid? personId = null, Guid? inviterId = null)
     {
         try
         {
@@ -379,6 +388,8 @@ public class AuthService(
                 FamilyId    = inviteFamilyId,
                 RoleToGrant = "Member",
                 PersonId    = personId,
+                // Only an account that exists: the dev sign-in bypass has none, and the column is a key.
+                CreatedBy   = await ctx.Users.AnyAsync(u => u.Id == inviterId) ? inviterId : null,
                 Token       = token,
                 ExpiresAt   = DateTime.UtcNow.AddDays(ttlDays),
                 CreatedAt   = DateTime.UtcNow,
@@ -479,6 +490,37 @@ public class AuthService(
         {
             logger.LogError(ex, "GetInvitedPersonNameAsync failed for inviteId {InviteId}", inviteId);
             return ServiceResponse<InvitedPersonName?>.Fail("Failed to read the invite.");
+        }
+    }
+
+    public async Task<ServiceResponse<InviteWelcome?>> GetInviteWelcomeAsync(Guid inviteId)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync();
+            var invite = await ctx.UserInvites.FirstOrDefaultAsync(i =>
+                i.Id == inviteId
+                && i.AcceptedAt == null
+                && i.CancelledAt == null
+                && i.ExpiresAt > DateTime.UtcNow);
+            if (invite?.CreatedBy is not { } inviterId)
+                return ServiceResponse<InviteWelcome?>.Ok(null);
+
+            var inviter = await ctx.Users.Where(u => u.Id == inviterId).Select(u => u.DisplayName).FirstOrDefaultAsync();
+            var inviterFirst = inviter?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (inviterFirst is null)
+                return ServiceResponse<InviteWelcome?>.Ok(null);
+            // Some accounts have an address for a name; never greet anyone with one.
+            if (inviterFirst.Contains('@')) inviterFirst = "Your family";
+
+            var invited = await GetInvitedPersonNameAsync(inviteId);
+            var people = await ctx.People.CountAsync(p => p.FamilyId == invite.FamilyId && p.DeletedAt == null);
+            return ServiceResponse<InviteWelcome?>.Ok(new InviteWelcome(invited.Data?.FirstName, inviterFirst, people));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "GetInviteWelcomeAsync failed for inviteId {InviteId}", inviteId);
+            return ServiceResponse<InviteWelcome?>.Fail("Failed to read the invite.");
         }
     }
 
@@ -785,6 +827,11 @@ public class AuthService(
                 if (existingPerson is null)
                     return ServiceResponse<Guid?>.Fail("Selected person not found.");
 
+                // The link lets the account edit that record, so nobody claims someone who has died.
+                if (new FamilyTree.Shared.DTOs.Person.PersonDto { BirthDate = existingPerson.BirthDate, DeathDate = existingPerson.DeathDate, HasDied = existingPerson.HasDied }.IsDeceased)
+                    return ServiceResponse<Guid?>.Fail(
+                        $"{existingPerson.FirstName} {existingPerson.LastName} is recorded as having died.");
+
                 // IX_AspNetUsers_PersonId is a unique index — one Person can only ever be
                 // claimed by one account. Check before writing so a taken person surfaces a
                 // clear message instead of a raw DbUpdateException bubbling out of
@@ -797,11 +844,11 @@ public class AuthService(
                     return ServiceResponse<Guid?>.Fail(
                         $"{existingPerson.FirstName} {existingPerson.LastName} is already linked to another account.");
 
-                user.PersonId = personId.Value;
-                var result = await userManager.UpdateAsync(user);
-                return result.Succeeded
-                    ? ServiceResponse<Guid?>.Ok(personId.Value)
-                    : ServiceResponse<Guid?>.Fail(result.Errors.First().Description);
+                await LinkAccountAsync(ctx, user, personId.Value);
+                Audit(ctx, "Update", "User", userId, userId, newValue: JsonSerializer.Serialize(new Dictionary<string, string>
+                    { ["Account linked to"] = $"{existingPerson.FirstName} {existingPerson.LastName}".Trim() }));
+                await ctx.SaveChangesAsync();
+                return ServiceResponse<Guid?>.Ok(personId.Value);
             }
 
             if (!connectedPersonId.HasValue || string.IsNullOrWhiteSpace(relationshipType))
@@ -814,6 +861,8 @@ public class AuthService(
 
             if (!IsValidRelationshipToken(relationshipType))
                 return ServiceResponse<Guid?>.Fail($"Invalid relationship type: {relationshipType}");
+            if (await AlreadyMarriedAsync(ctx, connectedPerson, relationshipType) is { } taken)
+                return ServiceResponse<Guid?>.Fail(taken);
 
             var newPerson = new Person
             {
@@ -825,13 +874,9 @@ public class AuthService(
                 CreatedBy = userId,
             };
 
+            // The person, the link to them and the account are saved together, so a failure
+            // can't leave someone on the tree with no link.
             ctx.People.Add(newPerson);
-            await ctx.SaveChangesAsync();
-
-            user.PersonId = newPerson.Id;
-            var updateResult = await userManager.UpdateAsync(user);
-            if (!updateResult.Succeeded)
-                return ServiceResponse<Guid?>.Fail(updateResult.Errors.First().Description);
 
             var (personAId, personBId, finalType) =
                 ResolveRelationshipDirection(newPerson.Id, connectedPersonId.Value, relationshipType);
@@ -845,7 +890,9 @@ public class AuthService(
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = userId,
             });
-            await ctx.SaveChangesAsync();
+            await LinkAccountAsync(ctx, user, newPerson.Id);
+            await SaveNewPersonAsync(ctx, newPerson.Id, userId);
+            TellOwnerAdded(newPerson, connectedPerson, relationshipType, "signed up and was added");
 
             return ServiceResponse<Guid?>.Ok(newPerson.Id);
         }
@@ -898,6 +945,8 @@ public class AuthService(
 
             if (!IsValidRelationshipToken(relationshipType))
                 return ServiceResponse<Guid>.Fail($"Invalid relationship type: {relationshipType}");
+            if (await AlreadyMarriedAsync(ctx, connectedPerson, relationshipType) is { } taken)
+                return ServiceResponse<Guid>.Fail(taken);
 
             var newPerson = new Person
             {
@@ -910,7 +959,6 @@ public class AuthService(
             };
 
             ctx.People.Add(newPerson);
-            await ctx.SaveChangesAsync();
 
             var (personAId, personBId, finalType) =
                 ResolveRelationshipDirection(newPerson.Id, connectedPersonId, relationshipType);
@@ -924,7 +972,8 @@ public class AuthService(
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = createdByUserId,
             });
-            await ctx.SaveChangesAsync();
+            await SaveNewPersonAsync(ctx, newPerson.Id, createdByUserId);
+            TellOwnerAdded(newPerson, connectedPerson, relationshipType, "was added by someone signing up,");
 
             return ServiceResponse<Guid>.Ok(newPerson.Id);
         }
@@ -933,6 +982,64 @@ public class AuthService(
             logger.LogError(ex, "CreateUnlinkedPersonAsync failed");
             return ServiceResponse<Guid>.Fail("Failed to create unlinked person.");
         }
+    }
+
+    // Changes the account through the caller's context, so it is saved with everything else.
+    // The caller saves.
+    private static async Task LinkAccountAsync(AppDbContext ctx, AppUser user, Guid personId)
+    {
+        var account = await ctx.Users.FirstAsync(u => u.Id == user.Id);
+        account.PersonId = personId;
+        // UserManager keeps its own copy of the account; a later save from it must not undo the link.
+        user.PersonId = personId;
+        await PlacementService.ResolveForLinkedUserAsync(ctx, user.Id);
+    }
+
+    private static async Task SaveNewPersonAsync(AppDbContext ctx, Guid personId, Guid userId)
+    {
+        var (oldValue, newValue) = await AuditChanges.CaptureAsync(ctx);
+        Audit(ctx, "Create", "Person", personId, userId, oldValue, newValue);
+        await ctx.SaveChangesAsync();
+    }
+
+    private static void Audit(AppDbContext ctx, string action, string entityType, Guid entityId, Guid userId,
+        string? oldValue = null, string? newValue = null) =>
+        ctx.AuditLogs.Add(new AuditLog
+        {
+            Action = action,
+            EntityType = entityType,
+            EntityId = entityId,
+            UserId = userId,
+            OldValue = oldValue,
+            NewValue = newValue,
+            Timestamp = DateTime.UtcNow,
+        });
+
+    // One current marriage at a time, as PersonService and RelationshipService keep. Checked before
+    // anyone is created. Until 2026-12-24 sign-up skipped it and could give someone a second spouse.
+    private static async Task<string?> AlreadyMarriedAsync(AppDbContext ctx, Person connected, string relationshipType)
+    {
+        if (relationshipType != "Spouse") return null;
+        var married = await ctx.Relationships.AnyAsync(r => r.Type == RelationshipType.Spouse && !r.IsEnded && r.EndDate == null &&
+            (r.PersonAId == connected.Id || r.PersonBId == connected.Id));
+        return married
+            ? $"{connected.FirstName} {connected.LastName} is already recorded as married. Choose \"Another relative, or not sure\" and say how you fit in."
+            : null;
+    }
+
+    // Close family joins the tree without waiting (decided 2026-12-24), so the owner hears about it.
+    private void TellOwnerAdded(Person added, Person connected, string relationshipType, string how)
+    {
+        var link = relationshipType switch
+        {
+            "ParentOfConnected" => "a parent",
+            "ChildOfConnected" => "a child",
+            "Spouse" => "the spouse",
+            _ => "a sibling",
+        };
+        _ = OwnerMail.SendAsync(emailSender, config, logger, $"ArborKin: {added.FirstName} {added.LastName} was added to the tree",
+            $"{added.FirstName} {added.LastName} {how} as {link} of {connected.FirstName} {connected.LastName}. " +
+            "If that's wrong, change it on their edit page.");
     }
 
     private static Task<Guid?> UserFamilyIdAsync(AppDbContext ctx, Guid userId) =>

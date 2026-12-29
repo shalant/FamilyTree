@@ -42,7 +42,9 @@ public class AdminUserService(
                 PersonId = u.PersonId,
                 CreatedAt = u.CreatedAt,
                 Devices = devices[u.Id].OrderByDescending(d => d.LastSeenAt)
-                    .Select(d => new AdminUserDeviceDto(d.Device, d.FirstSeenAt, d.LastSeenAt)).ToList(),
+                    .Select(d => d.IpSeenAt >= DateTime.UtcNow - UserDevice.KeepAddressFor
+                        ? new AdminUserDeviceDto(d.Device, d.FirstSeenAt, d.LastSeenAt, d.IpAddress, d.Location)
+                        : new AdminUserDeviceDto(d.Device, d.FirstSeenAt, d.LastSeenAt)).ToList(),
             }).ToList();
 
             return ServiceResponse<List<AdminUserDto>>.Ok(dtos);
@@ -130,7 +132,10 @@ public class AdminUserService(
                 FirstName = p.FirstName,
                 LastName = p.LastName,
                 BirthDate = p.BirthDate,
+                BirthDatePrecision = p.BirthDatePrecision,
                 DeathDate = p.DeathDate,
+                DeathDatePrecision = p.DeathDatePrecision,
+                HasDied = p.HasDied,
                 Gender = p.Gender,
                 BiographyNotes = p.BiographyNotes,
                 ProfilePhotoUrl = MediaPaths.ToAppPath(p.ProfilePhotoUrl),

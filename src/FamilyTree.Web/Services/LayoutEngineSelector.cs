@@ -24,8 +24,10 @@ public sealed class LayoutEngineSelector
     public const string LegacyKey = "Legacy";
     public const string TimelineKey = "Timeline";
     public const string BestKey = "TimelineBest";
+    public const string KeptKey = "Kept";
 
     private readonly ICurrentUserService _currentUser;
+    private readonly TimelineLayoutEngine _timeline;
 
     public LayoutEngineSelector(
         FamilyTreeLayoutEngine legacy,
@@ -34,7 +36,7 @@ public sealed class LayoutEngineSelector
         IConfiguration configuration,
         ICurrentUserService currentUser)
     {
-        _currentUser = currentUser;
+        (_currentUser, _timeline) = (currentUser, timeline);
         All =
         [
             new(LegacyKey, "Current layout", legacy, SuperUserOnly: false),
@@ -49,9 +51,24 @@ public sealed class LayoutEngineSelector
     public LayoutEngineOption Default { get; }
     public LayoutEngineOption Current { get; private set; }
 
+    /// <summary>The better drawing this viewer said yes to (<see cref="LayoutImprover"/>), and the
+    /// option that draws it. Anyone may switch back to the site default.</summary>
+    public Guid? KeptId { get; private set; }
+    private LayoutEngineOption? _kept;
+
+    public void UseKept(SavedLayoutDto layout)
+    {
+        KeptId = layout.Id;
+        var engine = new KeptLayoutEngine(_timeline, new TimelineLayoutEngine.Kept(layout.Id.ToString("N"), layout.Places));
+        Current = _kept = new(KeptKey, $"Improved {layout.CreatedAt:d MMM}", engine, SuperUserOnly: false);
+        Changed?.Invoke();
+    }
+
     /// <summary>The engines this viewer may pick: the site default, plus any open to them.</summary>
     public IReadOnlyList<LayoutEngineOption> Available =>
-        All.Where(o => o == Default || !o.SuperUserOnly || _currentUser.IsSuperUser).ToList();
+        [.. All.Where(o => o == Default || (_currentUser.IsSuperUser || !o.SuperUserOnly)), .. _kept is null ? [] : new[] { _kept }];
+
+    public bool IsSuperUser => _currentUser.IsSuperUser;
 
     public event Action? Changed;
 
@@ -72,7 +89,15 @@ public sealed class LayoutEngineSelector
     }
 
     private LayoutEngineOption? Find(string? key) =>
-        All.FirstOrDefault(o => string.Equals(o.Key, key, StringComparison.OrdinalIgnoreCase));
+        (_kept is null ? All : [.. All, _kept]).FirstOrDefault(o => string.Equals(o.Key, key, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Draws the tree as the background search left it, with anyone added since fitted in.</summary>
+public sealed class KeptLayoutEngine(TimelineLayoutEngine engine, TimelineLayoutEngine.Kept kept) : IFamilyTreeLayoutEngine
+{
+    public FamilyTreeLayout ComputeLayout(
+        List<PersonDto> people, List<CoupleDto> couples, Guid? focusPersonId, Guid? anchorPersonId = null) =>
+        engine.ComputeKept(people, couples, focusPersonId, anchorPersonId, kept);
 }
 
 /// <summary>The <see cref="IFamilyTreeLayoutEngine"/> the canvas and SVG export get: forwards
@@ -84,5 +109,19 @@ public sealed class SelectedLayoutEngine(LayoutEngineSelector selector) : IFamil
         List<CoupleDto> couples,
         Guid? focusPersonId,
         Guid? anchorPersonId = null) =>
-        selector.Current.Engine.ComputeLayout(people, couples, focusPersonId, anchorPersonId);
+        LayoutGate.Run(selector.Current.Engine, people, couples, focusPersonId, anchorPersonId);
+}
+
+/// <summary>One layout at a time, across everyone. A remembered arrangement takes milliseconds, and
+/// whoever arrives while one is being searched for gets that result instead of searching again.</summary>
+internal static class LayoutGate
+{
+    private static readonly Lock Turn = new();
+
+    public static FamilyTreeLayout Run(
+        IFamilyTreeLayoutEngine engine, List<PersonDto> people, List<CoupleDto> couples,
+        Guid? focusPersonId, Guid? anchorPersonId)
+    {
+        lock (Turn) return engine.ComputeLayout(people, couples, focusPersonId, anchorPersonId);
+    }
 }

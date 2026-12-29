@@ -100,6 +100,40 @@ public class MediumService(
         }
     }
 
+    public async Task<ServiceResponse<PhotoPage>> GetPhotosAsync(PhotoQuery query, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            var photos = VisibleMedia(ctx).AsNoTracking().Where(m => m.Type == "photo");
+
+            if (query.PersonId is { } personId)
+                photos = photos.Where(m => ctx.MediaPeople.Any(t => t.MediumId == m.Id && t.PersonId == personId));
+            if (query.WithoutCaption)
+                photos = photos.Where(m => m.Caption == null || m.Caption == "");
+
+            var words = (query.Search ?? "").ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var word in words.Take(5))
+                photos = photos.Where(m => (m.Caption != null && m.Caption.ToLower().Contains(word))
+                    || ctx.MediaPeople.Any(t => t.MediumId == m.Id && ctx.People.Any(p => p.Id == t.PersonId
+                        && (p.FirstName.ToLower().Contains(word) || p.LastName.ToLower().Contains(word)))));
+
+            var total = await photos.CountAsync(ct);
+            var ordered = query.OldestFirst
+                ? photos.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+                : photos.OrderByDescending(m => m.CreatedAt).ThenBy(m => m.Id);
+            var page = await ordered.Skip(Math.Max(0, query.Skip)).Take(Math.Clamp(query.Take, 1, 200)).ToListAsync(ct);
+
+            var tags = await LoadTagsAsync(ctx, page.Select(m => m.Id).ToList(), ct);
+            return ServiceResponse<PhotoPage>.Ok(new PhotoPage(page.Select(m => MapToDto(m, TagsOf(tags, m))).ToList(), total));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error loading a page of photos");
+            return ServiceResponse<PhotoPage>.Fail("An error occurred loading the photos.");
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  GET BY PERSON ID
     // ─────────────────────────────────────────────────────────────
@@ -280,7 +314,11 @@ public class MediumService(
             if (!CanDelete(medium))
                 return ServiceResponse.Fail("Only the person who added this, or an admin, can delete it.");
 
-            _ = await blobStorage.DeleteAsync(medium.Url, ct);
+            foreach (var url in new[] { medium.Url, medium.OriginalUrl }.OfType<string>())
+            {
+                _ = await blobStorage.DeleteAsync(url, ct);
+                await DeleteThumbnailAsync(url, ct);
+            }
 
             // A profile photo that no longer exists must not stay on anyone. Done here
             // because a Member can't call PersonService.UpdateAsync to clear it.
@@ -299,6 +337,165 @@ public class MediumService(
             return ServiceResponse.Fail(
                 "An error occurred deleting this media.");
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  EDIT AND REVERT
+    // ─────────────────────────────────────────────────────────────
+    // Same people as may delete it, since it changes what everyone sees. The upload is never
+    // overwritten: the first edit remembers it in OriginalUrl, and each edit is a new file (so
+    // no browser shows a stale copy).
+    public async Task<ServiceResponse<MediumDto>> EditAsync(Guid id, PhotoEdit edit, CancellationToken ct = default)
+    {
+        try
+        {
+            if (edit.ChangesNothing || !IsUsable(edit))
+                return ServiceResponse<MediumDto>.Fail("There is no change to save.");
+
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            var medium = await VisibleMedia(ctx).FirstOrDefaultAsync(m => m.Id == id, ct);
+            if (medium is null)
+                return ServiceResponse<MediumDto>.Fail($"Medium {id} not found.");
+            if (!CanDelete(medium))
+                return ServiceResponse<MediumDto>.Fail("Only the person who added this, or an admin, can edit it.");
+
+            using var source = new MemoryStream();
+            await using (var stored = await blobStorage.DownloadAsync(medium.Url, ct))
+                await stored.CopyToAsync(source, ct);
+            source.Position = 0;
+
+            // Checked against the bytes before decoding, as on upload.
+            IImageFormat? format = null;
+            try { format = await Image.DetectFormatAsync(source, ct); }
+            catch (UnknownImageFormatException) { }
+            if (format is null || !DecodableFormats.Contains(format))
+                return ServiceResponse<MediumDto>.Fail("This file can't be edited. Only JPEG, PNG, WebP and GIF photos can.");
+
+            source.Position = 0;
+            using var image = await Image.LoadAsync(source, ct);
+            Apply(image, edit);
+
+            using var output = new MemoryStream();
+            var encoder = format == JpegFormat.Instance
+                ? new JpegEncoder { Quality = 92 }
+                : image.Configuration.ImageFormatsManager.GetEncoder(format);
+            await image.SaveAsync(output, encoder, ct);
+            output.Position = 0;
+
+            var name = $"{medium.Type}-{Guid.NewGuid()}.{format.FileExtensions.First()}";
+            var url = await blobStorage.UploadAsync(output, name, format.DefaultMimeType, ct);
+            medium.OriginalUrl ??= medium.Url;
+            return await ReplaceFileAsync(ctx, medium, url, format.DefaultMimeType, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error editing medium {Id}", id);
+            return ServiceResponse<MediumDto>.Fail("An error occurred editing this photo.");
+        }
+    }
+
+    public async Task<ServiceResponse<MediumDto>> RevertAsync(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateDbContextAsync(ct);
+            var medium = await VisibleMedia(ctx).FirstOrDefaultAsync(m => m.Id == id, ct);
+            if (medium is null)
+                return ServiceResponse<MediumDto>.Fail($"Medium {id} not found.");
+            if (!CanDelete(medium))
+                return ServiceResponse<MediumDto>.Fail("Only the person who added this, or an admin, can edit it.");
+            if (medium.OriginalUrl is null)
+                return ServiceResponse<MediumDto>.Fail("This photo hasn't been edited.");
+
+            var original = medium.OriginalUrl;
+            medium.OriginalUrl = null;
+            // The extension is the one the upload was stored with.
+            var mime = Path.GetExtension(original).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                ".gif" => "image/gif",
+                _ => "image/jpeg",
+            };
+            return await ReplaceFileAsync(ctx, medium, original, mime, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error reverting medium {Id}", id);
+            return ServiceResponse<MediumDto>.Fail("An error occurred restoring this photo.");
+        }
+    }
+
+    // Points the photo, and anyone using it as their profile photo, at another file, then removes
+    // the file it replaced unless that is the upload.
+    private async Task<ServiceResponse<MediumDto>> ReplaceFileAsync(
+        AppDbContext ctx, Medium medium, string url, string mimeType, CancellationToken ct)
+    {
+        var previous = medium.Url;
+        foreach (var person in await ctx.People.Where(p => p.ProfilePhotoUrl == previous).ToListAsync(ct))
+        {
+            person.ProfilePhotoUrl = url;
+            person.UpdatedAt = DateTime.UtcNow;
+            person.UpdatedBy = currentUser.UserId;
+        }
+        medium.Url = url;
+        medium.MimeType = mimeType;
+        medium.UpdatedAt = DateTime.UtcNow;
+        medium.UpdatedBy = currentUser.UserId;
+        await ctx.SaveChangesAsync(ct);
+
+        if (previous != medium.OriginalUrl)
+        {
+            // The change is saved; a leftover file must not report it as failed.
+            try { _ = await blobStorage.DeleteAsync(previous, ct); }
+            catch (Exception ex) { logger.LogWarning(ex, "Couldn't delete a replaced photo file"); }
+            await DeleteThumbnailAsync(previous, ct);
+        }
+
+        _ = auditLog.LogAsync("Update", "Medium", medium.Id, userId: currentUser.UserId);
+
+        var tags = await LoadTagsAsync(ctx, new[] { medium.Id }, ct);
+        return ServiceResponse<MediumDto>.Ok(MapToDto(medium, TagsOf(tags, medium)));
+    }
+
+    // A leftover small copy does no harm, so failing to remove one is never reported as a failure.
+    private async Task DeleteThumbnailAsync(string url, CancellationToken ct)
+    {
+        if (Thumbnails.NameForUrl(url) is not { } name) return;
+        try { _ = await blobStorage.DeleteAsync(name, ct); }
+        catch (Exception ex) { logger.LogWarning(ex, "Couldn't delete a photo's small copy"); }
+    }
+
+    private static bool IsUsable(PhotoEdit e) =>
+        e.QuarterTurns is >= 0 and <= 3 &&
+        e.CropX >= 0 && e.CropY >= 0 && e.CropWidth > 0 && e.CropHeight > 0 &&
+        e.CropX + e.CropWidth <= 1.0001 && e.CropY + e.CropHeight <= 1.0001 &&
+        e.Brightness is >= 0.5 and <= 1.5 && e.Contrast is >= 0.5 and <= 1.5;
+
+    private static void Apply(Image image, PhotoEdit edit)
+    {
+        // A phone photo says which way up it is in its metadata; browsers obey it, so do that first.
+        image.Mutate(x => x.AutoOrient());
+        image.Mutate(x =>
+        {
+            if (edit.QuarterTurns > 0) x.Rotate((RotateMode)(edit.QuarterTurns * 90));
+            if (edit.Mirrored) x.Flip(FlipMode.Horizontal);
+        });
+        image.Mutate(x =>
+        {
+            if (edit.Crops)
+            {
+                var size = x.GetCurrentSize();
+                var left = Math.Clamp((int)Math.Round(edit.CropX * size.Width), 0, size.Width - 1);
+                var top = Math.Clamp((int)Math.Round(edit.CropY * size.Height), 0, size.Height - 1);
+                x.Crop(new Rectangle(left, top,
+                    Math.Clamp((int)Math.Round(edit.CropWidth * size.Width), 1, size.Width - left),
+                    Math.Clamp((int)Math.Round(edit.CropHeight * size.Height), 1, size.Height - top)));
+            }
+            if (edit.Brightness != 1) x.Brightness((float)edit.Brightness);
+            if (edit.Contrast != 1) x.Contrast((float)edit.Contrast);
+            if (edit.BlackAndWhite) x.Grayscale();
+        });
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -502,6 +699,7 @@ public class MediumService(
     private MediumDto MapToDto(Medium medium, List<Guid> personIds) => new()
     {
         CanDelete = CanDelete(medium),
+        IsEdited = medium.OriginalUrl is not null,
         Id = medium.Id,
         PersonId = medium.PersonId,
         PersonIds = personIds,

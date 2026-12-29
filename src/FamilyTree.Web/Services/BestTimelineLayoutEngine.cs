@@ -36,7 +36,7 @@ namespace FamilyTree.Web.Services;
 /// transition pairs against this engine (ADR 004 step 4). Known gaps are listed in
 /// docs/architecture-decisions/004-layout-engine-direction.md.
 /// </summary>
-// FROZEN: TimelineLayoutEngine as cut at v4 (git tag layout-v4), drawn by the picker's
+// FROZEN: TimelineLayoutEngine as cut at v5 (git tag layout-v5), drawn by the picker's
 // "Best so far" option. Never edit it by hand: it is replaced whole by
 // scripts/cut-layout-version.ps1 -Best. Shared code it calls (FamilyTreeLayoutEngine's connector
 // builder and records) is not frozen; change that only through new parameters, so this keeps
@@ -46,11 +46,11 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
     // The last version cut from this code (docs/Testing/layout-versions.md). Anything changed
     // since is unreleased; the picker shows this engine as "Newest". Set by
     // scripts/cut-layout-version.ps1, never by hand.
-    public const string Version = "v4";
+    public const string Version = "v5";
 
     // The day that version was cut, shown beside it in the picker so a screenshot says which
     // code drew it. Set by the same script.
-    public const string VersionDate = "18-dec-26";
+    public const string VersionDate = "25-dec-26";
 
     // Same values as FamilyTreeLayoutEngine, so the two can be compared like for like.
     private const int NodeSpacingX = 120;
@@ -69,10 +69,14 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int VerticalMargin = 10;    // extra clearance when deciding two blocks overlap in height
 
     private const int OrderingIterations = 6;
-    private const int SearchTries = 1500;  // drawings scored per family tree, at most
+    private const int SearchTries = 1500;  // drawings scored per starting order, at most
     private const double MinGain = 5;      // a change must make the drawing at least this much better
+    private const double ClearlyBetter = 50; // how much the second starting order must win by
     private const int RelaxIterations = 60;
     private const int PolishIterations = 150;
+
+    // How many arrangements this instance has had to search for; the rest it remembered.
+    internal int Searches { get; private set; }
 
     public FamilyTreeLayout ComputeLayout(
         List<PersonDto> people,
@@ -119,7 +123,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
                 : DefaultSize;
 
         var side = LineageSides(g, anchorPersonId);
-        var key = ArrangementKey(g, layer, years, side);
+        var key = ArrangementKey(g, layer, years);
 
         // Each family tree is solved on its own, then they sit side by side.
         var x = new double[g.N];
@@ -128,7 +132,8 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
         double? previousEnd = null;
         foreach (var comp in components)
         {
-            var local = PlaceComponent(g, comp, layer, years, y, size, side, $"{key}/{componentOf[comp[0]]}");
+            var local = PlaceComponent(g, comp, layer, years, y, side, $"{key}/{componentOf[comp[0]]}", out var searched);
+            if (searched) Searches++;
             var minX = comp.Min(i => local[i]);
             if (previousEnd is { } end)
                 dividers.Add(new ComponentDivider((end + cursor) / 2, 0, canvasHeight));
@@ -141,9 +146,18 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
         for (var i = 0; i < g.N; i++)
             nodeMap[g.People[i].Id] = new LayoutNode(g.People[i], (int)Math.Round(x[i]), y[i], depth[i], i == focus, size[i]);
 
-        var connectors = RouteChildBars(AttachCoupleLines(BuildConnectors(people, g.Couples, nodeMap, clearLabels: true), g.Couples, nodeMap), nodeMap.Values);
-        var drawn = connectors.SelectMany(LinesOf).ToList();
-        var siblingLinks = RouteSiblingLinks(g, nodeMap, drawn);
+        // Bars get their heights with everyone the same size, as in the drawing the search scored.
+        // With the real sizes, which depend on who is focused, a bar's usual place moved 5 and that
+        // could swap which of two bars went on top: on the live tree (2026-12-24) an arrangement
+        // scored with 2 crossings was drawn with 9.
+        var even = nodeMap.ToDictionary(kv => kv.Key, kv => kv.Value with { Size = Gen1Size });
+        var evenLines = RouteChildBars(Connect(even), even.Values);
+        var connectors = Connect(nodeMap).Select((f, u) => f.Span is { } span && evenLines[u].Span is { } bar
+            ? f with { Stem = f.Stem with { BotY = bar.Y }, Span = span with { Y = bar.Y } } : f).ToList();
+        var siblingLinks = RouteSiblingLinks(g, even, [.. evenLines.SelectMany(LinesOf)]);
+
+        List<FamilyUnit> Connect(Dictionary<Guid, LayoutNode> nodes) =>
+            AttachCoupleLines(BuildConnectors(people, g.Couples, nodes, clearLabels: true), g.Couples, nodes);
 
         var bandHeight = Math.Max((int)(PxPerYear * 10), 80);
         var bands = new List<GenerationBand>();
@@ -1000,7 +1014,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
 
     private sealed record Family(List<int> Parents, List<int> Children);
 
-    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] size, int[] side, string key)
+    private static double[] PlaceComponent(Graph g, List<int> comp, int[] layer, int[] years, int[] y, int[] side, string key, out bool searched)
     {
         var inComp = new HashSet<int>(comp);
 
@@ -1016,68 +1030,81 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
             .Select(gr => new Family(g.Parents[gr.First()], [.. gr]))
             .ToList();
 
-        // Heights depend on the sizes of the circles, and those on who is focused.
-        void Measure(int[] sizes)
+        // Everyone counts as the same size, so where people stand never depends on who is focused
+        // and the drawing the search scores is the one drawn. VerticalMargin has room for the
+        // focused person's larger circle.
+        var sizes = new int[g.N];
+        Array.Fill(sizes, Gen1Size);
+        foreach (var bl in blocks)
         {
-            foreach (var bl in blocks)
-            {
-                bl.Top = bl.Members.Min(m => y[m] - sizes[m] / 2.0) - VerticalMargin / 2.0;
-                bl.Bottom = bl.NodeBottom = bl.Members.Max(m => y[m] + sizes[m] / 2.0 + LabelHeight) + VerticalMargin / 2.0;
-            }
-            // A family's line runs from its parents straight down to just above the highest child
-            // (the connector builder's span sits 18 above the child's circle). The parents' block
-            // counts as reaching down that far when deciding which blocks overlap in height, so
-            // nobody from another family is packed into the path of that line.
-            foreach (var f in families)
-            {
-                var spanY = f.Children.Min(c => y[c] - sizes[c] / 2.0) - 18;
-                foreach (var b in f.Parents.Where(inComp.Contains).Select(p => blockOf[p]).Distinct())
-                    blocks[b].Bottom = Math.Max(blocks[b].Bottom, spanY);
-            }
+            bl.Top = bl.Members.Min(m => y[m] - sizes[m] / 2.0) - VerticalMargin / 2.0;
+            bl.Bottom = bl.NodeBottom = bl.Members.Max(m => y[m] + sizes[m] / 2.0 + LabelHeight) + VerticalMargin / 2.0;
         }
-
-        // The arrangement (who stands left of whom) is chosen with everyone the same size, so
-        // clicking someone never moves anyone past anyone else. It's also remembered: the canvas
-        // asks for the layout on every render, and the search takes far longer than the rest.
-        Dictionary<int, List<int>> rows;
-        if (Arrangements.TryGetValue(key, out var known))
+        // A family's line runs from its parents straight down to just above the highest child
+        // (the connector builder's span sits 18 above the child's circle). The parents' block
+        // counts as reaching down that far when deciding which blocks overlap in height, so
+        // nobody from another family is packed into the path of that line.
+        foreach (var f in families)
         {
-            rows = known.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+            var spanY = f.Children.Min(c => y[c] - sizes[c] / 2.0) - 18;
+            foreach (var b in f.Parents.Where(inComp.Contains).Select(p => blockOf[p]).Distinct())
+                blocks[b].Bottom = Math.Max(blocks[b].Bottom, spanY);
+        }
+        var solver = new XSolver(g, blocks, blockOf, families);
+
+        // The arrangement (who stands left of whom) is remembered: the canvas asks for the layout
+        // on every render, and the search takes far longer than the rest.
+        Dictionary<int, List<int>> rows;
+        searched = !Arrangements.TryGetValue(key, out var known);
+        if (!searched)
+        {
+            rows = known!.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
             for (var b = 0; b < blocks.Count; b++) blocks[b].Members = [.. known.Members[b]];
         }
         else
         {
-            var same = new int[g.N];
-            Array.Fill(same, Gen1Size);
-            Measure(same);
-            var searching = new XSolver(g, blocks, blockOf, families);
-            var judge = new DrawingJudge(g, comp, y, same);
-            rows = OrderLayers(g, comp, blocks, blockOf, years, side, r => judge.Cost(searching.Solve(r)));
+            var judge = new DrawingJudge(g, comp, y, sizes);
+            rows = OrderLayers(g, comp, blocks, blockOf, years, r => judge.Cost(solver.Solve(r)));
             if (Arrangements.Count >= ArrangementsKept) Arrangements.Clear();
             Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
         }
 
-        Measure(size);
-        var solver = new XSolver(g, blocks, blockOf, families);
-        return solver.Solve(rows, straighten: true);
+        // The finished positions are mirrored, not the rows: solving the mirrored rows gave a
+        // different drawing from the one that was scored.
+        var x = solver.Solve(rows, straighten: true);
+        return Mirrored(comp, rows, blocks, blockOf, side) ? [.. x.Select(v => -v)] : x;
     }
 
     private sealed record Arrangement(Dictionary<int, int[]> Rows, int[][] Members);
+
+    // The anchor's first parent's side goes on the left, as in the archived engine (Doug's
+    // mother's family left, his father's right). Worked out from the arrangement and not
+    // stored with it, so everyone signed in shares one search.
+    private static bool Mirrored(List<int> comp, Dictionary<int, List<int>> rows, List<Block> blocks, Dictionary<int, int> blockOf, int[] side)
+    {
+        double Pos(int m)
+        {
+            var bl = blocks[blockOf[m]];
+            var row = rows[bl.Layer];
+            return (row.IndexOf(blockOf[m]) + 0.5) / row.Count + (bl.Members.IndexOf(m) - (bl.Members.Count - 1) / 2.0) * 0.001;
+        }
+        return comp.Where(m => side[m] != 0).Sum(m => side[m] * (Pos(m) - 0.5)) < -1e-9;
+    }
 
     // Shared by every viewer (the engine is created per circuit). Holds positions in a list, no
     // names; emptied when full, since recomputing is only slow, never wrong.
     private const int ArrangementsKept = 200;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Arrangement> Arrangements = new();
 
-    // Everything the search reads, hashed: who is there (in canonical order), their layer, year,
-    // side and name width, and every link.
-    private static string ArrangementKey(Graph g, int[] layer, int[] years, int[] side)
+    // Everything the search reads, hashed: who is there (in canonical order), their layer, year
+    // and name width, and every link. Not who is focused or signed in: neither changes it.
+    private static string ArrangementKey(Graph g, int[] layer, int[] years)
     {
         var sb = new System.Text.StringBuilder();
         for (var i = 0; i < g.N; i++)
         {
             var p = g.People[i];
-            sb.Append(p.Id.ToString("N")).Append(' ').Append(layer[i]).Append(' ').Append(years[i]).Append(' ').Append(side[i])
+            sb.Append(p.Id.ToString("N")).Append(' ').Append(layer[i]).Append(' ').Append(years[i])
               .Append(' ').Append(p.FirstName.Length).Append(p.BirthDate is null ? 'u' : 'd');
             foreach (var list in new[] { g.Parents[i], g.Partners[i], g.Siblings[i] }) sb.Append('|').AppendJoin(',', list);
             sb.Append(';');
@@ -1117,7 +1144,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
     // sweeps down and up, turning couples so each partner faces their own parents, then try
     // small changes one at a time. `cost` scores the drawing each order would give; the
     // cheapest wins.
-    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, int[] side, Func<Dictionary<int, List<int>>, double> cost)
+    private static Dictionary<int, List<int>> OrderLayers(Graph g, List<int> comp, List<Block> blocks, Dictionary<int, int> blockOf, int[] years, Func<Dictionary<int, List<int>>, double> cost)
     {
         var inComp = new HashSet<int>(comp);
         var rows = blocks.Select(b => b.Layer).Distinct().ToDictionary(l => l, _ => new List<int>());
@@ -1338,7 +1365,7 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
         var best = Snapshot(double.MaxValue);
         var tries = SearchTries;
         // Different moves often land on the same arrangement, so each is drawn only once.
-        var seen = new HashSet<ulong>();
+        var scores = new Dictionary<ulong, double>();
         ulong Arrangement()
         {
             var hash = 14695981039346656037UL;
@@ -1352,9 +1379,12 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
         }
         bool Keep()
         {
-            if (!seen.Add(Arrangement())) return false;
-            tries--;
-            var score = cost(rows);
+            var arrangement = Arrangement();
+            if (!scores.TryGetValue(arrangement, out var score))
+            {
+                tries--;
+                scores[arrangement] = score = cost(rows);
+            }
             if (score >= best.Score - MinGain) return false;
             best = Snapshot(score);
             return true;
@@ -1365,9 +1395,11 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
             Reindex();
         }
 
+        var swept = new List<(double Score, Dictionary<int, List<int>> Rows, List<List<int>> Members)>();
         foreach (var gather in new[] { false, true })
         {
             gathering = gather;
+            best.Score = double.MaxValue;
             Load(start);
             GlueAll();
             Orient();
@@ -1384,10 +1416,11 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
                 GlueAll();
                 Keep();
             }
+            if (best.Score < double.MaxValue) swept.Add(best);
         }
         gathering = false;
 
-        // Then small changes to the best so far, each kept only if the drawing gets better:
+        // Then small changes to the best order from each start, each kept only if the drawing gets better:
         // turn a couple round, or move a block along its row. One move often needs the rows
         // below or above to follow, so each is tried as it is and with those re-sorted.
         bool Try(Action move, int layer)
@@ -1405,33 +1438,38 @@ public class BestTimelineLayoutEngine : IFamilyTreeLayoutEngine
             }
             return false;
         }
-        for (var improved = true; improved && tries > 0;)
+        void Improve()
         {
-            improved = false;
-            for (var b = 0; b < blocks.Count; b++)
+            for (var improved = true; improved && tries > 0;)
             {
-                var (block, layer) = (b, blocks[b].Layer);
-                if (blocks[b].Members.Count > 1) improved |= Try(() => blocks[block].Members.Reverse(), layer);
-                if (leader[b] >= 0 && best.Rows[layer].Contains(leader[b])) continue; // moves with its leader
-                for (var to = 0; to < best.Rows[layer].Count; to++)
+                improved = false;
+                for (var b = 0; b < blocks.Count; b++)
                 {
-                    if (best.Rows[layer].IndexOf(b) == to) continue;
-                    var target = to;
-                    improved |= Try(() => { rows[layer].Remove(block); rows[layer].Insert(target, block); }, layer);
+                    var (block, layer) = (b, blocks[b].Layer);
+                    if (blocks[b].Members.Count > 1) improved |= Try(() => blocks[block].Members.Reverse(), layer);
+                    if (leader[b] >= 0 && best.Rows[layer].Contains(leader[b])) continue; // moves with its leader
+                    for (var to = 0; to < best.Rows[layer].Count; to++)
+                    {
+                        if (best.Rows[layer].IndexOf(b) == to) continue;
+                        var target = to;
+                        improved |= Try(() => { rows[layer].Remove(block); rows[layer].Insert(target, block); }, layer);
+                    }
                 }
             }
         }
-        Load(best);
-
-        // The anchor's first parent's side goes on the left, as in the archived engine
-        // (Doug's mother's family left, his father's right). Mirroring keeps every crossing.
-        Reindex();
-        var lean = comp.Where(m => side[m] != 0).Sum(m => side[m] * (MPos(m) - 0.5));
-        if (lean < -1e-9)
+        // Both starts are improved, not just the better one: small changes can't always get from
+        // one to the other, and on the live tree (2026-12-24) the worse start ended up better. It
+        // has to win clearly, though: many trees have two arrangements about as good, and adding
+        // one child must not flip the tree from one to the other.
+        var chosen = Snapshot(double.MaxValue);
+        foreach (var from in swept.OrderBy(s => s.Score).ToList())
         {
-            foreach (var row in rows.Values) row.Reverse();
-            foreach (var bl in blocks) bl.Members.Reverse();
+            best = from;
+            tries = SearchTries;
+            Improve();
+            if (best.Score < chosen.Score - ClearlyBetter) chosen = best;
         }
+        Load(chosen);
         return rows;
     }
 

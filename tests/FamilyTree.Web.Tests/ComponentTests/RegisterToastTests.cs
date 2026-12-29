@@ -120,6 +120,9 @@ class FakeAuthService : IAuthService
     public InvitedPersonName? InvitedName { get; set; }
     public Task<ServiceResponse<InvitedPersonName?>> GetInvitedPersonNameAsync(Guid inviteId)
         => Task.FromResult(ServiceResponse<InvitedPersonName?>.Ok(InvitedName));
+    public InviteWelcome? Welcome { get; set; }
+    public Task<ServiceResponse<InviteWelcome?>> GetInviteWelcomeAsync(Guid inviteId)
+        => Task.FromResult(ServiceResponse<InviteWelcome?>.Ok(Welcome));
 
     public Task<ServiceResponse<Guid>> RegisterAsync(string firstName, string lastName, string email, string password, Guid? inviteId = null)
         => RegisteredUserId is { } id
@@ -152,8 +155,12 @@ class FakeAuthService : IAuthService
         => throw new NotImplementedException();
     public Task<ServiceResponse> CancelInviteAsync(Guid inviteId)
         => throw new NotImplementedException();
+    public Guid? SavedFocus { get; private set; }
     public Task<ServiceResponse> SaveFocusPersonAsync(Guid userId, Guid? personId)
-        => throw new NotImplementedException();
+    {
+        SavedFocus = personId;
+        return Task.FromResult(ServiceResponse.Ok());
+    }
     public Task<ServiceResponse<Guid?>> GetFocusPersonIdAsync(Guid userId)
         => throw new NotImplementedException();
     public Task<ServiceResponse> RequestPasswordResetAsync(string email, string? baseUrl = null)
@@ -167,7 +174,8 @@ class FakeAuthService : IAuthService
     public Task<ServiceResponse> DismissResetRequestAsync(Guid id)
         => throw new NotImplementedException();
     public Task<ServiceResponse<Guid?>> LinkUserToTreeAsync(Guid userId, Guid? personId, string? firstName, string? lastName, Guid? connectedPersonId = null, string? relationshipType = null)
-        => throw new NotImplementedException();
+        => LinkRefusal is { } why ? Task.FromResult(ServiceResponse<Guid?>.Fail(why)) : throw new NotImplementedException();
+    public string? LinkRefusal { get; set; }
     public Task<ServiceResponse<Guid>> CreateUnlinkedPersonAsync(string? firstName, string? lastName, Guid connectedPersonId, string relationshipType, Guid createdByUserId)
         => throw new NotImplementedException();
     // People who already have an account (LinkToTreeModal hides them from "Who are you?").
@@ -189,6 +197,9 @@ class FakeStoryServiceForRegister : IStoryService
 
     public Task<ServiceResponse<List<StoryDto>>> GetByPersonAsync(Guid personId, CancellationToken ct = default)
         => throw new NotImplementedException();
+    public Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
+        => Task.FromResult(ServiceResponse<List<Guid>>.Ok([]));
+    public Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default)

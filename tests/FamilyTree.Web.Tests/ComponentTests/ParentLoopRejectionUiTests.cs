@@ -1,6 +1,7 @@
 using Bunit;
 using FamilyTree.Core.Services;
 using FamilyTree.Shared;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Medium;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
@@ -111,6 +112,9 @@ class RejectingPersonService(PersonDto person, string failureMessage) : IPersonS
 // never gets that far.
 class UnusedRelationshipService : IRelationshipService
 {
+    public Task<ServiceResponse> SetMarriageDateAsync(Guid personId, Guid spouseId, KnownDate? married, CancellationToken ct = default)
+        => throw new NotImplementedException();
+
     public Task<ServiceResponse<List<RelationshipDto>>> GetAllAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<List<RelationshipDto>>> GetForPersonAsync(Guid personId, CancellationToken ct = default)
@@ -126,6 +130,9 @@ class UnusedRelationshipService : IRelationshipService
 // Edit mode asks for the person's photos; this person has none.
 class NoPhotosMediumService : IMediumService
 {
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.PhotoPage>> GetPhotosAsync(FamilyTree.Shared.DTOs.Medium.PhotoQuery query, CancellationToken ct = default) => throw new NotImplementedException();
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> EditAsync(Guid id, FamilyTree.Shared.DTOs.Medium.PhotoEdit edit, CancellationToken ct = default) => throw new NotImplementedException();
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> RevertAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<MediumDto>>> GetByPersonIdAsync(Guid personId, CancellationToken ct = default)
         => Task.FromResult(ServiceResponse<List<MediumDto>>.Ok([]));
 

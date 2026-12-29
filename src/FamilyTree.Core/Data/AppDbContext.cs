@@ -1,4 +1,5 @@
 ﻿using FamilyTree.Core.Models;
+using FamilyTree.Core.Services;
 using FamilyTree.Shared.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -23,7 +24,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<UserMessage> UserMessages => Set<UserMessage>();
     public DbSet<Story> Stories => Set<Story>();
+    public DbSet<StoryPerson> StoryPeople => Set<StoryPerson>();
+    public DbSet<PlacementRequest> PlacementRequests => Set<PlacementRequest>();
+    public DbSet<LifeEvent> LifeEvents => Set<LifeEvent>();
+    public DbSet<LifeEventPerson> LifeEventPeople => Set<LifeEventPerson>();
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
+    public DbSet<StoryInvitePerson> StoryInvitePeople => Set<StoryInvitePerson>();
+    public DbSet<SavedLayout> SavedLayouts => Set<SavedLayout>();
     public DbSet<Problem> Problems => Set<Problem>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
 
@@ -67,6 +74,12 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasConversion<string>()
                 .HasMaxLength(20);
 
+            // The database default lets the previous version of the app still insert after a rollback.
+            e.Property(p => p.BirthDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
+            e.Property(p => p.DeathDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
+
             e.Property(p => p.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
             e.Property(p => p.RowVersion).IsRowVersion();
 
@@ -88,7 +101,11 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
 
             e.Property(r => r.Notes).HasMaxLength(1000);
             e.Property(r => r.StartDate);
+            e.Property(r => r.StartDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
             e.Property(r => r.EndDate);
+            e.Property(r => r.EndDatePrecision).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(DatePrecision.Unspecified);
 
             e.Property(r => r.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
             e.Property(r => r.RowVersion).IsRowVersion();
@@ -113,6 +130,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.Id).HasDefaultValueSql("newsequentialid()");
 
             e.Property(m => m.Url).HasMaxLength(500).IsRequired();
+            e.Property(m => m.OriginalUrl).HasMaxLength(500);
             e.Property(m => m.FileName).HasMaxLength(255).IsRequired();
             e.Property(m => m.Caption).HasMaxLength(500);
             e.Property(m => m.Type).HasMaxLength(20);
@@ -170,6 +188,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<UserDevice>(e =>
         {
             e.Property(d => d.Device).HasMaxLength(60).IsRequired();
+            e.Property(d => d.IpAddress).HasMaxLength(45);
+            e.Property(d => d.Location).HasMaxLength(200);
             e.HasIndex(d => new { d.UserId, d.Device }).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -333,6 +353,82 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(s => s.InviteId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── STORY PERSON (who else is in a story) ─────────────────────────────
+        // Like MediaPeople: a deleted person's rows drop out of queries and come back on restore,
+        // and the Person side is NoAction because Story.PersonId already cascades from Person.
+        modelBuilder.Entity<StoryPerson>(e =>
+        {
+            e.HasKey(t => new { t.StoryId, t.PersonId });
+            e.HasQueryFilter(t => t.Person.DeletedAt == null);
+            e.HasOne(t => t.Story).WithMany(s => s.AlsoAbout)
+                .HasForeignKey(t => t.StoryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany()
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
+        });
+
+        // ── PLACEMENT REQUEST ────────────────────────────────────────────────
+        modelBuilder.Entity<SavedLayout>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.HasOne<Family>().WithMany().HasForeignKey(l => l.FamilyId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(l => new { l.FamilyId, l.CreatedAt });
+        });
+
+        modelBuilder.Entity<PlacementRequest>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).HasDefaultValueSql("newsequentialid()");
+            // Goes quiet with the person it names, and returns with them; the owner's list ignores this.
+            e.HasQueryFilter(r => r.AnchorPerson.DeletedAt == null);
+            e.Property(r => r.SubjectName).HasMaxLength(200);
+            e.Property(r => r.Words).HasMaxLength(PlacementService.MaxWords).IsRequired();
+            e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.AnchorPerson).WithMany().HasForeignKey(r => r.AnchorPersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Family>().WithMany().HasForeignKey(r => r.FamilyId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ── LIFE EVENT ───────────────────────────────────────────────────────
+        modelBuilder.Entity<LifeEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasDefaultValueSql("newsequentialid()");
+            e.HasQueryFilter(x => x.DeletedAt == null);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Place).HasMaxLength(200);
+            e.Property(x => x.Notes).HasMaxLength(2000);
+            e.Property(x => x.DatePrecision).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.EndDatePrecision).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne(x => x.Family).WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // Who it happened to. As with photo tags, a deleted person's drop out and come back with them.
+        modelBuilder.Entity<LifeEventPerson>(e =>
+        {
+            e.HasKey(t => new { t.LifeEventId, t.PersonId });
+            e.HasQueryFilter(t => t.LifeEvent.DeletedAt == null && t.Person.DeletedAt == null);
+            e.HasOne(t => t.LifeEvent).WithMany(x => x.People)
+                .HasForeignKey(t => t.LifeEventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany()
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
+        });
+
+        // Who else an invite asks about; as with StoryPerson.
+        modelBuilder.Entity<StoryInvitePerson>(e =>
+        {
+            e.HasKey(t => new { t.StoryInviteId, t.PersonId });
+            e.HasQueryFilter(t => t.Person.DeletedAt == null);
+            e.HasOne(t => t.StoryInvite).WithMany(i => i.AlsoAbout)
+                .HasForeignKey(t => t.StoryInviteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Person).WithMany()
+                .HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(t => t.PersonId);
         });
 
         // ── STORY INVITE ─────────────────────────────────────────────────────

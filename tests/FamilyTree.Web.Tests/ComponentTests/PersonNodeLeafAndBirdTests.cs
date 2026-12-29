@@ -1,5 +1,7 @@
 using Bunit;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
+using FamilyTree.Shared.Enums;
 using FamilyTree.Web.Modules.Components;
 using FamilyTree.Web.Services;
 using FluentAssertions;
@@ -157,12 +159,12 @@ public class BirthdayTests
     [InlineData(2000, 2, 29, 2027, 3, 1, false)]
     [InlineData(1948, 2, 28, 2027, 2, 28, true)]
     public void IsToday_MatchesTheAnniversary(int by, int bm, int bd, int ty, int tm, int td, bool expected) =>
-        Birthday.IsToday(new DateOnly(by, bm, bd), new DateOnly(ty, tm, td)).Should().Be(expected);
+        Birthday.IsToday(new KnownDate(new DateOnly(by, bm, bd), DatePrecision.Day), new DateOnly(ty, tm, td)).Should().Be(expected);
 
     [Fact]
     public void IsToday_IsFalse_WithNoBirthDate_OrAnUnsetToday()
     {
         Birthday.IsToday(null, new DateOnly(2026, 6, 1)).Should().BeFalse();
-        Birthday.IsToday(new DateOnly(1948, 1, 1), default).Should().BeFalse();
+        Birthday.IsToday(new KnownDate(new DateOnly(1948, 1, 1), DatePrecision.Day), default).Should().BeFalse();
     }
 }

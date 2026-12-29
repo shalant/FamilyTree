@@ -8,7 +8,14 @@
    tree arrives (2026-12-21). Resumed: the second use (Home, after the splash) skips the grow-in so
    the swap does not replay it; the sway starts and ends at rest, so it carries on unseen. *@
 
-<div class="ft-loading-surface @(Resumed ? "ft-loading-surface--resumed" : "") @(Quiet ? "ft-loading-surface--quiet" : "")" role="status">
+<div class="ft-loading-surface @(Resumed ? "ft-loading-surface--resumed" : "") @(Quiet ? "ft-loading-surface--quiet" : "") @(Leaving ? "ft-loading-surface--leaving" : "")" role="status">
+    @* The same three ridges as the canvas's hills-day/night.svg, drawn here so each can rise into
+       place (2026-12-24). They end exactly where the tree's own hills are. *@
+    <svg class="ft-loading-hills" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="h1" d="M0 120 C150 60 300 62 460 104 C620 148 740 40 920 58 C1060 72 1130 118 1200 96 V300 H0 Z" />
+        <path class="h2" d="M0 196 C200 128 340 156 520 188 C720 224 860 124 1040 146 C1120 158 1170 180 1200 172 V300 H0 Z" />
+        <path class="h3" d="M0 258 C180 212 360 242 560 256 C780 272 930 196 1200 236 V300 H0 Z" />
+    </svg>
     <div class="ft-loading-art">
         <svg viewBox="0 0 340 236" aria-hidden="true" focusable="false">
             @* Couple, then three children (uneven on purpose), a spouse, a grandchild *@
@@ -31,6 +38,8 @@
             </g>
         </svg>
         <p class="ft-loading-text">Opening your tree</p>
+        @* Shows only when the wait drags. It can't know how far along things are, so it just moves. *@
+        <div class="ft-loading-bar" aria-hidden="true"><span></span></div>
     </div>
 </div>
 
@@ -41,6 +50,9 @@
     /// <summary>True on a return to the tree: only the green shows, and the sketch appears only if the
     /// wait is long enough to need explaining.</summary>
     [Parameter] public bool Quiet { get; set; }
+
+    /// <summary>The tree is in place underneath: fade away.</summary>
+    [Parameter] public bool Leaving { get; set; }
 
     private static readonly (int Cx, int Cy, int R)[] Leaves =
     [

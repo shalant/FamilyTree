@@ -1,5 +1,6 @@
 using FamilyTree.Core.Services;
 using FamilyTree.Shared;
+using FamilyTree.Shared.Dates;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Shared.DTOs.Relationship;
 using FamilyTree.Shared.Enums;
@@ -163,14 +164,13 @@ internal sealed class CasualUserSession
                 problems.Add($"a live {r.Type} link between {Label(r.A)} and {Label(r.B)} involves a deleted person");
             if (r.Type is RelationshipType.Spouse or RelationshipType.Sibling && r.A.CompareTo(r.B) >= 0)
                 problems.Add($"{r.Type} link {Label(r.A)}-{Label(r.B)} isn't stored lower ID first");
-            if (r.Start != null)
-                problems.Add($"{r.Type} link {Label(r.A)}-{Label(r.B)} has a start date nobody typed");
             if (r.End is { } end)
             {
-                var deaths = world.People.Where(p => p.Id == r.A || p.Id == r.B).Select(p => p.Death).OfType<DateOnly>().ToList();
-                if (deaths.Count == 0 || deaths.Min() != end)
+                var deaths = world.People.Where(p => p.Id == r.A || p.Id == r.B).Select(p => p.Death).OfType<KnownDate>().OrderBy(d => d.Date).ToList();
+                // The date, and how exact it is, of the earlier death (either one if they tie).
+                if (!deaths.Any(d => d == end && d.Date == deaths[0].Date))
                     problems.Add($"marriage {Label(r.A)}-{Label(r.B)} ended {end}, which isn't the earlier partner's death date " +
-                                 $"({(deaths.Count == 0 ? "neither has died" : deaths.Min().ToString())})");
+                                 $"({(deaths.Count == 0 ? "neither has died" : deaths[0].ToString())})");
             }
         }
         // SQL Server's unique index on (PersonAId, PersonBId, Type) covers soft-deleted rows
@@ -325,7 +325,9 @@ internal sealed class CasualUserSession
             < 74 => PlanEdit(tree, p, "changes gender", (dto, _) => { dto.Gender = TypedGender(s.Arg(1)); return $"to {dto.Gender?.ToString() ?? "blank"}"; }),
             < 81 => PlanDelete(tree, p),
             < 88 => deleted.Count == 0 ? null : PlanRestore(world, tree, deleted[s.Arg(1) % deleted.Count]),
-            < 96 => PlanLinkSibling(tree, live, p, s.Arg(1)),
+            < 90 => PlanLinkSibling(tree, live, p, s.Arg(1)),
+            < 93 => PlanLinkParent(tree, live, p, s.Arg(1)),
+            < 96 => PlanWedding(s, tree, p),
             < 97 => PlanAddBetween(s, tree, live),
             < 98 => PlanWrongChild(tree, live, p),
             _ => PlanEdit(tree, p, "saves without changing anything", (_, _) => ""),
@@ -356,8 +358,8 @@ internal sealed class CasualUserSession
     private Attempt PlanWrongChild(Tree tree, List<Guid> live, Guid p)
     {
         var graph = new ParentGraph(tree.ParentLinks);
-        var oldest = graph.Ancestors(p).Select(a => tree.People[a].Birth).OfType<DateOnly>().DefaultIfEmpty(DateOnly.MaxValue).Min();
-        var wrong = live.FirstOrDefault(q => q != p && tree.People[q].Birth < oldest);
+        var oldest = graph.Ancestors(p).Select(a => tree.People[a].Birth?.Date).OfType<DateOnly>().DefaultIfEmpty(DateOnly.MaxValue).Min();
+        var wrong = live.FirstOrDefault(q => q != p && tree.People[q].Birth?.Date < oldest);
         if (wrong == Guid.Empty) return PlanEdit(tree, p, "saves without changing anything", (_, _) => "");
         return PlanEdit(tree, p, $"adds Child {Label(wrong)} (the wrong one from the list)", (dto, _) =>
         {
@@ -384,8 +386,8 @@ internal sealed class CasualUserSession
         }
 
         int? anchor = relatives.Count == 0 ? null : AnchorYear(relatives[0].Role, tree.People[relatives[0].Id], s.Arg(3));
-        dto.BirthDate = TypedDate(s.Arg(3), anchor);
-        dto.DeathDate = TypedDeath(s.Arg(4), dto.BirthDate);
+        SetBirth(dto, TypedDate(s.Arg(3), anchor), s.Arg(4));
+        SetDeath(dto, TypedDeath(s.Arg(4), dto.BirthDate), s.Arg(3));
 
         var what = $"adds '{dto.FirstName}' {Describe(dto)}" +
                    string.Concat(relatives.Select(r => $", {r.Role} {Label(r.Id)}"));
@@ -424,7 +426,9 @@ internal sealed class CasualUserSession
         {
             var d = new PersonUpsertDto
             {
-                FirstName = current.First, LastName = current.Last, BirthDate = current.Birth, DeathDate = current.Death,
+                FirstName = current.First, LastName = current.Last,
+                BirthDate = current.Birth?.Date, BirthDatePrecision = current.Birth?.Precision ?? default,
+                DeathDate = current.Death?.Date, DeathDatePrecision = current.Death?.Precision ?? default,
                 Gender = current.Gender,
                 ParentIds = [.. tree.ParentLinks.Where(l => l.Child == p).Select(l => l.Parent)],
                 ChildIds = [.. tree.ParentLinks.Where(l => l.Parent == p).Select(l => l.Child)],
@@ -515,18 +519,53 @@ internal sealed class CasualUserSession
             already ? "[duplicate] already siblings" : null);
     }
 
+    // The person form's "is also …'s child" tick: a parent link made on its own.
+    private Attempt PlanLinkParent(Tree tree, List<Guid> live, Guid p, int pick)
+    {
+        var others = live.Where(id => id != p).ToList();
+        if (others.Count == 0) return PlanEdit(tree, p, "saves without changing anything", (_, _) => "");
+        var child = others[pick % others.Count];
+        var already = tree.ParentLinks.Contains((p, child));
+        return new Attempt("link-parent", $"says {Label(child)} is also {Label(p)}'s child",
+            _ => { var t = tree.Clone(); t.ParentLinks.Add((p, child)); return t; },
+            async () =>
+            {
+                var r = await _relationships.CreateAsync(new RelationshipUpsertDto { PersonAId = p, PersonBId = child, Type = RelationshipType.Parent });
+                return new Outcome(r.Success, r.Message);
+            },
+            already ? "[duplicate] already their parent" : null);
+    }
+
+    // The person form's wedding date, set, changed or cleared on its own.
+    private Attempt? PlanWedding(Step s, Tree tree, Guid p)
+    {
+        var pairs = tree.Marriages.Keys.Where(k => Has(k, p)).OrderBy(k => k).ToList();
+        if (pairs.Count == 0) pairs = [.. tree.Marriages.Keys.OrderBy(k => k)];
+        if (pairs.Count == 0) return null;
+        var pair = pairs[s.Arg(1) % pairs.Count];
+        var (a, b) = (tree.People[pair.Item1], tree.People[pair.Item2]);
+        KnownDate? on = s.Arg(2) % 6 == 0 ? null
+            : new KnownDate(Safe((a.Birth ?? b.Birth)?.Year + s.Arg(3) % 90 - 5 ?? 1900 + s.Arg(3) % 140, 1 + s.Arg(2) % 12, 1 + s.Arg(3) % 28), TypedPrecision(s.Arg(4)));
+        var impossible = PlausibilityRules.CheckWedding([a.Dates, b.Dates], on, _today).FirstOrDefault(f => f.Severity == PlausibilitySeverity.Error);
+        return new Attempt("wedding", $"says {Label(pair.Item1)} and {Label(pair.Item2)} married {on?.InSentence ?? "(cleared)"}",
+            _ => { var t = tree.Clone(); if (on is { } d) t.Weddings[pair] = d; else t.Weddings.Remove(pair); return t; },
+            async () => { var r = await _relationships.SetMarriageDateAsync(p == pair.Item2 ? pair.Item2 : pair.Item1, p == pair.Item2 ? pair.Item1 : pair.Item2, on); return new Outcome(r.Success, r.Message); },
+            impossible is null ? null : "[impossible-wedding] " + impossible.Message);
+    }
+
     // The family after saving dto as person id: their own fields, and their links replaced
     // by the form's lists (what PersonEdit's save means).
     private static Tree Apply(Tree before, Guid id, PersonUpsertDto dto, bool isNew)
     {
         var t = before.Clone();
         if (!isNew) t.RemoveLinksOf(id);
-        t.People[id] = new Life(dto.FirstName.Trim(), dto.LastName.Trim(), dto.BirthDate, dto.DeathDate, dto.Gender);
+        t.People[id] = new Life(dto.FirstName.Trim(), dto.LastName.Trim(), dto.Born(), dto.Died(), dto.Gender);
         foreach (var q in dto.ParentIds) t.ParentLinks.Add((q, id));
         foreach (var q in dto.ChildIds) t.ParentLinks.Add((id, q));
         foreach (var q in dto.SiblingIds) t.Siblings.Add(Tree.Canon(id, q));
         foreach (var q in dto.FormerSpouseIds) t.Marriages[Tree.Canon(id, q)] = false;
         foreach (var q in dto.SpouseIds) t.Marriages[Tree.Canon(id, q)] = true;
+        t.DropLooseWeddings();
         return t;
     }
 
@@ -607,6 +646,22 @@ internal sealed class CasualUserSession
         };
     }
 
+    // How exactly it was typed: mostly in full, sometimes the month, the year or "about".
+    private static DatePrecision TypedPrecision(int r) => (r / 3 % 8) switch
+    {
+        0 => DatePrecision.Month,
+        1 or 2 => DatePrecision.Year,
+        3 => DatePrecision.AboutYear,
+        4 => DatePrecision.Unspecified,
+        _ => DatePrecision.Day,
+    };
+
+    private static void SetBirth(PersonUpsertDto dto, DateOnly? date, int r) =>
+        (dto.BirthDate, dto.BirthDatePrecision) = (date, date is null ? default : TypedPrecision(r));
+
+    private static void SetDeath(PersonUpsertDto dto, DateOnly? date, int r) =>
+        (dto.DeathDate, dto.DeathDatePrecision) = (date, date is null ? default : TypedPrecision(r));
+
     private static DateOnly Safe(int year, int month, int day) => new(Math.Clamp(year, 1, 9999), month, day);
 
     private string ChangeDates(PersonUpsertDto dto, Step s, Tree tree)
@@ -616,9 +671,9 @@ internal sealed class CasualUserSession
             : AnchorYear(dto.ParentIds.Any(id => tree.People[id] == anchor) ? Role.Parent : Role.Child, anchor, s.Arg(2));
         switch (s.Arg(1) % 4)
         {
-            case 0: dto.BirthDate = TypedDate(s.Arg(2), year); break;
-            case 1: dto.DeathDate = TypedDeath(s.Arg(3), dto.BirthDate); break;
-            case 2: dto.BirthDate = TypedDate(s.Arg(2), year); dto.DeathDate = TypedDeath(s.Arg(3), dto.BirthDate); break;
+            case 0: SetBirth(dto, TypedDate(s.Arg(2), year), s.Arg(3)); break;
+            case 1: SetDeath(dto, TypedDeath(s.Arg(3), dto.BirthDate), s.Arg(2)); break;
+            case 2: SetBirth(dto, TypedDate(s.Arg(2), year), s.Arg(3)); SetDeath(dto, TypedDeath(s.Arg(3), dto.BirthDate), s.Arg(2)); break;
             default: dto.DeathDate = Safe(_today.Year - s.Arg(3) % 60, 1 + s.Arg(2) % 12, 1); break; // "they died in ..."
         }
         return Describe(dto);
@@ -653,11 +708,12 @@ internal sealed class CasualUserSession
     };
 
     private static string Describe(PersonUpsertDto dto) =>
-        $"(b. {dto.BirthDate?.ToString("yyyy-MM-dd") ?? "?"}, d. {dto.DeathDate?.ToString("yyyy-MM-dd") ?? "-"}{(dto.Gender is { } g ? ", " + g : "")})";
+        $"(b. {dto.Born()?.ToExport() ?? "?"}, d. {dto.Died()?.ToExport() ?? "-"}{(dto.Gender is { } g ? ", " + g : "")})";
 
     private static PersonUpsertDto FromDto(PersonDto p) => new()
     {
-        FirstName = p.FirstName, LastName = p.LastName, BirthDate = p.BirthDate, DeathDate = p.DeathDate, Gender = p.Gender,
+        FirstName = p.FirstName, LastName = p.LastName, BirthDate = p.BirthDate, BirthDatePrecision = p.BirthDatePrecision,
+        DeathDate = p.DeathDate, DeathDatePrecision = p.DeathDatePrecision, HasDied = p.HasDied, Gender = p.Gender,
         ParentIds = p.ParentIds ?? [], ChildIds = p.ChildIds ?? [], SpouseIds = p.SpouseIds ?? [],
         FormerSpouseIds = p.FormerSpouseIds ?? [], SiblingIds = p.SiblingIds ?? [],
     };

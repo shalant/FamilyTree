@@ -36,6 +36,10 @@ public class PersonNodeCanvasPolishTests : ComponentTestBase
         PersonNode.LifeSpan(Person(born: born, died: died)).Should().Be(expected);
 
     [Fact]
+    public void Photo_IsTheSmallCopy() =>
+        Render(Person(photo: "/media/photo-1.jpg")).Find("img").GetAttribute("src").Should().Be("/media/photo-1.jpg?size=small");
+
+    [Fact]
     public void DeceasedPerson_ShowsTheirLifeSpanUnderTheName()
     {
         var cut = Render(Person(born: 1930, died: 2005));

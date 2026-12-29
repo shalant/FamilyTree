@@ -4,6 +4,8 @@ public class StoryDto
 {
     public Guid Id { get; set; }
     public Guid? PersonId { get; set; }
+    /// <summary>Everyone else in the story, besides <see cref="PersonId"/>.</summary>
+    public List<Guid> AlsoAboutIds { get; set; } = [];
     public string? UnlinkedPersonName { get; set; }
     public Guid? AuthorId { get; set; }
     public string? AuthorDisplayName { get; set; }

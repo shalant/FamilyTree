@@ -8,7 +8,6 @@
 @inject ToastService Toast
 @inject NavigationManager NavManager
 @inject IDialogService DialogService
-@inject IJSRuntime JS
 
 @if (_loadingStories)
 {
@@ -142,12 +141,14 @@ else
                         <MudAutocomplete T="PersonDto"
                                           MaxItems="25"
                                           SearchFunc="SearchPeopleForLinking"
+                                          Value="@_linkSelections.GetValueOrDefault(context.Id)"
                                           ValueChanged="@(p => HandleLinkSelection(context.Id, context.UnlinkedPersonName, p))"
                                           ToStringFunc="@(p => p?.FullName ?? "")"
                                           Placeholder="Search by name…"
                                           Variant="Variant.Outlined"
                                           Margin="Margin.Dense"
-                                          Dense="true">
+                                          Dense="true"
+                                          aria-label="@($"Link {context.Title} to a person")">
                             <ItemTemplate Context="p">
                                 @if (p.Id == Guid.Empty)
                                 {
@@ -291,8 +292,23 @@ else
 
         if (person.Id == Guid.Empty)
         {
-            var url = $"/people/add?name={Uri.EscapeDataString(unlinkedName ?? "")}";
-            await JS.InvokeVoidAsync("open", url, "_blank");
+            var answer = await QuickAddPersonDialog.AskAsync(DialogService, unlinkedName ?? "", _people, askRelation: true);
+            if (answer is PersonUpsertDto added)
+            {
+                var saved = await PersonService.CreateAsync(added);
+                if (!saved.Success)
+                {
+                    Toast.Error(saved.Message);
+                    return;
+                }
+                Toast.Success($"{saved.Data!.FullName} added. Press the link button to connect the story.");
+                await LoadPeopleAsync();
+                _linkSelections[storyId] = saved.Data;
+            }
+            else if (answer is PersonDto existing)
+            {
+                _linkSelections[storyId] = existing;
+            }
             return;
         }
 
@@ -336,6 +352,10 @@ else
             { d => d.StoryId,      story.Id },
             { d => d.InitialTitle, story.Title },
             { d => d.InitialBody,  story.Body },
+            { d => d.PersonId,     story.PersonId },
+            { d => d.TypedName,    StoryWords.NotOnTheTree(story) },
+            { d => d.People,       _people },
+            { d => d.InitialAlsoAbout, story.AlsoAboutIds },
         };
 
         var dialog = await DialogService.ShowAsync<AdminStoryEditDialog>(
@@ -347,6 +367,13 @@ else
         {
             story.Title = updated.Title;
             story.Body = updated.Body;
+            story.AlsoAboutIds = updated.AlsoAboutIds;
+            story.PersonId = updated.PersonId;
+            story.UnlinkedPersonName = updated.UnlinkedPersonName;
+            if (updated.PersonId is not null) _unlinkedStories.RemoveAll(s => s.Id == story.Id);
+            // They may have been added to the tree in that dialog.
+            var people = await PersonService.GetAllAsync();
+            if (people.Success) _people = people.Data!;
             Toast.Success("Story updated");
         }
         else if (result is { Canceled: false, Data: Guid deletedId })

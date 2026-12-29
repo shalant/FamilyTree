@@ -18,6 +18,7 @@ public class TreeLoadingSurfaceTests : ComponentTestBase
         cut.Find(".ft-loading-surface").GetAttribute("role").Should().Be("status");
         cut.Find(".ft-loading-text").TextContent.Should().Be("Opening your tree");
         cut.FindAll(".ft-loading-nodes path").Should().HaveCount(7);
+        cut.Find(".ft-loading-bar").GetAttribute("aria-hidden").Should().Be("true");
         cut.Find("svg").GetAttribute("aria-hidden").Should().Be("true");
     }
 
@@ -32,6 +33,22 @@ public class TreeLoadingSurfaceTests : ComponentTestBase
         cut.FindAll(".ft-loading-nodes path").Select(p => p.ClassList.First(c => c.StartsWith('t') && c.Length == 2)).Distinct().Should().HaveCount(5);
         cut.FindAll(".ft-loading-lines path").Should().OnlyContain(p => p.GetAttribute("pathLength") == "1");
         cut.Find(".ft-loading-surface").ClassList.Should().NotContain("ft-loading-surface--resumed");
+    }
+
+    // The hills are drawn twice, here to rise and in an image for the canvas. If one changes alone
+    // they jump when the tree arrives.
+    [Theory]
+    [InlineData("hills-day.svg")]
+    [InlineData("hills-night.svg")]
+    public void TheRisingHills_HaveTheShapesOfTheCanvasHills(string image)
+    {
+        var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "FamilyTree.Web", "wwwroot", "images", image));
+        var canvas = System.Text.RegularExpressions.Regex.Matches(svg, " d=\"([^\"]+)\"").Select(m => m.Groups[1].Value);
+
+        var loading = RenderComponent<TreeLoadingSurface>().FindAll(".ft-loading-hills path").Select(p => p.GetAttribute("d"));
+
+        loading.Should().Equal(canvas);
     }
 
     [Fact]

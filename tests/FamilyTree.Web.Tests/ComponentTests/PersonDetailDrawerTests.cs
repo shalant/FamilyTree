@@ -58,6 +58,9 @@ public class PersonDetailDrawerTests : ComponentTestBase
 
 class FakeMediumService : IMediumService
 {
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.PhotoPage>> GetPhotosAsync(FamilyTree.Shared.DTOs.Medium.PhotoQuery query, CancellationToken ct = default) => throw new NotImplementedException();
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> EditAsync(Guid id, FamilyTree.Shared.DTOs.Medium.PhotoEdit edit, CancellationToken ct = default) => throw new NotImplementedException();
+    public Task<FamilyTree.Shared.ServiceResponse<FamilyTree.Shared.DTOs.Medium.MediumDto>> RevertAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<MediumDto>>> GetAllAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<List<MediumDto>>> GetByPersonIdAsync(Guid personId, CancellationToken ct = default)
@@ -79,10 +82,14 @@ class FakeStoryService : IStoryService
 {
     public Task<ServiceResponse<List<StoryDto>>> GetByPersonAsync(Guid personId, CancellationToken ct = default)
         => Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(new List<StoryDto>()));
+    public Task<ServiceResponse<List<Guid>>> GetPersonIdsWithStoriesAsync(CancellationToken ct = default)
+        => Task.FromResult(ServiceResponse<List<Guid>>.Ok([]));
+    public Task<ServiceResponse<StoryDto>> GetApprovedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
     public Task<ServiceResponse<List<StoryDto>>> GetAllApprovedAsync(CancellationToken ct = default)
         => throw new NotImplementedException();
-    public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default)
-        => throw new NotImplementedException();
+    public List<StoryDto> All { get; } = [];
+    public Task<ServiceResponse<List<StoryDto>>> GetAllAsync(CancellationToken ct = default) =>
+        Task.FromResult(ServiceResponse<List<StoryDto>>.Ok(All));
     public Task<ServiceResponse<StoryDto>> CreateAsync(StoryUpsertDto dto, CancellationToken ct = default)
         => throw new NotImplementedException();
     public Task<ServiceResponse<StoryDto>> UpdateAsync(Guid id, StoryUpsertDto dto, CancellationToken ct = default)

@@ -40,6 +40,8 @@
     --ft-bird-body: #d9572b;
     --ft-bird-beak: #e0a93b;
     --ft-bird-ink: #2b2a26;
+    --ft-story-mark: #a8740f;
+    --ft-story-mark-ink: #fff8e6;
     /* Grays */
     --ft-gray-50: #f8f9fa;
     --ft-gray-100: #f1f3f5;
@@ -116,6 +118,8 @@
     --ft-reconnect-btn-bg: #8fd1ae;
     --ft-reconnect-btn-ink: #0f2a1c;
     --ft-bird-body: #f08a5d;
+    --ft-story-mark: #e0a93b;
+    --ft-story-mark-ink: #2a1d02;
     /* Grays — inverted */
     --ft-gray-50: #0d0f12;
     --ft-gray-100: #16191d;
@@ -742,11 +746,26 @@ html body #blazor-error-ui .dismiss {
 .ft-loading-surface,
 #ft-splash.ft-splash--tree {
     background:
+        var(--ft-hills) left bottom / 100% 36% no-repeat,
         radial-gradient(ellipse at 15% 28%, rgba(93, 202, 165, 0.18) 0%, transparent 48%),
         radial-gradient(ellipse at 85% 72%, rgba(29, 158, 117, 0.10) 0%, transparent 42%),
         radial-gradient(ellipse at 55% 5%,  rgba(159, 225, 203, 0.16) 0%, transparent 38%),
         linear-gradient(to bottom, var(--ft-green-50) 0%, var(--ft-green-200) 100%);
 }
+
+/* Once the canvas is placed beneath it, the loading surface fades off. It waits for the canvas's own
+   0.25s fade first, so the page behind never shows through. */
+.ft-loading-surface--leaving { animation: ft-loading-leave 0.4s ease 0.15s forwards; pointer-events: none; }
+@keyframes ft-loading-leave { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+    .ft-loading-surface--leaving { animation-duration: 0s; }
+}
+
+/* The canvas paints its hills as a background; the loading screens draw theirs (below) so they can
+   move, and must not paint them twice. */
+.ft-viewport { --ft-hills: url("/images/hills-day.svg"); }
+.ft-loading-surface,
+#ft-splash.ft-splash--tree { --ft-hills: none; }
 
 /* ── Tree loading state ───────────────────────────────────────────────────── */
 .ft-loading-surface {
@@ -760,6 +779,54 @@ html body #blazor-error-ui .dismiss {
 
 .ft-loading-art {
     width: min(440px, 80vw);
+    position: relative; /* above the hills */
+}
+
+/* The ridges rise into place one after another, far one first, and stay. Colours match the
+   hills-day.svg and hills-night.svg the canvas uses. */
+.ft-loading-surface > .ft-loading-hills {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 36%;
+    overflow: hidden;
+    pointer-events: none;
+}
+.ft-loading-hills path {
+    /* Rise into place, then bob softly for as long as the wait lasts. Downward only, so the
+       bottom edge never lifts off the screen. */
+    animation: ft-hills-rise 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) both, ft-hills-bob 3.2s ease-in-out infinite;
+    animation-delay: 0s, 1.1s;
+}
+.ft-loading-hills .h1 { fill: rgb(95 158 120 / 0.10); }
+.ft-loading-hills .h2 { fill: rgb(79 143 99 / 0.13); animation-delay: 0.15s, 1.6s; }
+.ft-loading-hills .h3 { fill: rgb(63 125 82 / 0.16); animation-delay: 0.3s, 2.1s; }
+[data-theme="dark"] .ft-loading-hills .h1 { fill: rgb(85 115 168 / 0.12); }
+[data-theme="dark"] .ft-loading-hills .h2 { fill: rgb(44 70 110 / 0.28); }
+[data-theme="dark"] .ft-loading-hills .h3 { fill: rgb(6 12 22 / 0.45); }
+@keyframes ft-hills-rise { from { transform: translateY(300px); } }
+@keyframes ft-hills-bob { 50% { transform: translateY(14px); } }
+/* A return to the tree skips the rise, but still bobs. */
+.ft-loading-surface--quiet .ft-loading-hills path { animation: ft-hills-bob 3.2s ease-in-out infinite; }
+.ft-loading-surface--quiet .ft-loading-hills .h2 { animation-delay: 0.5s; }
+.ft-loading-surface--quiet .ft-loading-hills .h3 { animation-delay: 1s; }
+
+.ft-loading-bar { width: 100%; height: 8px; margin: 18px auto 0; border-radius: 999px; overflow: hidden;
+    background: color-mix(in srgb, var(--ft-green-600) 18%, transparent); animation: ft-fade-in 0.4s ease 1.5s backwards; }
+/* One long fill. It can't know how far along the load is, so it slows as it goes and never finishes. */
+.ft-loading-bar span { display: block; width: 95%; height: 100%; border-radius: 999px; background: var(--ft-green-600);
+    animation: ft-loading-fill 20s cubic-bezier(0.1, 0.6, 0.3, 1) both; }
+@keyframes ft-loading-fill { from { width: 0; } }
+/* The second loading screen carries on from where the first one got to (ftHideSplash). */
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-bar { animation-delay: calc(1.5s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-bar span { animation-delay: calc(-1 * var(--ft-load-elapsed, 0s)); }
+
+html[data-motion="off"] .ft-loading-hills path { animation: none !important; }
+html[data-motion="off"] .ft-loading-bar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .ft-loading-hills path { animation: none !important; }
+    .ft-loading-bar { display: none; }
 }
 
 .ft-loading-art svg {
@@ -791,7 +858,7 @@ html body #blazor-error-ui .dismiss {
     transform-box: fill-box;
     transform-origin: 50% 100%;
     /* Grows in a leaf at a time, then sways for as long as the wait lasts. The sway starts and ends at
-       rest, so a swap to the second loading surface (Resumed) is not seen. */
+       rest. */
     animation:
         ft-loading-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1.15) both,
         ft-loading-sway 4.8s ease-in-out infinite;
@@ -802,12 +869,12 @@ html body #blazor-error-ui .dismiss {
 .ft-loading-nodes .t3 { --tint: var(--ft-leaf-tint-3); }
 .ft-loading-nodes .t4 { --tint: var(--ft-leaf-tint-4); }
 
-.ft-loading-surface--resumed .ft-loading-lines path { animation: none; stroke-dasharray: none; }
-.ft-loading-surface--resumed .ft-loading-nodes path {
+.ft-loading-surface--quiet .ft-loading-lines path { animation: none; stroke-dasharray: none; }
+.ft-loading-surface--quiet .ft-loading-nodes path {
     animation: ft-loading-sway 4.8s ease-in-out infinite;
     animation-delay: calc(var(--i, 0) * 0.16s);
 }
-.ft-loading-surface--resumed .ft-loading-text { animation: none; }
+.ft-loading-surface--quiet .ft-loading-text { animation: none; }
 
 /* Coming back to the tree (2026-12-23): the sketch flashing up for a fraction of a second read as a
    glitch, so only the green shows unless the wait passes 0.6s. */
@@ -850,6 +917,7 @@ html body #blazor-error-ui .dismiss {
    each person and their labels arrive one at a time, nearest the focus person first. --d is each
    one's delay (FamilyTreeCanvas spaces them so the last lands within 4s). Class comes off after. */
 .ft-leaf-intro .person-node,
+.ft-leaf-intro .person-story-mark,
 .ft-leaf-intro .person-label {
     animation: ft-grow-in 1.2s ease-out both;
     animation-delay: var(--d, 0s);
@@ -870,14 +938,31 @@ html body #blazor-error-ui .dismiss {
 .ft-loading-text {
     margin: 14px 0 0;
     text-align: center;
-    font: italic 500 17px/1.4 Georgia, serif;
+    font: italic 500 17px/1.4 var(--ft-font-display);
     color: var(--ft-green-800);
     opacity: 0.8;
     animation: ft-loading-breathe-text 2.6s ease-in-out 1.6s infinite;
 }
 
+/* The second loading screen (Home, after the splash) carries on from the moment the first one
+   reached: the same animations, started --ft-load-elapsed earlier (ftHideSplash). Restarting them
+   made leaves and hills jump at the swap (2026-12-25). After the text's own rule so it wins. */
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-hills .h1 {
+    animation-delay: calc(0s - var(--ft-load-elapsed, 0s)), calc(1.1s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-hills .h2 {
+    animation-delay: calc(0.15s - var(--ft-load-elapsed, 0s)), calc(1.6s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-hills .h3 {
+    animation-delay: calc(0.3s - var(--ft-load-elapsed, 0s)), calc(2.1s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-lines path {
+    animation-delay: calc(var(--l, 0) * 0.12s + 0.5s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-nodes path {
+    animation-delay: calc(var(--i, 0) * 0.16s - var(--ft-load-elapsed, 0s)), calc(var(--i, 0) * 0.16s + 1.4s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-text {
+    animation-delay: calc(1.6s - var(--ft-load-elapsed, 0s)); }
+
 @media (prefers-reduced-motion: reduce) {
     .ft-leaf-intro .person-node,
+    .ft-leaf-intro .person-story-mark,
     .ft-leaf-intro .person-label { animation: none; }
     .ft-loading-lines path,
     .ft-loading-nodes path,
@@ -896,16 +981,7 @@ html body #blazor-error-ui .dismiss {
     min-height: 0;
 }
 
-/* ── Tree Canvas: Generation Bands ───────────────────────────────────────── */
-.ft-band {
-    position: absolute;
-    left: 0;
-    width: 100%;
-    background: var(--ft-band-parents); /* or a decade-based token */
-    opacity: 0.25; /* baseline; dynamic opacity still applied inline */
-    pointer-events: none;
-}
-
+/* ── Tree Canvas: Decade labels ──────────────────────────────────────────── */
 #ft-timeline {
     position: absolute;
     left: 0;
@@ -940,21 +1016,6 @@ html body #blazor-error-ui .dismiss {
 [data-theme="dark"] .ft-band-label {
     color: var(--ft-green-300);
     opacity: 0.8;
-}
-
-.ft-band--grandparents {
-    background: var(--ft-band-grandparents);
-    opacity: 0.25;
-}
-
-.ft-band--parents {
-    background: var(--ft-band-parents);
-    opacity: 0.40;
-}
-
-.ft-band--children {
-    background: var(--ft-band-children);
-    opacity: 0.25;
 }
 
 .tree-viewport {
@@ -1229,9 +1290,11 @@ html body #blazor-error-ui .dismiss {
 
 /* A story is read, not scanned: keep the line length comfortable on a wide screen. */
 .ft-stories-page {
-    max-width: 760px;
+    max-width: 960px;
     margin: 0 auto;
 }
+.ft-stories-empty { max-width: 46ch; color: var(--ft-text-secondary); line-height: 1.6; }
+.ft-stories-empty p { margin: 0 0 20px; }
 
 .ft-field-label {
     font-size: 12px;
@@ -1300,22 +1363,89 @@ html body #blazor-error-ui .dismiss {
     to   { opacity: 1; transform: translateY(0); }
 }
 
+/* "Back to me": only there when the viewer is lost, and big enough to find. */
+.ft-back-to-me {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1150;
+    min-height: 48px;
+    padding: 0 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font: 600 17px var(--ft-font-body);
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    cursor: pointer;
+}
+.ft-back-to-me--elsewhere,
+.ft-back-to-me[data-offscreen] { display: block; }
+
+/* "Show me on the tree": everyone off the line fades, and the line is drawn in gold. */
+.ft-viewport .ft-offpath { opacity: .22; }
+.ft-viewport--path .ft-svg > :not(.ft-path) { opacity: .18; }
+.ft-path {
+    fill: none;
+    stroke: var(--ft-story-mark);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.ft-viewport .person-node.ft-onpath { box-shadow: 0 0 0 4px var(--ft-story-mark); }
+/* The focus person's pulsing glow would replace the gold ring. */
+.ft-viewport .person-node--focus.ft-onpath { animation: none; }
+.ft-path-banner {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1150;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 10px 12px 10px 22px;
+    border-radius: 999px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: 600 17px/1.35 var(--ft-font-body);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.ft-path-banner button {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font: inherit;
+    cursor: pointer;
+}
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ft-path-banner { bottom: 90px; } }
+
 /* ── Family Facts Banner ─────────────────────────────────────────────────── */
 .facts-banner {
     position: fixed;
-    top: 72px;
+    /* A pill around its own words. Across the full width its blur cut a hard-edged strip
+       through whoever was behind it. */
+    top: 80px;
     left: 0;
     right: 0;
+    margin: 0 auto;
+    width: fit-content;
+    max-width: calc(100% - 32px);
+    border-radius: 999px;
     z-index: 1100;
     height: 34px;
     display: flex;
     align-items: center;
     padding: 0 20px;
-    /* Fading the tint out toward the bottom (rather than a flat fill ending
-       in a hard border) lets the canvas's own green gradient show through
-       gradually — a flat edge here reads as a visible seam where two
-       differently-toned translucent panels butt up against each other. */
-    background: linear-gradient(to bottom, rgba(212, 240, 228, 0.45) 0%, rgba(212, 240, 228, 0.45) 60%, rgba(212, 240, 228, 0.1) 100%);
+    background: rgba(212, 240, 228, 0.72);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-bottom: none;
@@ -1375,7 +1505,7 @@ html body #blazor-error-ui .dismiss {
 .facts-banner-close:hover { opacity: 1; }
 
 [data-theme="dark"] .facts-banner {
-    background: linear-gradient(to bottom, rgba(18, 40, 28, 0.72) 0%, rgba(18, 40, 28, 0.72) 60%, rgba(18, 40, 28, 0.15) 100%);
+    background: rgba(18, 40, 28, 0.72);
 }
 /* The dark palette is inverted: --ft-green-200 is a dark green, which was unreadable (about 1.5:1)
    on this dark banner. -800 is the light end. */
@@ -1652,6 +1782,16 @@ html.ft-no-select * {
 #components-reconnect-modal.components-reconnect-failed   .ft-reconnect-body--failed,
 #components-reconnect-modal.components-reconnect-rejected .ft-reconnect-body--rejected {
     display: flex;
+}
+
+/* The server itself said it is down (a deploy): that replaces the other messages. */
+#components-reconnect-modal.ft-server-down .ft-reconnect-body { display: none; }
+#components-reconnect-modal.ft-server-down .ft-reconnect-body--updating { display: flex; }
+
+/* The yellow error banner says nothing the reconnect card doesn't, and Blazor shows it
+   inline, so this needs !important. */
+body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-reconnect-failed, .components-reconnect-rejected)) #blazor-error-ui {
+    display: none !important;
 }
 
 .ft-reconnect-body p {
@@ -1955,6 +2095,8 @@ html.ft-no-select * {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
     padding: 16px 20px 18px;
     z-index: 1299;
+    max-height: calc(100dvh - 56px); /* a phone held sideways is short */
+    overflow-y: auto;
     transform-origin: top center;
     animation: ft-nav-drop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
@@ -2076,6 +2218,9 @@ html.ft-no-select * {
 }
 
 .ft-mobile-panel-btn--wide::before { display: none; }
+.ft-mobile-panel-layouts { margin-top: 16px; }
+.ft-mobile-panel-layouts .ft-mobile-panel-stats { margin-bottom: 0; }
+.ft-mobile-panel-layout[aria-pressed="true"] { border-color: var(--ft-green-600); font-weight: 700; }
 
 .ft-mobile-panel-btn--wide:active {
     transform: scale(0.98);
@@ -2279,13 +2424,27 @@ html.ft-no-select * {
    tab styling (centered, fixed-width-100%) is built for a horizontal strip —
    left-align the icon+label and give the rail a fixed column width instead of
    stretching to fill whatever space MudTabs hands it. */
-.ft-admin-tabs .mud-tabs-tabbar { width: 200px; flex-shrink: 0; }
-.ft-admin-tabs .mud-tab { justify-content: flex-start; text-align: left; }
 .ft-admin-nav-row { cursor: pointer; border-radius: 8px; transition: background-color 0.1s; }
 .ft-admin-nav-row:hover { background: var(--ft-green-50); }
+button.ft-admin-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
 
-/* ── Mobile baseline (≤ 768px) ────────────────────────────────────────────── */
-@media (max-width: 768px) {
+/* ── Mobile baseline ──────────────────────────────────────────────────────────
+   A phone is 768px wide or less, or a short touch screen: a phone held sideways is up to about 930px
+   wide (2026-12-27; until then it got the desktop layout). window.ftIsPhone (ftUtils.js) asks the
+   same question, so keep the two the same (PhoneLayoutTests). */
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
 
     /* Kill horizontal overflow caused by off-screen drag positions */
     html, body { overflow-x: hidden; }
@@ -2388,10 +2547,6 @@ html.ft-no-select * {
        mobile width rather than introducing a second off-canvas drawer pattern
        alongside the main AppBar's hamburger — this is the same layout the page
        already used (and still works) before the desktop rail was added. */
-    .ft-admin-tabs .mud-tabs-vertical { flex-direction: column !important; }
-    .ft-admin-tabs .mud-tabs-tabbar { width: 100% !important; }
-    .ft-admin-tabs .mud-tabs-tabbar-inner { flex-direction: row !important; }
-    .ft-admin-tabs .mud-tab { justify-content: center; text-align: center; }
 
     /* ── Auth pages/overlay (Login, Register, Forgot/Reset password, Story respond) ──
        Vertical centering via .intro-glass's `margin: auto 0` works well on desktop,
@@ -2592,13 +2747,17 @@ img.ft-photo { color: transparent; font-size: 0; }
     overflow-wrap: anywhere;
 }
 
+/* Two even columns: left to wrap, they made ragged rows with gaps on a phone (2026-12-25).
+   220px is the narrowest that holds "Rotate or crop" on one line, and gives a phone one photo a row. */
+.ft-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+
 .ft-photo-tile__actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 2px 4px;
 }
 
-.ft-photo-tile--small .ft-photo-tile__actions { flex-direction: column; }
+.ft-photo-tile--small .ft-photo-tile__actions { display: flex; flex-direction: column; }
 
 .ft-photo-tile__action {
     border: none;
@@ -2642,7 +2801,7 @@ img.ft-photo { color: transparent; font-size: 0; }
     left: 50%;
     bottom: 5.5rem;
     transform: translateX(-50%);
-    z-index: 9000;
+    z-index: 1300; /* above the toolbar and hero card, below dialogs (1400): at 9000 it covered a form's Save on a phone */
     display: flex;
     align-items: center;
     gap: 12px;
@@ -2708,10 +2867,6 @@ body:has(.ft-person-form) { overflow: visible; }
     border-top: 1px solid var(--ft-line-border);
     box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08);
 }
-@media (max-width: 600px) {
-    /* Two pickers side by side don't fit a phone. */
-    .ft-person-form .ft-relationships-grid { grid-template-columns: 1fr !important; }
-}
 
 /* ── Canvas polish (2026-11-17) ────────────────────────────────────────────── */
 
@@ -2776,6 +2931,25 @@ body:has(.ft-person-form) { overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
     .person-node--leaf.ft-breeze-go { animation: none; }
 }
+
+/* The story mark: a gold bookmark over a person's shoulder. The button is wider than the ribbon
+   so a finger can find it. */
+.person-story-mark {
+    position: absolute;
+    z-index: 4;
+    width: 20px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: transform .18s ease;
+}
+.person-story-mark::after { content: ""; position: absolute; inset: -6px; }
+.person-story-mark svg { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+.person-story-mark__ribbon { fill: var(--ft-story-mark); }
+.person-story-mark__lines { stroke: var(--ft-story-mark-ink); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.person-story-mark:hover { transform: translateY(-2px); }
 
 /* The birthday bird: perched on a person's top edge, never in the way of a click. */
 .person-bird {
@@ -3182,38 +3356,376 @@ html[data-motion="off"] .person-bird { animation: none !important; stroke-dashar
     --ft-leaf-tint-0: #a9c99a;
     --ft-leaf-tint-1: #d3e2a8;
     --ft-leaf-tint-2: #f2d491;
-    --ft-leaf-tint-3: #a5cfc2;
+    --ft-leaf-tint-3: #c9c681;
     --ft-leaf-tint-4: #ecbd94;
     --ft-leaf-ink-0: #14240f;
     --ft-leaf-ink-1: #1c2b12;
     --ft-leaf-ink-2: #2e2205;
-    --ft-leaf-ink-3: #0c241c;
+    --ft-leaf-ink-3: #26250a;
     --ft-leaf-ink-4: #2b1608;
 }
 [data-theme="dark"] .ft-viewport,
 [data-theme="dark"] .ft-loading-surface,
 [data-theme="dark"] #ft-splash.ft-splash--tree {
     background:
+        var(--ft-hills) left bottom / 100% 36% no-repeat,
         radial-gradient(ellipse at 15% 28%, rgba(86, 112, 190, 0.16) 0%, transparent 48%),
         radial-gradient(ellipse at 85% 72%, rgba(60, 90, 160, 0.12) 0%, transparent 42%),
         linear-gradient(to bottom, #0a1024 0%, #182544 100%);
 }
+[data-theme="dark"] .ft-viewport { --ft-hills: url("/images/hills-night.svg"); }
 [data-theme="dark"] .facts-banner {
-    background: linear-gradient(to bottom, rgba(12, 20, 44, 0.72) 0%, rgba(12, 20, 44, 0.72) 60%, rgba(12, 20, 44, 0.15) 100%);
+    background: rgba(12, 20, 44, 0.72);
 }
-/* A crescent, bottom right, clear of the toolbar and the hero card. Behind the tree. */
+/* A crescent, top left under the app bar and facts banner, clear of the hero card. Behind the tree. */
 [data-theme="dark"] .ft-viewport::before {
     content: "";
     position: absolute;
-    right: 44px;
-    bottom: 48px;
+    left: 48px;
+    top: 128px;
     width: 46px;
     height: 46px;
     border-radius: 50%;
     box-shadow: inset -13px 8px 0 0 #f1e6c4;
-    filter: drop-shadow(0 0 10px rgba(241, 230, 196, 0.35));
+    /* A soft halo: a tight bright one and a wide faint one. */
+    filter: drop-shadow(0 0 8px rgba(241, 230, 196, 0.55)) drop-shadow(0 0 30px rgba(241, 230, 196, 0.35));
     pointer-events: none;
 }
 
 /* The People search box was a pale filled field on the dark page. */
 [data-theme="dark"] .search-field { background: rgba(255, 255, 255, 0.04); }
+
+/* ── Front door: the invitee's welcome on /register ────────────────────── */
+.ft-door { text-align: center; }
+.ft-door__view { display: block; width: 100%; height: 120px; margin: 4px 0 14px; }
+.ft-door__hill { fill: var(--ft-green-200); }
+.ft-door__hill--far { opacity: .55; }
+.ft-door h1 { font-family: var(--ft-font-display); font-style: italic; font-size: 26px; line-height: 1.25;
+    color: var(--ft-green-800); margin: 0 0 10px; text-wrap: balance; overflow-wrap: anywhere; }
+.ft-door p { font-size: 17px; color: var(--ft-text-primary); margin: 0 0 18px; }
+.ft-door .mud-button-root { font-size: 18px; min-height: 52px; }
+.ft-door__fine { font-size: 13px; color: var(--ft-gray-600); margin-top: 12px; }
+
+/* ── Invite paths (admins and editors) ─────────────────────────────────── */
+.ft-paths { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; color: var(--ft-text-primary); }
+.ft-paths h1 { font-family: var(--ft-font-display); font-style: italic; font-size: 26px; color: var(--ft-green-800); margin: 0 0 6px; }
+.ft-paths h2 { font-size: 18px; margin: 0 0 4px; }
+.ft-paths section { background: var(--ft-surface-card); border-radius: var(--ft-radius-card); padding: 18px 20px; margin-top: 16px; }
+.ft-paths ol, .ft-paths ul { padding-left: 22px; margin: 8px 0 0; }
+.ft-paths li { margin-top: 6px; line-height: 1.55; }
+.ft-paths__lead, .ft-paths__who { color: var(--ft-gray-600); }
+.ft-paths__who { font-size: 13px; }
+.ft-paths__tip { font-size: 13px; margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--ft-green-600); }
+.ft-paths__tree ul { border-left: 2px solid var(--ft-line-border); }
+.ft-paths__risks { border: 1px solid var(--ft-green-600); }
+
+/* Flowcharts: boxes joined downward, branches side by side, stacked on a narrow screen. */
+.ft-flow { display: flex; flex-direction: column; align-items: center; margin-top: 12px; text-align: center; font-size: 14px; }
+.ft-flow div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ft-flow__box { display: block; border: 1px solid var(--ft-line-border); border-radius: 10px; padding: 8px 12px; background: var(--ft-surface-card); line-height: 1.35; }
+.ft-flow div.ft-flow__box { display: block; }
+.ft-flow__box small { display: block; font-size: 12px; color: var(--ft-gray-600); }
+.ft-flow__box--start { border: 2px solid var(--ft-green-600); font-weight: 600; }
+.ft-flow__box--done { background: color-mix(in srgb, var(--ft-green-600) 18%, var(--ft-surface-card)); border-color: var(--ft-green-600); }
+.ft-flow__box--ask { background: color-mix(in srgb, #e0a93b 22%, var(--ft-surface-card)); border-color: #e0a93b; }
+.ft-flow__box--stop { border-style: dashed; color: var(--ft-gray-600); }
+/* The line down into each box. */
+.ft-flow div.ft-flow__box + .ft-flow__box, .ft-flow div.ft-flow__box + .ft-flow__split,
+.ft-flow__label + .ft-flow__box { margin-top: 18px; position: relative; }
+.ft-flow div.ft-flow__box + .ft-flow__box::before, .ft-flow div.ft-flow__box + .ft-flow__split::before,
+.ft-flow__label + .ft-flow__box::before { content: ""; position: absolute; left: 50%; bottom: 100%; height: 18px; border-left: 2px solid var(--ft-green-600); }
+.ft-flow div.ft-flow__split { flex-direction: row; align-items: flex-start; align-self: stretch; gap: 12px; border-top: 2px solid var(--ft-green-600); padding-top: 8px; }
+.ft-flow__split > div { flex: 1; }
+.ft-flow__split > div.ft-flow__wide { flex: 2.2; }
+.ft-flow__split > div > .ft-flow__split { margin-top: 18px; }
+.ft-flow__label { font-size: 12px; font-weight: 700; color: var(--ft-green-800); }
+.ft-flow.ft-flow--lanes { flex-direction: row; align-items: flex-start; gap: 20px; }
+.ft-flow__lane { flex: 1; align-self: stretch; }
+.ft-paths ul.ft-flow__key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.ft-flow__key .ft-flow__box { padding: 3px 10px; }
+@media (max-width: 700px) {
+    .ft-flow.ft-flow--lanes { flex-direction: column; align-items: stretch; gap: 28px; }
+    .ft-flow div.ft-flow__split { gap: 8px; }
+    /* Three columns don't fit a phone: the second question's branches go under one another. */
+    .ft-flow__wide > .ft-flow__split { flex-direction: column !important; align-items: stretch !important; }
+    .ft-flow__split > div.ft-flow__wide { flex: 1.8; }
+}
+.ft-flow__after { margin: 16px 0 0; }
+
+/* The "who are you?" questions wear the welcome screen's hills and type. */
+.ft-welcome__view { display: block; width: 100%; height: 72px; margin-bottom: 12px; }
+.ft-welcome__question { font-family: var(--ft-font-display); font-style: italic; font-size: 1.35rem; line-height: 1.3; color: var(--ft-green-800); text-align: center; margin: 0 0 16px; }
+.ft-welcome__answers { display: flex; flex-direction: column; gap: 10px; }
+/* The page title takes focus after navigation for screen readers; it isn't a control, so no box. */
+h1[tabindex="-1"]:focus { outline: none; }
+
+/* Today's birthdays: the name is pressable, and unlike the trivia it shows on a phone too. */
+.facts-banner-person { background: none; border: 0; padding: 0; font: inherit; color: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+    .facts-banner.facts-banner--today { display: flex !important; top: 68px; height: auto; min-height: 44px; padding: 6px 16px; }
+    .facts-banner--today .facts-banner-text { white-space: normal; }
+}
+
+/* ── Life list in the person panel (2026-12-24) ── */
+.ft-life { margin-top: 20px; padding-top: 16px; border-top: 0.5px solid var(--ft-line-border); }
+.ft-life-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ft-text-muted); }
+.ft-life-add { display: flex; align-items: center; gap: 4px; padding: 0; border: none; background: transparent; cursor: pointer;
+    font: 12px var(--ft-font-body); letter-spacing: normal; color: var(--ft-green-600); }
+.ft-life-empty { font-size: 12px; color: var(--ft-text-muted); margin: 0; }
+.ft-life-list { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 2px solid var(--ft-line-border); }
+.ft-life-list li { display: flex; align-items: flex-start; gap: 4px; }
+.ft-life-list li + li { margin-top: 10px; }
+.ft-life-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ft-life-date, .ft-life-more { font-size: 13px; color: var(--ft-text-muted); }
+.ft-life-title { font-size: 15px; color: var(--ft-gray-700); }
+.ft-life-notes { white-space: pre-line; }
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+    .ft-life-add { min-height: 44px; }
+    .ft-life-list .mud-icon-button { min-width: 44px; min-height: 44px; }
+}
+
+/* Choosing people in a form: PersonPicker and PersonChip (2026-12-24). */
+.ft-add-new { display: inline-flex; align-items: center; gap: 8px; color: var(--ft-green-600); font-weight: 600; }
+.ft-pick-year { opacity: 0.65; margin-left: 6px; }
+.ft-pick-hint { font-size: 13px; line-height: 1.4; margin-top: 4px; color: var(--mud-palette-error); }
+.mud-chip.ft-person-chip { background: var(--ft-green-50); color: var(--ft-green-800); }
+.mud-chip.ft-person-chip--muted { background: var(--ft-gray-100); color: var(--ft-gray-600); }
+/* The visible cross stays small; the area that takes a tap is 44px. */
+.ft-person-chip .mud-chip-close-button { position: relative; }
+.ft-person-chip .mud-chip-close-button::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.ft-chip-new { margin-left: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.ft-also-parent { display: flex; align-items: center; min-height: 44px; }
+
+/* The stories list and one story's own page (2026-12-24; rows under a hill 2026-12-27). */
+.ft-story-list { list-style: none; margin: 0; padding: 0; }
+.ft-story-list li + li { border-top: 1px solid var(--ft-line-border); }
+.ft-story-row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 16px;
+    padding: 18px 8px;
+    color: inherit;
+    text-decoration: none;
+}
+.ft-story-row:hover { background: var(--ft-surface-card); }
+.ft-story-row:hover .ft-story-row__title { text-decoration: underline; text-underline-offset: 3px; }
+.ft-story-row:focus-visible { outline: 2px solid var(--ft-green-600); outline-offset: -2px; }
+.ft-story-row__leaf {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50% 9% 50% 9%;
+    background: var(--leaf);
+    color: #1c2b12;
+    font-size: 13px;
+    font-weight: 600;
+}
+.ft-story-row__words { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.ft-story-row__title { font: 600 20px/1.3 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-story-row__start { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 1.6; color: var(--ft-text-primary); }
+.ft-story-row .ft-story-meta { margin: 2px 0 0; }
+.ft-story-row__date { font-size: 13px; color: var(--ft-text-secondary); white-space: nowrap; padding-top: 4px; }
+@media (max-width: 600px) {
+    .ft-story-row { grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; padding: 16px 0; }
+    .ft-story-row__date { grid-column: 2; padding-top: 0; }
+    .ft-story-row__start { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+}
+.ft-story-meta { font-size: 13px; color: var(--ft-text-secondary); margin: 4px 0 10px; line-height: 1.5; }
+.ft-story-meta a, .ft-story-back, .ft-story-body a { color: var(--ft-green-600); }
+.ft-story-body a { text-decoration: underline; text-underline-offset: 3px; }
+.ft-story-tags { margin: 0 0 16px; }
+.ft-story-tag-button { min-height: 44px; }
+.ft-story-back { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.ft-story-title { font-family: var(--ft-font-display); font-size: 30px; line-height: 1.25; color: var(--ft-green-800); margin: 4px 0; overflow-wrap: anywhere; }
+.ft-story-body { font-size: 18px; line-height: 1.7; color: var(--ft-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; margin: 20px 0 28px; }
+
+/* Photo editing (PhotoEditDialog) */
+.ft-photo-edit { display: flex; flex-direction: column; align-items: stretch; }
+.ft-crop { position: relative; align-self: center; max-width: 100%; overflow: hidden; touch-action: none; cursor: crosshair; }
+.ft-crop canvas { display: block; max-width: 100%; max-height: 45vh; }
+.ft-crop__box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55); pointer-events: none; }
+.ft-photo-edit__hint { margin: 8px 0 12px; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
+.ft-photo-edit__turns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+
+/* The family Photos page */
+.ft-photos-header { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+.ft-photos-title { flex: 1; margin: 0; font: italic 500 24px/1.2 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-photos-filter { max-width: 320px; margin-bottom: 20px; }
+.ft-photo-tile__people { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.ft-photo-tile__person { border: none; background: transparent; padding: 4px 0; min-height: 32px; cursor: pointer; font: inherit; font-size: 13px; color: var(--ft-green-600); text-align: left; }
+.ft-photo-tile__person:hover, .ft-photo-tile__person:focus-visible { text-decoration: underline; }
+@media (hover: none) and (pointer: coarse) { .ft-photo-tile__person { min-height: 44px; } }
+
+/* Photos: filters, then a gallery or a list */
+.ft-photos-tools { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.ft-photos-tool { flex: 1 1 220px; min-width: 0; }
+.ft-photos-tool--narrow { flex: 0 1 180px; }
+.ft-photos-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0 16px; }
+.ft-photos-count { flex: 1; font-size: 13px; color: var(--ft-text-muted); }
+.ft-photos-views { width: auto; }
+.ft-photo-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+@media (max-width: 480px) { .ft-photo-gallery { grid-template-columns: 1fr 1fr; gap: 10px; } }
+.ft-photo-tile__foot { display: flex; align-items: flex-start; gap: 4px; }
+.ft-photo-tile__about { flex: 1; min-width: 0; }
+.ft-menu-remove { color: var(--mud-palette-error); }
+
+.ft-photo-row { display: grid; grid-template-columns: 72px minmax(0, 1.4fr) minmax(0, 1fr) 100px 48px; gap: 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ft-line-border); font-size: 14px; }
+.ft-photo-row--head { border-top: none; font-size: 12px; font-weight: 600; color: var(--ft-text-muted); padding-bottom: 4px; }
+.ft-photo-row__thumb { width: 72px; height: 72px; border-radius: 8px; overflow: hidden; background: var(--ft-surface-card); }
+.ft-photo-row__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ft-photo-row__caption { overflow-wrap: anywhere; }
+.ft-photo-row__date { color: var(--ft-text-muted); font-size: 13px; }
+/* A phone has no room for columns: the picture, then who and caption beside it, and the menu. */
+@media (max-width: 640px) {
+    .ft-photo-row { grid-template-columns: 72px minmax(0, 1fr) 48px; gap: 2px 12px; }
+    .ft-photo-row--head, .ft-photo-row__date { display: none; }
+    .ft-photo-row__thumb { grid-row: span 2; }
+    .ft-photo-row__who { grid-column: 2; grid-row: 1; }
+    .ft-photo-row__caption { grid-column: 2; grid-row: 2; }
+    .ft-photo-row > .mud-menu { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* Who made the app: quiet, but 44px tall to tap. */
+.ft-maker {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 12px;
+    color: var(--ft-text-muted);
+    text-decoration: none;
+}
+.ft-maker:hover { text-decoration: underline; }
+.ft-page-footer a.ft-maker { font-weight: 400; color: var(--ft-text-muted); }
+.ft-album-note { margin: 40px 0 0; text-align: center; font-size: 13px; color: var(--ft-text-muted); }
+/* A link to this section stops below the fixed top bar. */
+#made-by { scroll-margin-top: 80px; }
+
+/* ── The page is the hill (Add / Edit person and Admin, 2026-12-27) ────────── */
+:root {
+    --ft-hill-pine: #205446;
+    --ft-hill-teal: #2f6b5a;
+    --ft-paper-wood: #d9572b;
+    --ft-paper-gold: #e0a93b;
+    --ft-paper-sage: #8db26b;
+    --ft-paper-orange: #c97b3a;
+    --ft-paper-teal: #5f9e78;
+    --ft-paper-cream: #f3d27a;
+    --ft-paper-clay: #d58a4b;
+}
+[data-theme="dark"] {
+    --ft-hill-pine: #16352c;
+    --ft-hill-teal: #21493e;
+}
+.ft-form-page--hill, [data-theme="dark"] .ft-form-page--hill { background: var(--ft-surface); }
+.ft-hill-column { max-width: 960px; margin: 0 auto; padding: 24px 20px 0; }
+
+.ft-pagehill { position: relative; overflow: hidden; height: 330px; background: var(--ft-hill-pine); }
+.ft-pagehill__back, .ft-pagehill__front { position: absolute; left: 0; bottom: -1px; width: 100%; }
+.ft-pagehill__back { height: 170px; fill: var(--ft-hill-teal); }
+.ft-pagehill__front { height: 110px; fill: var(--ft-surface); }
+.ft-pagehill__tree {
+    position: absolute;
+    right: max(16px, calc(50% - 560px));
+    bottom: 14px;
+    width: 290px;
+    height: 290px;
+}
+.ft-pagehill__wood { fill: none; stroke: var(--ft-paper-wood); stroke-linecap: round; }
+.ft-pagehill__words { position: relative; max-width: 960px; margin: 0 auto; padding: 48px 20px 0; color: #fff; }
+.ft-pagehill__title {
+    max-width: 560px;
+    margin: 0;
+    font: 600 clamp(32px, 6vw, 48px)/1.1 var(--ft-font-display);
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+/* Routes moves focus to the h1 for screen readers; a heading isn't a control, so no box round it. */
+.ft-pagehill__title:focus,
+.ft-pagehill__title:focus-visible { outline: none !important; }
+.ft-pagehill__subtitle { margin: 8px 0 0; font-size: 18px; color: #e4ecd9; }
+
+.ft-pagehill__leaves { position: absolute; inset: 0; pointer-events: none; }
+.ft-pagehill__leaf {
+    --size: 46px;
+    position: absolute;
+    left: var(--x);
+    bottom: var(--y);
+    display: grid;
+    place-items: center;
+    width: var(--size);
+    height: var(--size);
+    margin-left: calc(var(--size) / -2);
+    border-radius: 50% 9% 50% 9%;
+    font-size: calc(var(--size) * 0.33);
+    font-weight: 600;
+    background: var(--leaf);
+    color: #1c2b12;
+}
+.ft-pagehill__leaf--self { --size: 88px; }
+.ft-pagehill__leaf--partner { --size: 54px; }
+.ft-pagehill__leaf--small { --size: 38px; }
+.ft-pagehill__leaf--gold { --leaf: var(--ft-paper-gold); }
+.ft-pagehill__leaf--sage { --leaf: var(--ft-paper-sage); }
+.ft-pagehill__leaf--orange { --leaf: var(--ft-paper-wood); }
+.ft-pagehill__leaf--teal { --leaf: var(--ft-paper-teal); }
+.ft-pagehill__leaf--cream { --leaf: var(--ft-paper-cream); }
+.ft-pagehill__leaf--clay { --leaf: var(--ft-paper-clay); }
+.ft-leaf-fill--gold { fill: var(--ft-paper-gold); }
+.ft-leaf-fill--sage { fill: var(--ft-paper-sage); }
+.ft-leaf-fill--orange { fill: var(--ft-paper-orange); }
+.ft-leaf-fill--teal { fill: var(--ft-paper-teal); }
+.ft-leaf-fill--cream { fill: var(--ft-paper-cream); }
+
+/* The form on the plain page under the hill. */
+.ft-person-form { display: flex; flex-direction: column; gap: 30px; font-family: var(--ft-font-body); }
+.ft-form-heading { margin: 0 0 12px; font: 600 23px/1.2 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-form-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 30px 44px; align-items: start; }
+.ft-form-columns > div { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+.ft-relationships-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 16px; }
+
+@media (max-width: 600px) {
+    .ft-pagehill { height: 310px; }
+    .ft-pagehill__words { padding-top: 28px; }
+    .ft-pagehill__title, .ft-pagehill__subtitle { max-width: 68%; }
+    .ft-pagehill__tree { width: 150px; height: 150px; right: -28px; bottom: 76px; }
+    .ft-pagehill__leaf { --size: 32px; left: var(--mx); bottom: var(--my); }
+    .ft-pagehill__leaf--self { --size: 60px; }
+    .ft-pagehill__leaf--partner { --size: 38px; }
+    .ft-pagehill__leaf--small { --size: 28px; }
+}
+.ft-hill-column--wide { max-width: 1100px; }
+.ft-waiting-items { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-bottom: 24px; }
+.ft-waiting-item {
+    flex: 1 1 240px;
+    display: flex;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.ft-waiting-item__leaf { flex: none; width: 18px; height: 18px; margin-top: 6px; border-radius: 50% 9% 50% 9%; background: var(--leaf); }
+.ft-waiting-item__title { display: block; font: 600 22px/1.25 var(--ft-font-display); color: var(--ft-green-800); }
+.ft-waiting-item__note { display: block; font-size: 14px; color: var(--ft-text-secondary); }
+
+/* Decade labels on a phone (2026-12-27): even faint ones were too much on a small screen, so by default
+   they show while the tree is being moved, clearly, and then fade. Hidden and Clear stay as chosen. */
+@media (max-width: 768px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+    html[data-years="faint"] .ft-band-label {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 4px;
+        background: color-mix(in srgb, var(--ft-surface, #fff) 70%, transparent);
+        opacity: 0;
+        transition: opacity 0.4s;
+    }
+    html[data-years="faint"] .ft-timeline--moving .ft-band-label { opacity: 0.85; transition-duration: 0.12s; }
+}
+/* Sideways, the first-visit hint sat on top of the open control panel: keep it at the very bottom. */
+@media (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ft-tree-hint { bottom: 12px; } }
