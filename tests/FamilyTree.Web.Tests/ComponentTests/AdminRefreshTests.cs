@@ -29,6 +29,30 @@ public class AdminRefreshTests : ComponentTestBase
         cut.FindComponent<Bunit.TestDoubles.Stub<DashboardTab>>().Instance.Should().NotBeSameAs(before);
     }
 
+    // The tab numbers are counted by hand in Admin.razor, so check they land where they say.
+    [Fact]
+    public async Task OverviewRows_LandOnTheirTabs()
+    {
+        ComponentFactories.AddStub<DashboardTab>();
+        ComponentFactories.AddStub<DeletedTab>();
+        ComponentFactories.AddStub<UsersTab>();
+        Services.AddSingleton<IStoryService>(new FakeStoryService());
+        Services.AddSingleton<IDataCheckService>(new FakeDataCheckService());
+        var superUser = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [new(System.Security.Claims.ClaimTypes.Role, "SuperUser")], "test"));
+        RenderComponent<MudPopoverProvider>();
+        var cut = RenderComponent<Admin>(p => p.AddCascadingValue(
+            Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(superUser))));
+        var overview = cut.FindComponent<Bunit.TestDoubles.Stub<DashboardTab>>().Instance.Parameters;
+        var (deleted, users) = (overview.Get(x => x.OnOpenDeleted), overview.Get(x => x.OnOpenUsers));
+
+        await cut.InvokeAsync(() => deleted.InvokeAsync());
+        cut.WaitForAssertion(() => cut.FindComponents<Bunit.TestDoubles.Stub<DeletedTab>>().Should().ContainSingle());
+
+        await cut.InvokeAsync(() => users.InvokeAsync());
+        cut.WaitForAssertion(() => cut.FindComponents<Bunit.TestDoubles.Stub<UsersTab>>().Should().ContainSingle());
+    }
+
     [Fact]
     public void AStoryAwaitingApproval_IsListedUnderTheHill()
     {

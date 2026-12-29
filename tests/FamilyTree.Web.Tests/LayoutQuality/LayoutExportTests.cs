@@ -89,6 +89,27 @@ public class LayoutExportTests : ComponentTestBase
         Services.GetRequiredService<LayoutImprover>().Decide().Should().Be(LayoutImprover.Why.Asked);
     }
 
+    // 2026-12-27: these rows looked clickable and did nothing.
+    [Theory, InlineData(true), InlineData(false)]
+    [Trait("Category", "Regression")]
+    public async Task ManageRows_OpenTheirTabs_AndUsersIsForTheSuperUser(bool superUser)
+    {
+        Services.AddSingleton<IDashboardService>(new Stats(superUser));
+        Services.AddSingleton<ILayoutExportService>(new Export());
+        RenderComponent<MudBlazor.MudPopoverProvider>(); // the import panel has a dropdown
+        var opened = new List<string>();
+        var cut = RenderComponent<DashboardTab>(p => p
+            .Add(x => x.OnOpenDeleted, () => opened.Add("deleted"))
+            .Add(x => x.OnOpenUsers, () => opened.Add("users")));
+        cut.WaitForElement(".ft-admin-dashboard-scope");
+
+        await ClickAsync(cut.Find("button.ft-admin-open-deleted"));
+        cut.FindAll("button.ft-admin-open-users").Should().HaveCount(superUser ? 1 : 0);
+        if (superUser) await ClickAsync(cut.Find("button.ft-admin-open-users"));
+
+        opened.Should().Equal(superUser ? ["deleted", "users"] : ["deleted"]);
+    }
+
     [Fact]
     public async Task ImportingAFile_ShowsWhatItWouldDo_AndAddsOnlyWhenAsked()
     {

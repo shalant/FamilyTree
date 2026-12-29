@@ -54,6 +54,17 @@ public class BetterLayoutTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         await ReloadAsync(page);
         await Expect(offer).ToBeHiddenAsync();
         Assert.True(await XAsync(page, "Zoe") < await XAsync(page, "Aaron"));
+
+        // On a phone too they can go back, from the control panel.
+        await page.SetViewportSizeAsync(390, 844);
+        await page.Locator(".ft-appbar-family-title").ClickAsync();
+        var choices = page.Locator(".ft-mobile-panel-layout");
+        await Expect(choices).ToHaveCountAsync(2);
+        await SaveScreenshotAsync(page, "better-layout-phone-choice");
+        await choices.First.ClickAsync();
+        await Expect(page.Locator(".ft-mobile-panel")).ToHaveCountAsync(0);
+        await page.WaitForTimeoutAsync(1000);
+        Assert.True(await XAsync(page, "Aaron") < await XAsync(page, "Zoe"));
     }
 
     private static async Task ReloadAsync(IPage page)

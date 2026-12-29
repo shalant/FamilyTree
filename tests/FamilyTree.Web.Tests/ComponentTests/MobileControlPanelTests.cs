@@ -87,6 +87,35 @@ public class MobileControlPanelTests : ComponentTestBase
     }
 
     [Fact]
+    public void ViewerWithOneLayout_IsNotOfferedAChoice()
+    {
+        Services.GetRequiredService<TreeContextService>().ToggleMobilePanel();
+
+        RenderComponent<MobileControlPanel>().FindAll(".ft-mobile-panel-layout").Should().BeEmpty();
+    }
+
+    // 2026-12-27: the picker was only in the desktop toolbar, so a relative who said yes to a better
+    // layout on a phone was stuck with it.
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void FamilyMemberOnAnImprovedLayout_CanSwitchBack()
+    {
+        var treeContext = Services.GetRequiredService<TreeContextService>();
+        var selector = Services.GetRequiredService<LayoutEngineSelector>();
+        selector.UseKept(new(Guid.NewGuid(), new Dictionary<Guid, double>(), 1, 2, new DateTime(2026, 12, 27)));
+        treeContext.ToggleMobilePanel();
+        var cut = RenderComponent<MobileControlPanel>();
+        var options = cut.FindAll(".ft-mobile-panel-layout");
+        options.Should().HaveCount(2);
+        options[1].GetAttribute("aria-pressed").Should().Be("true");
+
+        options[0].Click();
+
+        selector.Current.Should().Be(selector.Default);
+        treeContext.MobilePanelOpen.Should().BeFalse();
+    }
+
+    [Fact]
     public void BackdropTap_ClosesPanel()
     {
         var treeContext = Services.GetRequiredService<TreeContextService>();

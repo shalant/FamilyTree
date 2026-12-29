@@ -217,7 +217,7 @@ depth, which would remove the fragile birth-year inference machinery entirely.
 | `Home.razor` | Orchestrator — owns all state, dialog invocation, focus, drag positions |
 | `HeroOverlayComponent` | Floating info card (focus person stats); draggable; desktop only — mobile uses `MobileControlPanel` instead |
 | `CustomToolbar` | Floating toolbar (zoom, center, reset; layout engine picker for a viewer with more than one engine, desktop only); draggable on desktop. On mobile (`ForceCollapsed`) it's a fixed mini pill whose expand arrow opens `MobileControlPanel` instead of expanding inline |
-| `MobileControlPanel` | Mobile-only combined panel (focus person info + zoom/center/reset); opened via the AppBar identity tap or the toolbar's mini pill, both through `TreeContextService`'s `MobilePanelOpen`/`ToggleMobilePanel`/`CloseMobilePanel` |
+| `MobileControlPanel` | Mobile-only combined panel (focus person info + zoom/center/reset, and the layout choice for a viewer with more than one); opened via the AppBar identity tap or the toolbar's mini pill, both through `TreeContextService`'s `MobilePanelOpen`/`ToggleMobilePanel`/`CloseMobilePanel` |
 | `ConfirmDialog` | Generic destructive-action confirmation dialog |
 | `SiblingInferenceDialog` | Offers to link additional siblings when a new sibling is added |
 | `LoginOverlay` | Full-page auth card; handles email/password POST and Google OAuth redirect |

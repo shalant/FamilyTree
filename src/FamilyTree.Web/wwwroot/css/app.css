@@ -2218,6 +2218,9 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
 }
 
 .ft-mobile-panel-btn--wide::before { display: none; }
+.ft-mobile-panel-layouts { margin-top: 16px; }
+.ft-mobile-panel-layouts .ft-mobile-panel-stats { margin-bottom: 0; }
+.ft-mobile-panel-layout[aria-pressed="true"] { border-color: var(--ft-green-600); font-weight: 700; }
 
 .ft-mobile-panel-btn--wide:active {
     transform: scale(0.98);
@@ -2423,6 +2426,19 @@ body:has(#components-reconnect-modal:is(.components-reconnect-show, .components-
    stretching to fill whatever space MudTabs hands it. */
 .ft-admin-nav-row { cursor: pointer; border-radius: 8px; transition: background-color 0.1s; }
 .ft-admin-nav-row:hover { background: var(--ft-green-50); }
+button.ft-admin-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
 
 /* ── Mobile baseline ──────────────────────────────────────────────────────────
    A phone is 768px wide or less, or a short touch screen: a phone held sideways is up to about 930px

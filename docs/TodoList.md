@@ -77,7 +77,9 @@ Details and scores: ADR 004, "Large trees".
       (Admin, Dashboard, "Look for a better layout now"). Check that "Always On" is set on the App
       Service, or the site sleeps at night and never looks.
 - [ ] Then offer it to the family: `Layout__OfferBetter=Everyone`.
-- [ ] A phone has no layout picker, so someone who says yes there can't switch back.
+- [x] Fixed 2026-12-27 (branch `fix/admin-rows-and-phone-layout-picker`): the phone panel has the layout choice
+      too, for anyone with more than one, so someone who said yes there can switch back.
+- [ ] After switching back and reloading, the improved layout is no longer in the picker, on any screen.
 - [ ] Confirm the unclear entries in the document before any import.
 
 ---
@@ -102,8 +104,8 @@ Details and scores: ADR 004, "Large trees".
 - [ ] Later, maybe: a "heavy graphics" setting using look 21, built and pushed on `feat/hills-that-open`
       (not merged; keep the branch).
 - [ ] Decide whether People, Dashboard, Photos, Stories and Settings get the same look.
-- [ ] Admin Overview's "Deleted people" and "Users" rows look clickable and do nothing (they didn't before
-      this change either).
+- [x] Fixed 2026-12-27 (branch `fix/admin-rows-and-phone-layout-picker`): Admin Overview's "Deleted people" and
+      "Users" rows open their tabs. Users shows only for the super-user, who alone has that tab.
 
 ---
 
@@ -151,6 +153,7 @@ Details and scores: ADR 004, "Large trees".
       return to a box just left.
 - [ ] `ANewMothersChildren_...` (desktop) failed once on GitHub (2026-12-25, PR #235): the pop-up's "Last name"
       was empty. That test fills boxes without clicking, so the fix above may not cover it. Not reproduced.
+      Seen again 2026-12-27 (phone, local, six browser suites at once); 8 of 8 passed when repeated.
 - [x] A Photos page (branch `feat/photos-page`, 2026-12-25, asked by the user): every family photo in one place,
       who is in each, tap a name to see only theirs, and add one saying who is in it. "Who's in it" now searches by
       typing instead of one long list.
