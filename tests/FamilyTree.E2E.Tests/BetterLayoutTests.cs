@@ -34,6 +34,7 @@ public class BetterLayoutTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         // No thanks: the tree stays, and a reload doesn't ask again.
         var offer = page.GetByText("found a better layout");
         await Expect(offer).ToBeVisibleAsync();
+        await Expect(page.Locator(".ft-better-layout-change")).ToContainTextAsync("It ");
         await SaveScreenshotAsync(page, "better-layout-offer");
         Assert.True(await XAsync(page, "Aaron") < await XAsync(page, "Zoe"));
         await page.GetByRole(AriaRole.Button, new() { Name = "Keep this one" }).ClickAsync();
@@ -65,6 +66,16 @@ public class BetterLayoutTests(E2eAppFixture fixture) : E2eTestBase(fixture)
         await Expect(page.Locator(".ft-mobile-panel")).ToHaveCountAsync(0);
         await page.WaitForTimeoutAsync(1000);
         Assert.True(await XAsync(page, "Aaron") < await XAsync(page, "Zoe"));
+
+        // And change their mind again after a reload: it is still in the list, and not asked about.
+        await ReloadAsync(page);
+        await Expect(offer).ToBeHiddenAsync();
+        Assert.True(await XAsync(page, "Aaron") < await XAsync(page, "Zoe"));
+        await page.Locator(".ft-appbar-family-title").ClickAsync();
+        await Expect(choices).ToHaveCountAsync(2);
+        await choices.Last.ClickAsync();
+        await page.WaitForTimeoutAsync(1000);
+        Assert.True(await XAsync(page, "Zoe") < await XAsync(page, "Aaron"));
     }
 
     private static async Task ReloadAsync(IPage page)

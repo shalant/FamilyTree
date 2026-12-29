@@ -44,11 +44,11 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     // The last version cut from this code (docs/Testing/layout-versions.md). Anything changed
     // since is unreleased; the picker shows this engine as "Newest". Set by
     // scripts/cut-layout-version.ps1, never by hand.
-    public const string Version = "v7";
+    public const string Version = "v8";
 
     // The day that version was cut, shown beside it in the picker so a screenshot says which
     // code drew it. Set by the same script.
-    public const string VersionDate = "27-dec-26";
+    public const string VersionDate = "28-dec-26";
 
     // Same values as FamilyTreeLayoutEngine, so the two can be compared like for like.
     private const int NodeSpacingX = 120;
@@ -86,6 +86,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
     private const int SmallPart = 45;        // a part this small is arranged as it is, not cut further
     private const int DrawsPerPerson = 50;   // changes tried, per person in the part, each time over
     private const int Regroupings = 300;     // orders tried of the families round one couple
+    private const int RegroupShare = 65;     // of 100 rounds, how many regroup, where a couple is crowded (was 30 until 2026-12-28)
     private const int BestOrders = 6;        // of those, how many are worth improving
     private const int PoolSize = 8;          // good drawings kept, to combine
     private const double PartWander = 2500;  // how much worse a step may be, at the start of arranging a part
@@ -119,6 +120,8 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         public readonly Action? Tick = tick;
         public double Score, ShownScore;
         public int Tangles, ShownTangles;
+        // Only measuring: the arrangements people are looking at are neither read nor replaced.
+        public bool Measuring { get; init; }
         public Func<int> CountTangles = () => 0; // in the drawing scored last
         public readonly Dictionary<Guid, double> Places = [];
         public readonly List<List<Dictionary<Guid, double>>> Pools = []; // for each separate family tree, best first
@@ -152,6 +155,22 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         var pool = Enumerable.Range(0, plan.Pools.Max(p => p.Count))
             .Select(k => plan.Pools.Where(p => p.Count > 0).SelectMany(p => p[Math.Min(k, p.Count - 1)]).ToDictionary()).ToList();
         return new Found(plan.Places, plan.Score, plan.ShownScore, plan.Tangles, plan.ShownTangles) { Pool = pool.Count > 0 ? pool : [plan.Places] };
+    }
+
+    // Somebody has to be far from their parents where three large families meet, and it should be the
+    // oldest (asked for 2026-12-28): full cost for anyone up to 50 years above the youngest, less from
+    // there, a fifth from 100 on. By age, not by who is in focus, so a click moves nobody.
+    internal static double CostOfDistance(double yearsAboveYoungest) => 1 - 0.8 * Math.Clamp((yearsAboveYoungest - 50) / 50, 0, 1);
+
+    /// <summary>How tangled a drawing is, and how far children stand from under their parents on average.</summary>
+    internal (int Tangles, double FromParents) Faults(
+        List<PersonDto> people, List<CoupleDto> couples, IReadOnlyDictionary<Guid, double> places)
+    {
+        var plan = new Plan([places], 0, 0, null) { Measuring = true };
+        Compute(people, couples, null, null, plan, "");
+        var away = people.Select(p => (p.Id, Parents: p.ParentIds.Where(plan.Places.ContainsKey).ToList())).Where(p => p.Parents.Count > 0)
+            .Select(p => Math.Abs(plan.Places[p.Id] - p.Parents.Average(i => plan.Places[i])));
+        return (plan.ShownTangles, away.DefaultIfEmpty(0).Average());
     }
 
     private FamilyTreeLayout Compute(
@@ -207,7 +226,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         {
             plan?.Pools.Add([]);
             var local = PlaceComponent(g, comp, layer, years, y, side, $"{key}/{componentOf[comp[0]]}", plan, out var searched);
-            if (searched) Searches++;
+            if (searched && plan is not { Measuring: true }) Searches++;
             var minX = comp.Min(i => local[i]);
             if (previousEnd is { } end)
                 dividers.Add(new ComponentDivider((end + cursor) / 2, 0, canvasHeight));
@@ -460,7 +479,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         private readonly record struct Seg(int Owner, double X1, double X2, double Y1, double Y2); // X1<=X2, Y1<=Y2
 
         private readonly int[] _comp, _y, _size;
-        private readonly double[] _name, _labelHeight;
+        private readonly double[] _name, _labelHeight, _nearness;
         private readonly List<Unit> _units = [];
         private readonly List<(int[] Kids, (int Person, bool Partner)[] Level)> _groups = []; // and everyone else on the children's rows
         private readonly List<(int A, int B)> _half = [], _links = [];
@@ -475,6 +494,9 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             (_comp, _y, _size) = ([.. comp], y, size);
             _name = new double[g.N];
             _labelHeight = new double[g.N];
+            _nearness = new double[g.N];
+            var youngest = comp.Max(i => y[i]);
+            foreach (var i in comp) _nearness[i] = CostOfDistance((youngest - y[i]) / PxPerYear);
             foreach (var i in comp) { _name[i] = NameWidth(g.People[i]); _labelHeight[i] = g.People[i].BirthDate is null ? 14 : 28; }
 
             // The same family units BuildConnectors draws.
@@ -586,7 +608,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                     kidSum += x[kids[k]];
                     if (!_closer) continue;
                     var away = Math.Abs(x[kids[k]] - stemX);
-                    cost += _w.ChildFar * (Math.Max(0, away - Near) + 0.5 * Math.Max(0, away - VeryFar));
+                    cost += _w.ChildFar * _nearness[kids[k]] * (Math.Max(0, away - Near) + 0.5 * Math.Max(0, away - VeryFar));
                 }
                 if (kids.Length > 0)
                 {
@@ -1314,7 +1336,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         // on every render, and the search takes far longer than the rest.
         Dictionary<int, List<int>> rows;
         Arrangement? known = null;
-        searched = plan?.Rounds > 0 || !Arrangements.TryGetValue(key, out known);
+        searched = plan is { Rounds: > 0 } or { Measuring: true } || !Arrangements.TryGetValue(key, out known);
         if (!searched)
         {
             rows = known!.Rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
@@ -1351,7 +1373,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             }
             if (Arrangements.Count >= ArrangementsKept) Arrangements.Clear();
             // Not the parts of a family, which would push out the arrangements people are looking at.
-            if (parts is null && (plan is null || plan.Rounds == 0)) Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
+            if (parts is null && plan is null or { Rounds: 0, Measuring: false }) Arrangements[key] = new Arrangement(rows.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray()), [.. blocks.Select(bl => bl.Members.ToArray())]);
         }
 
         // The finished positions are mirrored, not the rows: solving the mirrored rows gave a
@@ -1994,8 +2016,8 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 var next = how with { Seed = how.Seed + round };
                 var random = new Random(next.Seed);
                 var kind = pool.Count > 0 ? random.Next(100) : 100;
-                AddTo(pool, kind < 30 && crowded.Count > 0 ? Regroup(pool, crowded, random, next)
-                    : kind < 70 && pool.Count > 2 ? Combine(pool, random, next) : ArrangePart(next));
+                AddTo(pool, kind < RegroupShare && crowded.Count > 0 ? Regroup(pool, crowded, random, next)
+                    : kind < 85 && pool.Count > 2 ? Combine(pool, random, next) : ArrangePart(next));
             }
         }
 
@@ -2080,7 +2102,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         Order Regroup(List<(Order Order, double[] X)> pool, List<(int Hub, List<HashSet<int>> Families)> crowded, Random random, Parts how)
         {
             var x = pool[random.Next(pool.Count)].X;
-            var (_, families) = crowded[random.Next(2) == 0 ? 0 : random.Next(crowded.Count)];
+            var (_, families) = crowded[random.Next(100) < 85 ? 0 : random.Next(crowded.Count)];
             var large = families.Take(5).Where(f => f.Count >= 3).ToList();
             var home = Enumerable.Range(0, blocks.Count).Except(large.SelectMany(f => f)).ToHashSet();
             List<HashSet<int>> sets = [home, .. large];
@@ -2107,10 +2129,16 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 var score = cost(rows, toBeat, null).Score;
                 if (score < toBeat) orders[key] = Snapshot(score);
             }
+            // Which way round the families stand, the mirror image being the same.
+            string Standing(double[] at)
+            {
+                var order = Enumerable.Range(0, sets.Count).OrderBy(k => members[k].Average(m => at[m])).ToList();
+                return string.Join(",", order[0] < order[^1] ? order : Enumerable.Reverse(order));
+            }
             // Before it is improved, the best is nearly always the order the drawing had already, so each of
             // the better ones is improved a little before choosing between them.
             var tidied = orders.Values.OrderBy(o => o.Score).Take(BestOrders).ToList()
-                .Select(o => Rearrange(o, 1, how.Draws * comp.Count / 3, PartWander, random.Next(), how.Tick))
+                .Select(o => Rearrange(o, 1, how.Draws * comp.Count / 3, PartWander, random.Next(), how.Tick, Standing))
                 .OrderBy(o => o.Score).ToList();
             var fresh = tidied.Where(o => pool.All(p => Math.Abs(p.Order.Score - o.Score) >= 1)).Append(tidied[0]).First();
             return Rearrange(fresh, 1, how.Draws * comp.Count, PairWander, random.Next(), how.Tick);
@@ -2153,7 +2181,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
         // scores worse is sometimes kept, less and less often, since two families can need several
         // moves to change places. The random numbers have a fixed seed and the length is counted in
         // drawings, not seconds, so a family always gets the same tree, on any machine.
-        Order Rearrange(Order from, int rounds, int draws, double wander, int seed, Action? tick)
+        Order Rearrange(Order from, int rounds, int draws, double wander, int seed, Action? tick, Func<double[], string>? hold = null)
         {
             double[] Centres(double[] x) => [.. blocks.Select(bl => bl.Members.Average(m => x[m]))];
             eitherSide = true;
@@ -2171,6 +2199,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                 var here = Arrangement();
                 var x = cost(rows, double.MaxValue, null).X;
                 var centre = Centres(x);
+                var held = hold?.Invoke(x);
                 // Every row in the order these places give.
                 void Reorder(Func<int, double> place)
                 {
@@ -2236,7 +2265,7 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
                     // How much worse it may be: much at first, almost nothing at the end.
                     var limit = now.Score - wander * Math.Pow(Cooling, (double)draw / draws) * Math.Log(1 - random.NextDouble());
                     var (score, places) = cost(rows, limit, x);
-                    if (score > limit) continue;
+                    if (score > limit || (hold is not null && hold(places) != held)) continue;
                     (now, here, centre, x) = (Snapshot(score), there, Centres(places), places);
                     if (score < found.Score) found = now;
                 }

@@ -2,6 +2,20 @@
 
 ---
 
+## Fewer crossings, daughters near their parents (2026-12-28, branch `feat/fewer-crossings-closer-children`)
+
+Details and scores: ADR 004, "Older lines may be long". Cut as v8, not as the best (family still sees v5).
+
+- [x] The background search finds the drawing with 2 crossings (was 3) in under a minute, and long lines go to the
+      oldest generations instead of a daughter's.
+- [x] The offer of a better layout says what improved, and says so when the crossed lines haven't gone down.
+- [x] A better layout stays in the picker after switching back and reloading.
+- [ ] After deploying: press "Look for a better layout now", accept it on the computer and judge it. Tag `layout-v8`
+      on the merge commit.
+- [ ] If the last crossings still bother: draw a small bridge where two lines cross.
+
+---
+
 ## Low, Medium and High look (asked 2026-12-27, shelved the same day)
 
 Shelved: every later page change would need checking in three looks, for little gain to the family. An untested

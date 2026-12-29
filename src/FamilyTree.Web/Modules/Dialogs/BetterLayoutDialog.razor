@@ -10,6 +10,7 @@
         <MudText Typo="Typo.body1">
             ArborKin's custom layout engine found a better layout for your family tree. Would you like to see it?
         </MudText>
+        <MudText Typo="Typo.body1" Class="ft-better-layout-change" Style="margin-top:12px">@Change</MudText>
         <MudText Typo="Typo.body2" Style="margin-top:12px; color:var(--ft-text-secondary)">
             People may move to new places. Nobody's details change.
         </MudText>
@@ -22,4 +23,6 @@
 
 @code {
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    /// <summary>What it changes, from <see cref="FamilyTree.Web.Services.LayoutOffer"/>.</summary>
+    [Parameter] public string Change { get; set; } = "";
 }

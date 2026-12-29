@@ -96,6 +96,17 @@ public class ChildrenBelowParentsTests
         report.Crossings.Should().BeLessThanOrEqualTo(1);
     }
 
+    // Where three large families meet at one couple, somebody's line has to be long. On the live tree
+    // (2026-12-28) it was a daughter's, half the tree from her parents. It should be an older one.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(50, 1)]
+    [InlineData(75, 0.6)]
+    [InlineData(100, 0.2)]
+    [InlineData(180, 0.2)]
+    public void StandingFarFromParents_CostsLessTheOlderSomeoneIs(double yearsAboveYoungest, double share) =>
+        TimelineLayoutEngine.CostOfDistance(yearsAboveYoungest).Should().BeApproximately(share, 0.001);
+
     // Two siblings, one of them with parents on the tree. The link rises along that one's own line, which
     // counted as lying on another family's, so a straight line through everybody in between won instead.
     [Fact]
