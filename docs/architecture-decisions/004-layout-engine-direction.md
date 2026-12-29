@@ -725,6 +725,31 @@ What it costs on the 500 generated families, which are drawn without the backgro
 lines 469 to 475 and mean line length 2498 to 2544, against lines through people 171 to 114 and through names 185 to 171.
 That is the sibling links going round people instead of through them.
 
+### Older lines may be long (2026-12-28, branch `feat/fewer-crossings-closer-children`, v8)
+
+The user looked at an offered "better" layout: lines still crossed and one daughter stood about 850 from under her
+parents. The judge already preferred a drawing with 2 crossings and her close by (10,555 against 11,969). The
+short search by day hardly ever found it: 1 run of 12 in 40 seconds.
+
+- **Why it got stuck:** `Regroup` tried the right order of the families, then tidied it with steps free to swap whole
+  families, which slid back to the order it already had. Each order is now tidied without changing the order
+  (`Standing`), and then compared. More of the rounds regroup (65 of 100, was 30), mostly round the most crowded couple.
+  Tried and dropped: keeping only a few drawings of each order in the pool, more orders with shorter tidying, and
+  preferring orders not yet in the pool. None did better.
+- **Something has to be long** where three large families meet at one couple. The user's idea: let it be the lines
+  farther back. Distance from parents costs full price up to 50 years above the youngest person and a fifth from
+  100 years on (`CostOfDistance`). It goes by age, not by who is in focus, or a click would move everyone.
+
+| Real tree, 77 people, 35 to 45 seconds | runs with 2 crossings (others 3) | the daughter from under her parents |
+|---|---|---|
+| v7 | 1 of 12 | about 850 in the rest |
+| tidying within each order | 7 of 12, then 9 of 12 on new seeds | 280 to 400 when found, else about 850 |
+| and older lines at a fifth of the cost | 8 of 8 | 190 to 320 |
+
+The price: her mother now stands about 1,100 from under her own parents. On the 150 people the result is the same
+as before (3.7 crossings on average, six runs each). No public test shows the search getting stuck: made-up families of the same shape were
+solved by v7 too, and the real one can't go in the repository. Two crossings may not be the fewest possible.
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the

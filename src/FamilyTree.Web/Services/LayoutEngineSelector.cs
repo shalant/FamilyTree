@@ -56,11 +56,14 @@ public sealed class LayoutEngineSelector
     public Guid? KeptId { get; private set; }
     private LayoutEngineOption? _kept;
 
-    public void UseKept(SavedLayoutDto layout)
+    /// <summary>With <paramref name="show"/> false it is only listed, for someone who went back to another layout.</summary>
+    public void UseKept(SavedLayoutDto layout, bool show = true)
     {
         KeptId = layout.Id;
         var engine = new KeptLayoutEngine(_timeline, new TimelineLayoutEngine.Kept(layout.Id.ToString("N"), layout.Places));
-        Current = _kept = new(KeptKey, $"Improved {layout.CreatedAt:d MMM}", engine, SuperUserOnly: false);
+        _kept = new(KeptKey, $"Improved {layout.CreatedAt:d MMM}", engine, SuperUserOnly: false);
+        if (!show) return;
+        Current = _kept;
         Changed?.Invoke();
     }
 

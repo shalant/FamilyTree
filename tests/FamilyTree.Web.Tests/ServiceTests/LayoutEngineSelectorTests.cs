@@ -104,6 +104,20 @@ public class LayoutEngineSelectorTests
         selector.Current.Key.Should().Be(LayoutEngineSelector.LegacyKey);
     }
 
+    // Someone who accepted a better drawing, went back and reloaded used to lose it from the list (2026-12-28).
+    [Fact]
+    public void AKeptLayout_CanBeListedWithoutBeingShown()
+    {
+        var selector = Create(superUser: false);
+
+        selector.UseKept(new(Guid.NewGuid(), new Dictionary<Guid, double>(), 1, 2, new DateTime(2026, 12, 28)), show: false);
+
+        selector.Current.Should().Be(selector.Default);
+        selector.Available.Select(o => o.Key).Should().Equal(LayoutEngineSelector.LegacyKey, LayoutEngineSelector.KeptKey);
+        selector.TrySelect(LayoutEngineSelector.KeptKey).Should().BeTrue();
+        selector.Current.Key.Should().Be(LayoutEngineSelector.KeptKey);
+    }
+
     [Fact]
     public void SelectedLayoutEngine_DrawsWithWhicheverEngineIsSelected()
     {

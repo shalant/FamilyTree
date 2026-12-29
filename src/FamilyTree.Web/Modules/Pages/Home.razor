@@ -510,7 +510,11 @@ else
             {
                 var key = await JS.InvokeAsync<string?>("localStorage.getItem", LayoutEngineStorageKey);
                 if (key == LayoutEngineSelector.KeptKey) await UseKeptLayoutAsync();
-                else LayoutSelector.TrySelect(key);
+                else
+                {
+                    LayoutSelector.TrySelect(key);
+                    await ListKeptLayoutAsync();
+                }
             }
             catch { }
         }
@@ -714,6 +718,16 @@ else
         if (layout is not null) LayoutSelector.UseKept(layout);
     }
 
+    // They said yes to it once and went back since: it stays in the list (2026-12-28). It used to be gone
+    // after a reload, and it is only ever offered once.
+    private async Task ListKeptLayoutAsync()
+    {
+        var chosen = await JS.InvokeAsync<string?>("localStorage.getItem", KeptLayoutStorageKey);
+        if (!Guid.TryParse(chosen, out var id) || (await SavedLayouts.GetAsync(id)).Data is not { } layout) return;
+        LayoutSelector.UseKept(layout, show: false);
+        StateHasChanged();
+    }
+
     private void OnBetterLayoutFound() => _ = InvokeAsync(OfferBetterLayoutAsync);
 
     // Asked once per drawing found, and only over the bare tree: not while someone is reading
@@ -731,7 +745,10 @@ else
             if (_people.Count(p => !layout.Places.ContainsKey(p.Id)) >= LayoutImprover.ManyAdded) return;
             if (await JS.InvokeAsync<string?>("localStorage.getItem", LayoutOfferStorageKey) == layout.Id.ToString()) return;
 
-            var dialog = await DialogService.ShowAsync<BetterLayoutDialog>(null, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+            var (shownBy, people, couples) = (LayoutSelector.Current.Engine, _people.ToList(), _couples.ToList());
+            var change = await Task.Run(() => LayoutOffer.Describe(shownBy, people, couples, layout.Places));
+            var parameters = new DialogParameters<BetterLayoutDialog> { { d => d.Change, change } };
+            var dialog = await DialogService.ShowAsync<BetterLayoutDialog>(null, parameters, new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
             var answer = await dialog.Result;
             await JS.InvokeVoidAsync("localStorage.setItem", LayoutOfferStorageKey, layout.Id.ToString());
             if (answer?.Data is not true) return;
