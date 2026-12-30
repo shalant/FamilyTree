@@ -105,6 +105,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SiteActivity>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler>(s => s.GetRequiredService<SiteActivity>());
 builder.Services.AddSingleton<LayoutImprover>();
+builder.Services.AddSingleton<FoldAdvisor>();
 builder.Services.AddHostedService(s => s.GetRequiredService<LayoutImprover>());
 builder.Services.AddSingleton<PhotoChangeSignal>();
 builder.Services.AddHostedService<PhotoThumbnailer>();

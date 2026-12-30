@@ -98,6 +98,8 @@ public sealed class LayoutEngineSelector
 /// <summary>Draws the tree as the background search left it, with anyone added since fitted in.</summary>
 public sealed class KeptLayoutEngine(TimelineLayoutEngine engine, TimelineLayoutEngine.Kept kept) : IFamilyTreeLayoutEngine
 {
+    public string Id => kept.Id;
+
     public FamilyTreeLayout ComputeLayout(
         List<PersonDto> people, List<CoupleDto> couples, Guid? focusPersonId, Guid? anchorPersonId = null) =>
         engine.ComputeKept(people, couples, focusPersonId, anchorPersonId, kept);
@@ -107,6 +109,9 @@ public sealed class KeptLayoutEngine(TimelineLayoutEngine engine, TimelineLayout
 /// to whichever engine the viewer's <see cref="LayoutEngineSelector"/> has selected.</summary>
 public sealed class SelectedLayoutEngine(LayoutEngineSelector selector) : IFamilyTreeLayoutEngine
 {
+    /// <summary>The engine selected right now, for work that goes on after the viewer's request.</summary>
+    public IFamilyTreeLayoutEngine Target => selector.Current.Engine;
+
     public FamilyTreeLayout ComputeLayout(
         List<PersonDto> people,
         List<CoupleDto> couples,

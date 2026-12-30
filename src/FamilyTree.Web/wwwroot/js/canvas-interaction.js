@@ -222,7 +222,7 @@ function _onPointerDown(e) {
     // A press on a person is left alone until it moves: capturing the pointer now would send
     // its click to the viewport. Anything clickable on a person must be listed. (Until
     // 2026-12-23 such a press never panned, so the tree seemed stuck when faces filled a phone.)
-    if (_activePointers.size === 0 && e.target.closest('.person-node, .person-story-mark, .person-add-photo, .ft-crossing')) {
+    if (_activePointers.size === 0 && e.target.closest('.person-node, .person-story-mark, .person-add-photo, .ft-crossing, .ft-fold')) {
         _press = { id: e.pointerId, x: e.clientX, y: e.clientY };
         return;
     }

@@ -2,6 +2,19 @@
 
 ---
 
+## Folding branches (2026-12-29, branch `feat/fold-branches`)
+
+Small branches far from the viewer start folded when that removes a crossing. ADR 004, "Folding branches".
+
+- [x] `BranchFolds` picks one or two branches; `FoldAdvisor` works it out in the background.
+- [x] A small "+3" / "−" leaf on each chosen branch; a toast if opening it makes lines cross.
+- [ ] Look at it in a browser and on a phone.
+- [ ] On the 2026-12-27 live export it takes 2 crossings to 1, not 0. Try three branches at once?
+- [ ] The choice is redone after each restart and tree change (74 s here, more on the server), and the
+      tree stays unfolded until the next visit after it is ready. Store it, or have `LayoutWarmer` ask ahead.
+
+---
+
 ## Lines that explain themselves (2026-12-28, branch `feat/lines-that-explain-themselves`)
 
 The last crossing on the real tree can't be searched away, so it is made easy to read instead. Reasons and the

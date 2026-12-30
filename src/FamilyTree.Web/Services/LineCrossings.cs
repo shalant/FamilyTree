@@ -83,6 +83,9 @@ public static class LineCrossings
         _ => string.Join(" & ", people.Select(p => $"{p.FirstName} {p.LastName}".Trim())),
     };
 
+    /// <summary>How many times one family's solid line crosses another's.</summary>
+    public static int Count(FamilyTreeLayout layout) => Find(layout).Count(c => c.Under >= 0);
+
     private static List<Crossing> Find(FamilyTreeLayout layout)
     {
         var uprights = layout.Connectors.SelectMany((f, k) => Pieces(f).Select(s => (Owner: k, Line: s)))

@@ -37,6 +37,7 @@ public abstract class ComponentTestBase : TestContext
         Services.AddSingleton<ViewPreferences>();
         Services.AddSingleton<ProblemQueue>();
         Services.AddSingleton<LayoutWatch>();
+        Services.AddSingleton<FoldAdvisor>();
 
         // MudBlazor services
         Services.AddMudServices();
