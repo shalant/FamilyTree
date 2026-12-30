@@ -9,7 +9,9 @@ Small branches far from the viewer start folded when that removes a crossing. AD
 - [x] `BranchFolds` picks one or two branches; `FoldAdvisor` works it out in the background.
 - [x] A small "+3" / "−" leaf on each chosen branch; a toast if opening it makes lines cross.
 - [ ] Look at it in a browser and on a phone.
-- [ ] On the 2026-12-27 live export it takes 2 crossings to 1, not 0. Try three branches at once?
+- [x] Reaches 0 crossings on the 2026-12-27 export: half-siblings' sibling links and unmarried parents no longer
+      keep a branch open, and a branch may be 12 people (was 8).
+- [x] Toolbar tooltips wait 0.7s and no longer stay after a click.
 - [x] Each person's choice is saved (table `SavedFolds`) until the tree or the app changes.
 - [x] A "Show everyone" switch on the tree, remembered in that browser.
 - [ ] After a tree change or a deploy, the first visit is still unfolded (choosing took 74 s here). Have

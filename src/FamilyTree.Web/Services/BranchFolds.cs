@@ -12,8 +12,8 @@ namespace FamilyTree.Web.Services;
 /// </summary>
 public static class BranchFolds
 {
-    private const int MostPeople = 8;    // a bigger branch is too much to take off the tree
-    private const int MostBranches = 10; // smallest first: each one, and each pair, is a search
+    private const int MostPeople = 12;   // a bigger branch is too much to take off the tree
+    private const int MostBranches = 14; // smallest first: each one, and each pair, is a search
 
     /// <summary>One branch under each person whose descendants may be folded away, keyed by them.</summary>
     public static Dictionary<Guid, HashSet<Guid>> All(List<PersonDto> people, Guid? viewer)
@@ -30,7 +30,7 @@ public static class BranchFolds
             if (hidden.Count == 0 || hidden.Count > MostPeople || hidden.Overlaps(near) || hidden.Contains(head.Id)) continue;
 
             var stays = Partners(head).Append(head.Id).ToHashSet();
-            if (!hidden.All(id => Tied(byId[id]).Where(byId.ContainsKey).All(o => hidden.Contains(o) || stays.Contains(o)))) continue;
+            if (!hidden.All(id => Tied(byId, byId[id]).Where(byId.ContainsKey).All(o => hidden.Contains(o) || stays.Contains(o)))) continue;
             if (!branches.Values.Any(b => b.SetEquals(hidden))) branches[head.Id] = hidden;
         }
         return branches;
@@ -52,8 +52,8 @@ public static class BranchFolds
              })]);
 
     /// <summary>
-    /// The branches to fold: the one or two that leave the fewest crossings, and of those the fewest
-    /// people hidden. None if nothing crosses or folding doesn't help. Pairs matter: on the live
+    /// The branches to fold: the one or two that leave the fewest crossings, preferring one branch to
+    /// two and then the fewest people hidden. None if nothing crosses or folding doesn't help. Pairs matter: on the live
     /// tree neither of the two branches that help removes anything on its own.
     /// </summary>
     public static List<Guid> Choose(
@@ -67,7 +67,7 @@ public static class BranchFolds
         var choices = branches.Select(b => new[] { b })
             .Concat(branches.SelectMany((a, i) => branches.Skip(i + 1).Select(b => new[] { a, b })))
             .Select(c => (Heads: c.Select(b => b.Key).ToList(), Hidden: c.SelectMany(b => b.Value).ToHashSet()))
-            .OrderBy(c => c.Hidden.Count).ThenBy(c => c.Heads.Count);
+            .OrderBy(c => c.Heads.Count).ThenBy(c => c.Hidden.Count); // one leaf that does it beats two
 
         List<Guid> best = [];
         foreach (var (heads, hidden) in choices)
@@ -98,7 +98,7 @@ public static class BranchFolds
         return near;
     }
 
-    // Descendants, and their partners who have no parents on the tree.
+    // Descendants, and whoever they married or had children with who has no parents on the tree.
     private static HashSet<Guid> Below(Dictionary<Guid, PersonDto> byId, Guid head)
     {
         var found = new HashSet<Guid>();
@@ -107,7 +107,9 @@ public static class BranchFolds
         {
             if (!byId.TryGetValue(id, out var p) || !found.Add(id)) continue;
             foreach (var child in Ids(p.ChildIds)) next.Push(child);
-            foreach (var partner in Partners(p))
+            var others = Ids(p.ChildIds).SelectMany(c => byId.TryGetValue(c, out var child) ? Ids(child.ParentIds) : [])
+                .Where(o => o != id);
+            foreach (var partner in Partners(p).Concat(others))
                 if (byId.TryGetValue(partner, out var other) && !Ids(other.ParentIds).Any(byId.ContainsKey)) next.Push(partner);
         }
         return found;
@@ -115,8 +117,11 @@ public static class BranchFolds
 
     private static IEnumerable<Guid> Ids(List<Guid>? ids) => ids ?? [];
     private static IEnumerable<Guid> Partners(PersonDto p) => Ids(p.SpouseIds).Concat(Ids(p.FormerSpouseIds));
-    private static IEnumerable<Guid> Tied(PersonDto p) =>
-        Ids(p.ParentIds).Concat(Ids(p.ChildIds)).Concat(Partners(p)).Concat(Ids(p.SiblingIds));
+    // A sibling link between two who share a parent draws nothing, so it ties nobody to the screen
+    // (half-siblings on the live tree, 2026-12-29).
+    private static IEnumerable<Guid> Tied(Dictionary<Guid, PersonDto> byId, PersonDto p) =>
+        Ids(p.ParentIds).Concat(Ids(p.ChildIds)).Concat(Partners(p))
+            .Concat(Ids(p.SiblingIds).Where(s => !byId.TryGetValue(s, out var o) || !Ids(o.ParentIds).Intersect(Ids(p.ParentIds)).Any()));
 }
 
 /// <summary>

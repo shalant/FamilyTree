@@ -786,9 +786,9 @@ arrangement still serves everyone. The archived engine's square lines get no hop
 ## Folding branches (2026-12-29)
 
 Hiding a few descendants removes crossings the search can't. It is done above the engines: `BranchFolds` trims the
-people and couples before `ComputeLayout`, so no engine or score changes. A branch is at most 8 people, never
+people and couples before `ComputeLayout`, so no engine or score changes. A branch is at most 12 people, never
 holds anyone close to the viewer (ancestors, descendants, parents, partners, brothers and sisters) and nobody
-tied to a family that stays. Singles and pairs of the 10 smallest are tried, since two branches can help only
+tied to a family that stays. Single branches of the 14 smallest are tried first, then pairs, since two branches can help only
 together. The signed-in person decides, not the focus, so a click moves nobody; asking for someone folded away
 opens their branch. An answer that arrives after the page is showing waits for the next visit. Only layouts with
 `SoftCorners` are folded (not the archived one). Cutting a line instead was rejected as "too separate".

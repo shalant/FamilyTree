@@ -45,6 +45,27 @@ public class BranchFoldTests : ComponentTestBase
     }
 
     [Fact]
+    public void AParentWithNoRecordedMarriage_GoesWithTheBranch()
+    {
+        var people = People();
+        people["Cousin"].SpouseIds = people["Partner"].SpouseIds = [];
+        var branches = BranchFolds.All([.. people.Values], people["Me"].Id);
+        Names(people, branches[people["Uncle"].Id]).Should().Equal("Baby", "Cousin", "Partner");
+    }
+
+    [Fact]
+    public void ASiblingLinkBetweenHalfSiblings_DoesNotKeepTheirBranchOpen()
+    {
+        var people = People();
+        people["Cousin"].SiblingIds = [people["Mum"].Id];
+        BranchFolds.All([.. people.Values], people["Me"].Id).Should().NotContainKey(people["Uncle"].Id);
+
+        // The same link with a parent in common draws nothing, so it ties nobody.
+        people["Mum"].ParentIds = [people["Grandpa"].Id, people["Aunt"].Id];
+        BranchFolds.All([.. people.Values], people["Me"].Id).Should().ContainKey(people["Uncle"].Id);
+    }
+
+    [Fact]
     public void NoViewer_NothingIsFolded() => BranchFolds.All([.. People().Values], null).Should().BeEmpty();
 
     [Fact]
