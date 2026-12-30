@@ -12,7 +12,7 @@
     border:@BorderWidth solid @BorderColor; background:@BgColor; --d:@GrowDelayCss; --b:@BreezeDelayCss; --tint:@LeafTint; --amp:@SwayCss;"
      title="@Tooltip" data-row="@BreezeRow"
      role="button" tabindex="0" aria-label="@Tooltip"
-     @onclick="() => OnClick.InvokeAsync(Person)"
+     @onclick="() => OnClick.InvokeAsync(Person)" @onclick:stopPropagation="true"
      @onkeydown="OnKeyDown"
      @onmouseenter="OnMouseEnter"
      @onmouseleave="OnMouseLeave">
@@ -71,7 +71,7 @@
     <button type="button" class="person-story-mark @PathClass"
             style="left:@(IsLeafFlipped ? Left + Size - 16 : Left - 4)px; top:@(Top - 6)px; --d:@GrowDelayCss;"
             title="Read a story about @Person.FirstName" aria-label="Read a story about @Person.FirstName"
-            @onclick="() => OnStoryClick.InvokeAsync(Person)">
+            @onclick="() => OnStoryClick.InvokeAsync(Person)" @onclick:stopPropagation="true">
         <svg viewBox="0 0 20 24" width="20" height="24" aria-hidden="true" focusable="false">
             <path class="person-story-mark__ribbon" d="M2 1 H18 V23 L10 17 L2 23 Z" />
             <path class="person-story-mark__lines" d="M6 7 H14 M6 11 H12" />

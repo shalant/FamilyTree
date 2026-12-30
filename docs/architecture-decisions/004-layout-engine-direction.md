@@ -750,6 +750,24 @@ The price: her mother now stands about 1,100 from under her own parents. On the 
 as before (3.7 crossings on average, six runs each). No public test shows the search getting stuck: made-up families of the same shape were
 solved by v7 too, and the real one can't go in the repository. Two crossings may not be the fewest possible.
 
+### The last crossing (2026-12-28, branch `feat/lines-that-explain-themselves`)
+
+After v8 the real tree (77 people) has one solid crossing, plus one among the dotted sibling links. Can they be
+searched away? With a crossing made ten times dearer, 8 of 8 searches still ended with the same two. That is strong
+evidence, not proof: three large families meet at one couple, so one line has to pass another.
+
+| Tried on the real tree | solid / dotted crossings | the price |
+|---|---|---|
+| v8 | 1 / 1 | none |
+| Cut the grandmother's line to her parents, with a tag at each end | 0 / 0 | the tree falls into groups of 36 and 40; the user found it too separate |
+| Fold the children of the grandfather's two half-brothers | 0 / 1 | 6 people hidden, and never the viewer's own branch, so relatives would see different trees |
+| Fold other branches (only one of the two, or two on the other side) | no gain | |
+
+Chosen: keep v8 and make the crossing harmless. The level line hops over the upright one (`LineCrossings`), with a note on hover or tap naming the two families, a long
+line whose children are 50 or more years above the youngest person is drawn fainter, and tapping someone lights their close family's
+lines (`FamilyLight`). All of it is drawn from the finished layout, so nobody moves, no score changes and one
+arrangement still serves everyone. The archived engine's square lines get no hops.
+
 ## Consequences
 
 - The scores give a baseline to beat. Since 2026-10-23 they are also a ratchet for the

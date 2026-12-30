@@ -27,7 +27,10 @@
 }
 
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
-<div id="ft-viewport" class="ft-viewport @(Path.Count > 0 ? "ft-viewport--path" : "")">
+<div id="ft-viewport" class="ft-viewport @(Path.Count > 0 ? "ft-viewport--path" : "") @(Fading ? "ft-viewport--lit" : "")"
+     @onclick="() => OnBackgroundTapped.InvokeAsync()"
+     @onpointerdown="@(_tip is null ? default : EventCallback.Factory.Create<PointerEventArgs>(this, HideCrossing))"
+     @onwheel="@(_tip is null ? default : EventCallback.Factory.Create<WheelEventArgs>(this, HideCrossing))">
 
     @* JS-only transform wrapper — Blazor never touches this element's style *@
     <div id="ft-transform">
@@ -58,8 +61,9 @@
                           opacity="0.5" />
                 }
 
-                @foreach (var family in _layout.Connectors)
+                @foreach (var (family, k) in _layout.Connectors.Select((f, k) => (f, k)))
                 {
+                    <g class="@LineClass(family, k)">
                     @* Horizontal couple connector *@
                     @if (family.Couple is { } arc)
                     {
@@ -71,7 +75,7 @@
                         {
                             <g class="ft-line-former">
                                 <title>Former spouse</title>
-                                <path d="@(_layout.SoftCorners ? ConnectorPaths.Couple(arc) : arc.PathData)"
+                                <path d="@(_layout.SoftCorners ? ConnectorPaths.Couple(arc, 0, _hops[k].Couple) : arc.PathData)"
                                       fill="none"
                                       stroke="var(--ft-gray-400)"
                                       stroke-width="1.2"
@@ -83,7 +87,7 @@
                         }
                         else
                         {
-                            <path d="@(_layout.SoftCorners ? ConnectorPaths.Couple(arc) : arc.PathData)"
+                            <path d="@(_layout.SoftCorners ? ConnectorPaths.Couple(arc, 0, _hops[k].Couple) : arc.PathData)"
                                   fill="none"
                                   stroke="var(--ft-line-couple)"
                                   stroke-width="1.2" />
@@ -96,43 +100,45 @@
                     @* One path with rounded corners, or the original square pieces *@
                     @if (_layout.SoftCorners)
                     {
-                        <path d="@ConnectorPaths.Family(family)"
+                        <path d="@ConnectorPaths.Family(family, 0, _hops[k].Bar)"
                               fill="none"
                               class="ft-line-parent-path"
                               stroke="var(--ft-line-parent)"
                               stroke-width="1.2" />
-                        continue;
                     }
-
-                    @* Vertical stem from couple/parent down to T‑bar *@
-                    @if (family.Stem.TopY < family.Stem.BotY)
+                    else
                     {
-                        <path d="M @F(family.Stem.X) @F(family.Stem.TopY) L @F(family.Stem.X) @F(family.Stem.BotY)"
-                              fill="none"
-                              class="ft-line-parent-path"
-                              stroke="var(--ft-line-parent)"
-                              stroke-width="1.2" />
-                    }
+                        @* Vertical stem from couple/parent down to T‑bar *@
+                        @if (family.Stem.TopY < family.Stem.BotY)
+                        {
+                            <path d="M @F(family.Stem.X) @F(family.Stem.TopY) L @F(family.Stem.X) @F(family.Stem.BotY)"
+                                  fill="none"
+                                  class="ft-line-parent-path"
+                                  stroke="var(--ft-line-parent)"
+                                  stroke-width="1.2" />
+                        }
 
-                    @* Horizontal T‑bar across children *@
-                    @if (family.Span is { } span)
-                    {
-                        <path d="M @F(span.LeftX) @F(span.Y) L @F(span.RightX) @F(span.Y)"
-                              fill="none"
-                              class="ft-line-parent-path"
-                              stroke="var(--ft-line-parent)"
-                              stroke-width="1.2" />
-                    }
+                        @* Horizontal T‑bar across children *@
+                        @if (family.Span is { } span)
+                        {
+                            <path d="M @F(span.LeftX) @F(span.Y) L @F(span.RightX) @F(span.Y)"
+                                  fill="none"
+                                  class="ft-line-parent-path"
+                                  stroke="var(--ft-line-parent)"
+                                  stroke-width="1.2" />
+                        }
 
-                    @* Vertical drops from T‑bar to each child *@
-                    @foreach (var drop in family.Drops)
-                    {
-                        <path d="M @F(drop.CenterX) @F(family.Stem.BotY) L @F(drop.CenterX) @F(drop.BotY)"
-                              fill="none"
-                              class="ft-line-parent-path"
-                              stroke="var(--ft-line-parent)"
-                              stroke-width="1.2" />
+                        @* Vertical drops from T‑bar to each child *@
+                        @foreach (var drop in family.Drops)
+                        {
+                            <path d="M @F(drop.CenterX) @F(family.Stem.BotY) L @F(drop.CenterX) @F(drop.BotY)"
+                                  fill="none"
+                                  class="ft-line-parent-path"
+                                  stroke="var(--ft-line-parent)"
+                                  stroke-width="1.2" />
+                        }
                     }
+                    </g>
                 }
 
                 @* Sibling-only connectors — no shared parent on the tree yet. Round dots in
@@ -142,7 +148,7 @@
                     @* With BarY (TimelineLayoutEngine) the link is a bracket over the two
                        siblings: up to the bar, across (broken where another line crosses it),
                        down. Without it, a straight line. *@
-                    <g class="ft-line-sibling">
+                    <g class="ft-line-sibling @(_light?.Lights(link, _layout) == true ? "ft-line-lit" : "")">
                         <title>Siblings</title>
                         <path d="@string.Join(" ", link.Segments.Select(s => $"M {F(s.X1)} {F(s.Y1)} L {F(s.X2)} {F(s.Y2)}"))"
                               fill="none"
@@ -188,6 +194,15 @@
                 }
             </svg>
 
+            @* Before the people, so a person nearby is still the one tapped. *@
+            @foreach (var note in _notes)
+            {
+                <button type="button" class="ft-crossing" style="left:@F(note.X)px; top:@F(note.Y)px"
+                        aria-label="@($"{CrossingTitle} Across: {note.Across}. Down: {string.Join("; ", note.Down)}.")"
+                        @onmouseenter="e => ShowCrossing(note, e)" @onmouseleave="LeaveCrossing"
+                        @onclick="e => ShowCrossing(note, e, stay: true)" @onclick:stopPropagation="true"></button>
+            }
+
             @* Person nodes *@
             @foreach (var node in _layout.Nodes)
             {
@@ -198,7 +213,7 @@
                             RelativeDepth="@(node.Depth - _layout.FocusDepth)"
                             IsFocus="@node.IsFocus"
                             IsMe="node.Person.Id == AnchorPersonId"
-                            OnPath="Path.Count == 0 ? null : Path.Contains(node.Person.Id)"
+                            OnPath="OnPathOf(node.Person.Id)"
                             Today="_today"
                             GrowDelay="@GrowDelayOf(node.Person.Id)"
                             BreezeDelay="@(_breezeDelays.GetValueOrDefault(node.Person.Id))"
@@ -221,7 +236,34 @@
     </div>
 </div>
 
+@* Outside the zoomed tree, so it is the same readable size however far out the tree is. *@
+@if (_tip is { } tip)
+{
+    <div class="ft-crossing-tip @(tip.Below ? "ft-crossing-tip--below" : "")" role="tooltip"
+         style="--x:@F(tip.X)px; --y:@F(tip.Y)px">
+        <strong>@CrossingTitle</strong>
+        <span><b aria-hidden="true">↔</b> @tip.Note.Across</span>
+        @foreach (var down in tip.Note.Down)
+        {
+            <span><b aria-hidden="true">↕</b> @down</span>
+        }
+    </div>
+}
+
 @code {
+    private const string CrossingTitle = "These lines cross but don't join.";
+    private List<LineCrossings.Note> _notes = [];
+    private (LineCrossings.Note Note, double X, double Y, bool Below)? _tip;
+
+    private bool _tipStays;
+
+    // Above the pointer, or below it where the app bar would cover it. A tapped note stays until the
+    // tree is pressed or zoomed: on a touch screen "the mouse left" can arrive straight after the tap.
+    private void ShowCrossing(LineCrossings.Note note, MouseEventArgs e, bool stay = false) =>
+        (_tip, _tipStays) = ((note, e.ClientX, e.ClientY, e.ClientY < 240), stay);
+    private void LeaveCrossing() { if (!_tipStays) HideCrossing(); }
+    private void HideCrossing() => _tip = null;
+
     [Parameter] public List<PersonDto> People { get; set; } = [];
     [Parameter] public List<CoupleDto> Couples { get; set; } = [];
     [Parameter] public Guid? FocusId { get; set; }
@@ -236,6 +278,27 @@
     [Parameter] public IReadOnlyList<Guid> Path { get; set; } = [];
     [Parameter] public string? PathCaption { get; set; }
     [Parameter] public EventCallback OnPathDone { get; set; }
+    /// <summary>Whose family's lines stand out (the person last tapped); null for the ordinary tree.</summary>
+    [Parameter] public Guid? LitPersonId { get; set; }
+    /// <summary>Whether everyone else fades meanwhile. Only while that person's panel is open: a tree
+    /// left faded after it closes would look broken.</summary>
+    [Parameter] public bool FadeOthers { get; set; }
+    /// <summary>A tap on the tree itself, not on anyone.</summary>
+    [Parameter] public EventCallback OnBackgroundTapped { get; set; }
+
+    private FamilyLight? _light;
+    private List<LineCrossings.Hops> _hops = [];
+
+    // A line to someone being shown has the tree to itself.
+    private bool Fading => FadeOthers && _light is not null && Path.Count == 0;
+
+    private bool? OnPathOf(Guid id) =>
+        Path.Count > 0 ? Path.Contains(id) : Fading && !_light!.People.Contains(id) ? false : null;
+
+    private string LineClass(FamilyTreeLayoutEngine.FamilyUnit family, int k) =>
+        Path.Count == 0 && _light?.Connectors.Contains(k) == true ? "ft-line-lit"
+        : _layout.SoftCorners && LineCrossings.IsFaint(family, _layout) ? "ft-line-faint" : "";
+
     /// <summary>The first view is in place and the canvas is showing.</summary>
     [Parameter] public EventCallback OnShown { get; set; }
 
@@ -303,6 +366,10 @@
     protected override void OnParametersSet()
     {
         _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
+        _light = LitPersonId is { } lit ? FamilyLight.For(_layout, lit) : null;
+        _hops = LineCrossings.Compute(_layout);
+        _notes = _layout.SoftCorners ? LineCrossings.Notes(_layout) : []; // no hops on square lines
+        _tip = null;
         WatchLayout();
         _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes, _layout.Connectors);
         _growDelays = GrowIn.Delays(_layout.Nodes);
@@ -336,7 +403,7 @@
         if (firstRender)
         {
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=12");
+                "import", "/js/canvas-interaction.js?v=13");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",

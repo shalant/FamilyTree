@@ -2,6 +2,25 @@
 
 ---
 
+## Lines that explain themselves (2026-12-28, branch `feat/lines-that-explain-themselves`)
+
+The last crossing on the real tree can't be searched away, so it is made easy to read instead. Reasons and the
+alternatives tried: ADR 004, "The last crossing". Nobody moves and no score changes.
+
+- [x] A family's line hops over another family's where they cross, on the tree and in the exported picture.
+- [x] A long line far back in the family is drawn fainter.
+- [x] Tapping someone makes the lines to their parents, partners, children, brothers and sisters bold. Everyone else fades while
+      their panel is open; a tap on an empty part of the tree ends it.
+- [x] Fixed: names stayed dark when the people they belong to faded ("Show me on the tree" too).
+- [x] A crossing explains itself: point at the hop, or tap it, and a note says the lines cross but don't join, and whose
+      each one is (asked by the user).
+- [ ] Look at it on a real phone.
+- [ ] After the father's import: if the tree is crowded, fold the children of aunts and uncles where a line needs to
+      get through, never the viewer's own branch.
+- [ ] The "Improved 28 Dec" label uses the UTC date, so one made in the evening says tomorrow.
+
+---
+
 ## Fewer crossings, daughters near their parents (2026-12-28, branch `feat/fewer-crossings-closer-children`)
 
 Details and scores: ADR 004, "Older lines may be long". Cut as v8, not as the best (family still sees v5).
@@ -12,7 +31,8 @@ Details and scores: ADR 004, "Older lines may be long". Cut as v8, not as the be
 - [x] A better layout stays in the picker after switching back and reloading.
 - [ ] After deploying: press "Look for a better layout now", accept it on the computer and judge it. Tag `layout-v8`
       on the merge commit.
-- [ ] If the last crossings still bother: draw a small bridge where two lines cross.
+- [x] If the last crossings still bother: draw a small bridge where two lines cross. Done, see "Lines that explain
+      themselves".
 
 ---
 

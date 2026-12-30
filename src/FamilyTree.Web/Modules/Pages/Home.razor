@@ -134,6 +134,9 @@ else
                       Path="_path"
                       PathCaption="@_pathCaption"
                       OnPathDone="ClearPath"
+                      LitPersonId="_litPersonId"
+                      FadeOthers="_detailPerson is not null"
+                      OnBackgroundTapped="() => _litPersonId = null"
                       OnShown="UncoverTreeAsync" />
 
     <FamilyFactsBanner People="_people"
@@ -211,6 +214,7 @@ else
     private HashSet<Guid> _storyPersonIds = [];
     private IReadOnlyList<Guid> _path = [];
     private string? _pathCaption;
+    private Guid? _litPersonId;  // stays after their panel closes, until a tap on the tree itself
     private int _storiesRequest;  // bumped by a story mark, so the drawer shows the stories
     private bool _canvasShown;   // the canvas has placed itself and is fading in
     private bool _coverGone;     // the loading surface has finished fading off it
@@ -649,12 +653,14 @@ else
     {
         _path = [];
         _detailPerson = person;
+        _litPersonId = person.Id;
     }
 
     private async Task ShowPath(Kinship.Answer answer)
     {
         var name = _detailPerson?.FirstName;
         _path = answer.Path;
+        _litPersonId = null;
         // "Your mother's cousin" reads on as "Nora is your mother's cousin".
         _pathCaption = $"{name} is {char.ToLowerInvariant(answer.Words[0])}{answer.Words[1..]}";
         _detailPerson = null;
@@ -674,6 +680,7 @@ else
     private void HandleStorySelected(PersonDto person)
     {
         _detailPerson = person;
+        _litPersonId = person.Id;
         _storiesRequest++;
     }
 
@@ -689,6 +696,7 @@ else
     {
         _focusPerson  = person;
         _detailPerson = null;
+        _litPersonId = null;
         _path = [];
         TreeContext.SetContext(person, _people.Count, _couples.Count);
         await PersistFocusAsync(person.Id);
