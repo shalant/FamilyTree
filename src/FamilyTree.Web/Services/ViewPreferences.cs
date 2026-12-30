@@ -25,6 +25,7 @@ public sealed class ViewPreferences
     public const string LeavesKey = "ft-leaves";
     public const string YearsKey = "ft-years";
     public const string MotionKey = "ft-motion";
+    public const string EveryoneKey = "ft-everyone";
 
     private readonly IJSRuntime _js;
 
@@ -38,6 +39,9 @@ public sealed class ViewPreferences
     /// <summary>True (the default): the breeze, the daily grow-in and the loading animation play. Off keeps the
     /// tree still (a "Calm" choice that, unlike the OS reduced-motion setting, the person can make in the app).</summary>
     public bool Motion { get; private set; } = true;
+
+    /// <summary>False (the default): branches that would make lines cross start folded.</summary>
+    public bool ShowEveryone { get; private set; }
 
     public event Action? OnChange;
 
@@ -63,6 +67,7 @@ public sealed class ViewPreferences
             Leaves = await _js.InvokeAsync<string?>("localStorage.getItem", LeavesKey) != "off";
             Years = ParseYears(await _js.InvokeAsync<string?>("localStorage.getItem", YearsKey));
             Motion = await _js.InvokeAsync<string?>("localStorage.getItem", MotionKey) != "off";
+            ShowEveryone = await _js.InvokeAsync<string?>("localStorage.getItem", EveryoneKey) == "on";
         }
         catch
         {
@@ -87,6 +92,14 @@ public sealed class ViewPreferences
     {
         Years = years;
         await SaveAsync();
+    }
+
+    public async Task SetShowEveryoneAsync(bool everyone)
+    {
+        ShowEveryone = everyone;
+        try { await _js.InvokeVoidAsync("localStorage.setItem", EveryoneKey, everyone ? "on" : "off"); }
+        catch { /* Storage blocked or no circuit: the choice lasts until the page is left. */ }
+        OnChange?.Invoke();
     }
 
     private async Task SaveAsync()

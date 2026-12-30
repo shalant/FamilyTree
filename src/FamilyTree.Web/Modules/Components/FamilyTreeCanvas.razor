@@ -10,6 +10,7 @@
 @inject NavigationManager Nav
 @inject FoldAdvisor Folds
 @inject ToastService Toast
+@inject ViewPreferences Prefs
 
 @* The way home: shown when the tree is centred on someone else, or (by canvas-interaction.js) when
    the viewer's own person has been dragged out of sight. *@
@@ -26,6 +27,12 @@
         <span>@PathCaption</span>
         <button type="button" @onclick="() => OnPathDone.InvokeAsync()">Done</button>
     </div>
+}
+
+@if (_branches.Count > 0 && Path.Count == 0)
+{
+    <button type="button" class="ft-everyone" role="switch" aria-checked="@(Prefs.ShowEveryone ? "true" : "false")"
+            @onclick="ToggleEveryoneAsync"><span class="ft-everyone-track" aria-hidden="true"></span>Show everyone</button>
 }
 
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
@@ -403,7 +410,7 @@
             if (Path.Any(hidden.Contains) || (FocusId is { } f && hidden.Contains(f)) || (LitPersonId is { } l && hidden.Contains(l)))
                 _opened.Add(head);
         var (people, couples) = BranchFolds.Without(People, Couples,
-            _branches.Where(b => !_opened.Contains(b.Key)).SelectMany(b => b.Value).ToHashSet());
+            _branches.Where(b => IsFolded(b.Key)).SelectMany(b => b.Value).ToHashSet());
 
         _layout = LayoutEngine.ComputeLayout(people, couples, FocusId, AnchorPersonId);
         _light = LitPersonId is { } lit ? FamilyLight.For(_layout, lit) : null;
@@ -433,20 +440,37 @@
     }
 
     private IEnumerable<(FamilyTreeLayoutEngine.LayoutNode Head, int Count, bool Folded)> FoldToggles() =>
-        _layout.Nodes.Where(n => _branches.ContainsKey(n.Person.Id))
-            .Select(n => (n, _branches[n.Person.Id].Count, !_opened.Contains(n.Person.Id)));
+        _layout.Nodes.Where(n => !Prefs.ShowEveryone && _branches.ContainsKey(n.Person.Id))
+            .Select(n => (n, _branches[n.Person.Id].Count, IsFolded(n.Person.Id)));
 
     private static string FoldLabel(PersonDto head, int count, bool folded) =>
         $"{(folded ? "Show" : "Fold away")} {count} {(count == 1 ? "person" : "people")} below {head.FirstName}";
 
+    private bool IsFolded(Guid head) => !Prefs.ShowEveryone && !_opened.Contains(head);
+
+    private async Task ToggleEveryoneAsync()
+    {
+        var before = LineCrossings.Count(_layout);
+        _opened.Clear();
+        await Prefs.SetShowEveryoneAsync(!Prefs.ShowEveryone);
+        Draw();
+        ToastIfNowCrossing(before);
+    }
+
     private void ToggleFold(Guid head)
     {
         var before = LineCrossings.Count(_layout);
+        if (Prefs.ShowEveryone) return; // everything is open; the switch is what closes it
         var opening = _opened.Add(head);
         if (!opening) _opened.Remove(head);
         _pinned = head;
         Draw();
-        if (opening && LineCrossings.Count(_layout) > before)
+        ToastIfNowCrossing(before);
+    }
+
+    private void ToastIfNowCrossing(int before)
+    {
+        if (LineCrossings.Count(_layout) > before)
             Toast.Info("Showing them makes two lines cross. They don't join.");
     }
 
@@ -460,6 +484,13 @@
     {
         if (firstRender)
         {
+            await Prefs.InitAsync();
+            if (Prefs.ShowEveryone && _branches.Count > 0)
+            {
+                Draw();
+                StateHasChanged();
+            }
+
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
                 "import", "/js/canvas-interaction.js?v=14");
 

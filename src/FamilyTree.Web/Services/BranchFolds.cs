@@ -1,3 +1,4 @@
+using FamilyTree.Core.Services;
 using FamilyTree.Shared.DTOs;
 using FamilyTree.Shared.DTOs.Person;
 
@@ -122,7 +123,7 @@ public static class BranchFolds
 /// Works out in the background which branches are worth folding, so nobody waits: each try is a
 /// whole layout search. The answer is kept for as long as the tree and the layout stay the same.
 /// </summary>
-public sealed class FoldAdvisor(ILogger<FoldAdvisor> logger)
+public sealed class FoldAdvisor(IServiceScopeFactory scopes, ILogger<FoldAdvisor> logger)
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<IReadOnlyList<Guid>>> _answers = new();
     private static readonly SemaphoreSlim OneAtATime = new(1);
@@ -137,17 +138,26 @@ public sealed class FoldAdvisor(ILogger<FoldAdvisor> logger)
         var target = engine is SelectedLayoutEngine selected ? selected.Target : engine;
         var copy = people.ToList();
         var copiedCouples = couples.ToList();
-        return _answers.GetOrAdd(Key(target, copy, viewer), _ => Task.Run(async () =>
+        var key = Key(target, copy, viewer);
+        if (_answers.TryGetValue(key, out var known)) return known;
+
+        var layoutName = target is KeptLayoutEngine kept ? kept.Id : target.GetType().Name;
+        if (Saved(viewer, layoutName, key) is { } saved)
+            return _answers.GetOrAdd(key, Task.FromResult(saved));
+
+        return _answers.GetOrAdd(key, _ => Task.Run(async () =>
         {
             await OneAtATime.WaitAsync();
             try
             {
-                return (IReadOnlyList<Guid>)BranchFolds.Choose(copy, copiedCouples, viewer, (shown, shownCouples) =>
+                IReadOnlyList<Guid> heads = BranchFolds.Choose(copy, copiedCouples, viewer, (shown, shownCouples) =>
                 {
                     // The gate is taken per try, so a visitor waits for one search at most.
                     var layout = LayoutGate.Run(target, shown, shownCouples, null, viewer);
                     return layout.SoftCorners ? LineCrossings.Count(layout) : 0;
                 });
+                await SaveAsync(viewer, layoutName, key, heads);
+                return heads;
             }
             catch (Exception ex)
             {
@@ -158,9 +168,42 @@ public sealed class FoldAdvisor(ILogger<FoldAdvisor> logger)
         }));
     }
 
+    // Losing the saved copy only costs time, so neither of these may stop the tree drawing.
+    private IReadOnlyList<Guid>? Saved(Guid? viewer, string layout, string key)
+    {
+        if (viewer is not { } person) return null;
+        try
+        {
+            using var scope = scopes.CreateScope();
+            return scope.ServiceProvider.GetService<ISavedFoldService>()?.Get(person, layout, key);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not read the saved folds");
+            return null;
+        }
+    }
+
+    private async Task SaveAsync(Guid? viewer, string layout, string key, IReadOnlyList<Guid> heads)
+    {
+        if (viewer is not { } person) return;
+        try
+        {
+            using var scope = scopes.CreateScope();
+            if (scope.ServiceProvider.GetService<ISavedFoldService>() is { } store)
+                await store.SaveAsync(person, layout, key, heads);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not save the folds");
+        }
+    }
+
     private static string Key(IFamilyTreeLayoutEngine engine, List<PersonDto> people, Guid? viewer)
     {
-        var sb = new System.Text.StringBuilder(engine is KeptLayoutEngine kept ? kept.Id : engine.GetType().Name).Append(viewer);
+        // The build is part of it, so new layout code chooses again.
+        var sb = new System.Text.StringBuilder(typeof(FoldAdvisor).Module.ModuleVersionId.ToString())
+            .Append(engine is KeptLayoutEngine kept ? kept.Id : engine.GetType().Name).Append(viewer);
         foreach (var p in people.OrderBy(p => p.Id))
         {
             sb.Append(p.Id).Append(p.FirstName).Append(p.LastName).Append(p.BirthDate);

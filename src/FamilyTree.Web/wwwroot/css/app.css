@@ -3800,3 +3800,27 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ft-fold::after { content: ""; position: absolute; inset: -9px -5px; }
 .ft-fold--open { background: var(--ft-surface); color: var(--ft-green-600); border-radius: 2px 13px; }
 .ft-fold:hover, .ft-fold:focus-visible { outline: 2px solid var(--ft-line-lit); outline-offset: 2px; }
+
+.ft-everyone {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--ft-green-600);
+    border-radius: 22px;
+    background: var(--ft-surface);
+    color: var(--ft-green-600);
+    font: 600 13px var(--ft-font-body);
+    cursor: pointer;
+}
+.ft-everyone-track { position: relative; width: 28px; height: 16px; border-radius: 8px; border: 1.5px solid currentColor; }
+.ft-everyone-track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; border-radius: 50%;
+    background: currentColor; transition: transform .2s;
+}
+.ft-everyone[aria-checked="true"] .ft-everyone-track::after { transform: translateX(12px); }

@@ -1,4 +1,5 @@
 using Bunit;
+using FamilyTree.Core.Services;
 using FamilyTree.Shared.DTOs.Person;
 using FamilyTree.Web.Modules.Components;
 using FamilyTree.Web.Services;
@@ -126,4 +127,38 @@ public class BranchFoldTests : ComponentTestBase
         await ClickAsync(canvas.Find(".ft-fold"));
         canvas.FindAll(".person-node").Should().HaveCount(all.Count - 1);
     }
+
+    [Fact]
+    public async Task ShowEveryone_OpensEveryBranch_AndTheChoiceIsSavedForNextTime()
+    {
+        var people = People();
+        List<PersonDto> all = [.. people.Values];
+        var couples = CoupleHelper.Derive(all);
+        var store = new MemoryFolds();
+        Services.AddSingleton<ISavedFoldService>(store);
+        Services.AddSingleton<IFamilyTreeLayoutEngine, CrossedWhileBabyShows>();
+        await Services.GetRequiredService<FoldAdvisor>().Ask(new CrossedWhileBabyShows(), all, couples, people["Me"].Id);
+
+        store.Saved.Values.Should().ContainSingle().Which.Should().Equal(people["Cousin"].Id);
+
+        var canvas = RenderComponent<FamilyTreeCanvas>(p => p
+            .Add(c => c.People, all).Add(c => c.Couples, couples).Add(c => c.AnchorPersonId, people["Me"].Id));
+        await ClickAsync(canvas.Find(".ft-everyone"));
+
+        canvas.FindAll(".person-node").Should().HaveCount(all.Count);
+        canvas.FindAll(".ft-fold").Should().BeEmpty();
+        canvas.Find(".ft-everyone").GetAttribute("aria-checked").Should().Be("true");
+    }
+
+    private sealed class MemoryFolds : ISavedFoldService
+    {
+        public Dictionary<(Guid, string, string), IReadOnlyList<Guid>> Saved { get; } = [];
+        public IReadOnlyList<Guid>? Get(Guid personId, string layout, string treeKey) => Saved.GetValueOrDefault((personId, layout, treeKey));
+        public Task SaveAsync(Guid personId, string layout, string treeKey, IReadOnlyList<Guid> heads)
+        {
+            Saved[(personId, layout, treeKey)] = heads;
+            return Task.CompletedTask;
+        }
+    }
 }
+

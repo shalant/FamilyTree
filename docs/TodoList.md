@@ -10,8 +10,10 @@ Small branches far from the viewer start folded when that removes a crossing. AD
 - [x] A small "+3" / "−" leaf on each chosen branch; a toast if opening it makes lines cross.
 - [ ] Look at it in a browser and on a phone.
 - [ ] On the 2026-12-27 live export it takes 2 crossings to 1, not 0. Try three branches at once?
-- [ ] The choice is redone after each restart and tree change (74 s here, more on the server), and the
-      tree stays unfolded until the next visit after it is ready. Store it, or have `LayoutWarmer` ask ahead.
+- [x] Each person's choice is saved (table `SavedFolds`) until the tree or the app changes.
+- [x] A "Show everyone" switch on the tree, remembered in that browser.
+- [ ] After a tree change or a deploy, the first visit is still unfolded (choosing took 74 s here). Have
+      `LayoutWarmer` ask ahead for linked users if that shows.
 
 ---
 

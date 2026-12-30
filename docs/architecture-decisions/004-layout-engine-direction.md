@@ -792,3 +792,6 @@ tied to a family that stays. Singles and pairs of the 10 smallest are tried, sin
 together. The signed-in person decides, not the focus, so a click moves nobody; asking for someone folded away
 opens their branch. An answer that arrives after the page is showing waits for the next visit. Only layouts with
 `SoftCorners` are folded (not the archived one). Cutting a line instead was rejected as "too separate".
+Each person's choice is saved (`SavedFolds`, ids only), keyed by a hash of the tree, the layout and the build,
+so it is worked out again only when one of those changes. A "Show everyone" switch opens all branches and is
+remembered per browser. Accepted downside (asked 2026-12-29): two relatives may see people in different places.
