@@ -25,6 +25,7 @@ public sealed class LayoutEngineSelector
     public const string TimelineKey = "Timeline";
     public const string BestKey = "TimelineBest";
     public const string KeptKey = "Kept";
+    public const string HourglassKey = "Hourglass";
 
     private readonly ICurrentUserService _currentUser;
     private readonly TimelineLayoutEngine _timeline;
@@ -42,6 +43,9 @@ public sealed class LayoutEngineSelector
             new(LegacyKey, "Current layout", legacy, SuperUserOnly: false),
             new(BestKey, $"Best so far ({BestTimelineLayoutEngine.Version})", best, SuperUserOnly: true),
             new(TimelineKey, $"Newest: {TimelineLayoutEngine.Version} ({TimelineLayoutEngine.VersionDate})", timeline, SuperUserOnly: true),
+            // Layout:Hourglass=Everyone opens it to the whole site, e.g. on a trial copy.
+            new(HourglassKey, "Close family (trial)", new HourglassLayoutEngine(rows: true),
+                SuperUserOnly: !string.Equals(configuration["Layout:Hourglass"], "Everyone", StringComparison.OrdinalIgnoreCase)),
         ];
         Default = Find(configuration["Layout:Engine"]) ?? All[0];
         Current = Default;
@@ -98,6 +102,8 @@ public sealed class LayoutEngineSelector
 /// <summary>Draws the tree as the background search left it, with anyone added since fitted in.</summary>
 public sealed class KeptLayoutEngine(TimelineLayoutEngine engine, TimelineLayoutEngine.Kept kept) : IFamilyTreeLayoutEngine
 {
+    public string Id => kept.Id;
+
     public FamilyTreeLayout ComputeLayout(
         List<PersonDto> people, List<CoupleDto> couples, Guid? focusPersonId, Guid? anchorPersonId = null) =>
         engine.ComputeKept(people, couples, focusPersonId, anchorPersonId, kept);
@@ -107,6 +113,9 @@ public sealed class KeptLayoutEngine(TimelineLayoutEngine engine, TimelineLayout
 /// to whichever engine the viewer's <see cref="LayoutEngineSelector"/> has selected.</summary>
 public sealed class SelectedLayoutEngine(LayoutEngineSelector selector) : IFamilyTreeLayoutEngine
 {
+    /// <summary>The engine selected right now, for work that goes on after the viewer's request.</summary>
+    public IFamilyTreeLayoutEngine Target => selector.Current.Engine;
+
     public FamilyTreeLayout ComputeLayout(
         List<PersonDto> people,
         List<CoupleDto> couples,

@@ -782,3 +782,49 @@ arrangement still serves everyone. The archived engine's square lines get no hop
 - Steps 3 and 4 are a real rewrite of placement. The connector-building code and the
   `FamilyTreeLayout` output records can likely stay as they are, so `FamilyTreeCanvas`
   doesn't change.
+
+## Folding branches (2026-12-29)
+
+Hiding a few descendants removes crossings the search can't. It is done above the engines: `BranchFolds` trims the
+people and couples before `ComputeLayout`, so no engine or score changes. A branch is at most 12 people, never
+holds anyone close to the viewer (ancestors, descendants, parents, partners, brothers and sisters) and nobody
+tied to a family that stays. Single branches of the 14 smallest are tried first, then pairs, since two branches can help only
+together. The signed-in person decides, not the focus, so a click moves nobody; asking for someone folded away
+opens their branch. An answer that arrives after the page is showing waits for the next visit. Only layouts with
+`SoftCorners` are folded (not the archived one). Cutting a line instead was rejected as "too separate".
+Each person's choice is saved (`SavedFolds`, ids only), keyed by a hash of the tree, the layout and the build,
+so it is worked out again only when one of those changes. A "Show everyone" switch opens all branches and is
+remembered per browser. Accepted downside (asked 2026-12-29): two relatives may see people in different places.
+
+## Showing close family only: the hourglass prototype (2026-12-30)
+
+Every step above searched for a better way to fit everyone on one sheet. `HourglassLayoutEngine` instead decides
+who to show. The user's rules, most important first: the direct line is clearest; no crossings in the default
+view; close family always shows; each spouse stands on the side of their own children; everyone else waits behind
+a count; nothing moves unless asked.
+
+`CloseFamily` picks the people: ancestors, descendants, partners, brothers and sisters with their families, aunts
+and uncles with their partners, and first cousins. Nothing is searched. One left-to-right order is read off the
+family (first parent's side, the viewer's generation, second parent's side; everyone's brothers and sisters and
+other marriages on the outside), then partners move as one block towards the middle of their children (over the
+child the viewer descends from, higher up) as far as that order allows. Two heights: by birth year, or in even rows.
+
+`HourglassLayoutTests` draws every fixture as seen by every person in it: everyone close is drawn, nobody on top
+of another, a few tens of milliseconds a view (up to about 160). Still open: crossings remain where people married twice
+or relatives married, and by birth year more often than in rows; lines through people or names in crowded
+families. Opening every branch crosses more lines than the searched layouts do, so this suits looking at a few
+branches, not everyone.
+
+Chosen the same day: even rows. The canvas offers it as "Close family (trial)" (super-user; `Layout:Hourglass=Everyone`
+for all). A "+N" opens one step round a person (parents, partners, children, brothers and sisters) and is saved for
+that viewer. Only one of two parents can have relatives on the outside, so the side opened first keeps that place.
+It
+doesn't go through `LayoutGate`: it searches nothing and shares nothing, and would only wait behind searches.
+
+What is open is limited instead of optimized (2027-01-01). Opened freely, wrong guesses piled up (59 crossings with
+everyone open in one view), and arranging that well means searching again. So: (1) one branch stays open, meaning
+the steps that led to it, plus what was opened round their brothers and sisters (`CloseFamily.Open`); (2) "Show me on
+the tree" draws only the line and both parents of everyone on it, whatever was open; (3) "Focus tree here" draws
+that person's own close family, with "Back to me", and what is opened there isn't saved. Tapping someone moves
+nobody. Pressing "+N" at random then gave at most 2 crossings on the 77-person tree, and lines to people at most 1
+(`HourglassLayoutTests.ReachingSomeoneHidden_...`, four viewers a family).

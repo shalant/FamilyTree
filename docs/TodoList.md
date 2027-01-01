@@ -2,6 +2,41 @@
 
 ---
 
+## Hourglass layout prototype (2026-12-30)
+
+Shows close family only, everyone else behind a "+N". ADR 004, "Showing close family only".
+
+- [x] `HourglassLayoutEngine` and `CloseFamily`, tested from every person's view in every fixture.
+- [x] `scripts/compare-layouts.py`: one page with every saved version, experiments and the prototype.
+- [x] Heights: even rows, chosen 2026-12-30 (the birth-year axis was an early, arbitrary choice). The years stay under the names.
+- [ ] Maybe a faint "born about 1920-1935" label on each row, if the sense of time is missed.
+- [x] The engine can open people one step at a time (`opened`); drawn for a second marriage's children, no crossings.
+- [x] The side opened first keeps the outside place, so two parents swap at most once.
+- [x] "+N" is a button; what each person opened is saved (`SavedFolds`, layout "Opened"). "Show me on the tree" draws the line to someone hidden.
+- [x] In the super-user's picker as "Close family (trial)"; `Layout__Hourglass=Everyone` opens it to all.
+- [ ] Try it on a phone.
+- [ ] SVG export under this layout holds only close family: export everyone, or say so.
+- [ ] Opening everything gives far more crossings than the current layout (59 in one view of the 77-person tree): fine for opening a few branches, not a "show everyone".
+- [x] Limited what can be open (2027-01-01): one branch and its brothers and sisters; a line to someone shows only that line; focusing draws that person's close family.
+- [ ] Remaining crossings: second marriages and relatives who married.
+
+## Folding branches (2026-12-29, branch `feat/fold-branches`)
+
+Small branches far from the viewer start folded when that removes a crossing. ADR 004, "Folding branches".
+
+- [x] `BranchFolds` picks one or two branches; `FoldAdvisor` works it out in the background.
+- [x] A small "+3" / "−" leaf on each chosen branch; a toast if opening it makes lines cross.
+- [ ] Look at it in a browser and on a phone.
+- [x] Reaches 0 crossings on the 2026-12-27 export: half-siblings' sibling links and unmarried parents no longer
+      keep a branch open, and a branch may be 12 people (was 8).
+- [x] Toolbar tooltips wait 0.7s and no longer stay after a click.
+- [x] Each person's choice is saved (table `SavedFolds`) until the tree or the app changes.
+- [x] A "Show everyone" switch on the tree, remembered in that browser.
+- [ ] After a tree change or a deploy, the first visit is still unfolded (choosing took 74 s here). Have
+      `LayoutWarmer` ask ahead for linked users if that shows.
+
+---
+
 ## Lines that explain themselves (2026-12-28, branch `feat/lines-that-explain-themselves`)
 
 The last crossing on the real tree can't be searched away, so it is made easy to read instead. Reasons and the

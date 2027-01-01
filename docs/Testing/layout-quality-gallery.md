@@ -242,3 +242,19 @@ family's: none, except 8 on `extreme`.
 
 `extreme` has all four engines over 200 on four couples: a person can have at most two
 partners beside them, so that score can't reach zero there.
+
+## Comparing saved versions and experiments (added 2026-12-30)
+
+One page showing one family drawn by the archived engine, every `layout-vN` tag, the last
+commit and any experiment, with crossings, width and how far each generation of direct
+ancestors stands from the child you descend from:
+
+```
+python scripts/compare-layouts.py <family.json> <your first name> [--experiments <folder>]
+```
+
+It writes `artifacts/layout-compare/index.html` (gitignored: it holds real names). Each version
+is built in a throwaway worktree, so it takes several minutes. An experiment is a `.patch`
+against the last commit whose first line is its title; other uncommitted changes are
+drawn only for the hourglass prototype. Drawings of tags are kept in `artifacts/layout-compare/kept`. `LayoutSnapshotTests.cs` is copied into old versions, so it may only use code every
+tag has. Folding and the stored "Improved" arrangement are not shown.

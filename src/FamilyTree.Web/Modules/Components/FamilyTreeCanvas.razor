@@ -8,14 +8,17 @@
 @inject IJSRuntime JS
 @inject LayoutWatch Watch
 @inject NavigationManager Nav
+@inject FoldAdvisor Folds
+@inject ToastService Toast
+@inject ViewPreferences Prefs
 
 @* The way home: shown when the tree is centred on someone else, or (by canvas-interaction.js) when
    the viewer's own person has been dragged out of sight. *@
-@if (Path.Count == 0 && _layout.Nodes.FirstOrDefault(n => n.Person.Id == AnchorPersonId) is { } me)
+@if (Path.Count == 0 && People.FirstOrDefault(p => p.Id == AnchorPersonId) is { } me)
 {
     <button type="button" id="ft-back-to-me"
             class="ft-back-to-me @(FocusId == AnchorPersonId ? "" : "ft-back-to-me--elsewhere")"
-            @onclick="() => GoBackToMeAsync(me.Person)">Back to me</button>
+            @onclick="() => GoBackToMeAsync(me)">Back to me</button>
 }
 
 @if (Path.Count > 0)
@@ -24,6 +27,12 @@
         <span>@PathCaption</span>
         <button type="button" @onclick="() => OnPathDone.InvokeAsync()">Done</button>
     </div>
+}
+
+@if (_branches.Count > 0 && Path.Count == 0)
+{
+    <button type="button" class="ft-everyone" role="switch" aria-checked="@(Prefs.ShowEveryone ? "true" : "false")"
+            @onclick="ToggleEveryoneAsync"><span class="ft-everyone-track" aria-hidden="true"></span>Show everyone</button>
 }
 
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
@@ -203,6 +212,16 @@
                         @onclick="e => ShowCrossing(note, e, stay: true)" @onclick:stopPropagation="true"></button>
             }
 
+            @* A branch worth folding away, under the person it hangs from. *@
+            @foreach (var (head, count, folded) in FoldToggles())
+            {
+                <button type="button" @key="head.Person.Id" class="ft-fold @(folded ? "" : "ft-fold--open")"
+                        style="left:@F(head.X)px; top:@F(head.Y + head.Size / 2.0 + 56)px"
+                        aria-expanded="@(folded ? "false" : "true")"
+                        aria-label="@FoldLabel(head.Person, count, folded)" title="@FoldLabel(head.Person, count, folded)"
+                        @onclick="() => Toggle(head.Person.Id)" @onclick:stopPropagation="true">@(folded ? $"+{count}" : "−")</button>
+            }
+
             @* Person nodes *@
             @foreach (var node in _layout.Nodes)
             {
@@ -334,6 +353,7 @@
     private List<HalfSiblingLinks.Link> _halfLinks = [];
     private IJSObjectReference? _jsModule;
     private Guid? _prevFocusId;
+    private IReadOnlyList<Guid> _framedPath = [];
     private FamilyTreeLayout? _shownLayout; // what the browser is currently showing
 
     // The viewer's own date, for the birthday bird. Starts as the server's (UTC) date and is corrected
@@ -365,12 +385,91 @@
 
     protected override void OnParametersSet()
     {
-        _layout = LayoutEngine.ComputeLayout(People, Couples, FocusId, AnchorPersonId);
+        Draw();
+    }
+
+    // Branches worth folding (FoldAdvisor), taken once: an answer that arrives later waits for the
+    // next visit, so the tree never rearranges by itself.
+    private IReadOnlyList<Guid>? _offered;
+    private IFamilyTreeLayoutEngine? _askedFor; // the engine _offered is for
+    private readonly HashSet<Guid> _opened = [];
+    private Dictionary<Guid, HashSet<Guid>> _branches = [];
+    private Guid? _pinned; // whose toggle was pressed: they stay where they are on screen
+
+    private void Draw()
+    {
+        if (Target is HourglassLayoutEngine hourglass)
+        {
+            DrawCloseFamily(hourglass);
+            return;
+        }
+        _behind = new Dictionary<Guid, int>();
+        if (_askedFor != Target && People.Count > 0)
+        {
+            _askedFor = Target;
+            _offered = Folds.Ready(LayoutEngine, People, Couples, AnchorPersonId);
+        }
+        _branches = _offered is { Count: > 0 }
+            ? BranchFolds.All(People, AnchorPersonId).Where(b => _offered.Contains(b.Key)).ToDictionary()
+            : [];
+        // Someone asked for is never left folded away.
+        foreach (var (head, hidden) in _branches)
+            if (Path.Any(hidden.Contains) || (FocusId is { } f && hidden.Contains(f)) || (LitPersonId is { } l && hidden.Contains(l)))
+                _opened.Add(head);
+        var (people, couples) = BranchFolds.Without(People, Couples,
+            _branches.Where(b => IsFolded(b.Key)).SelectMany(b => b.Value).ToHashSet());
+
+        _layout = LayoutEngine.ComputeLayout(people, couples, FocusId, AnchorPersonId);
+        Finish(couples);
+    }
+
+    // The close-family layout (HourglassLayoutEngine) picks who is shown itself, and is quick enough
+    // not to wait its turn behind other people's layout searches.
+    private IFamilyTreeLayoutEngine Target => LayoutEngine is SelectedLayoutEngine selected ? selected.Target : LayoutEngine;
+    private List<Guid>? _openedPeople; // first opened first: that side of the family keeps the outside
+    private Guid? _openedFor; // whose view they were opened in; only the viewer's own is saved
+    private IReadOnlyDictionary<Guid, int> _behind = new Dictionary<Guid, int>();
+
+    private void DrawCloseFamily(HourglassLayoutEngine engine)
+    {
+        _branches = [];
+        if (People.Count == 0) { _layout = FamilyTreeLayout.Empty; _behind = new Dictionary<Guid, int>(); Finish([]); return; }
+
+        // Focusing on someone draws their close family, as they would see it. A line to someone starts at the viewer.
+        var from = new[] { Path.Count > 0 ? Path[0] : FocusId, AnchorPersonId }.FirstOrDefault(id => People.Any(p => p.Id == id)) ?? People[0].Id;
+        if (Path.Count == 0 && _openedFor != from)
+        {
+            _openedFor = from;
+            _openedPeople = [];
+            // Saved before only one branch stayed open, there can be many: taken one press at a time.
+            if (from == AnchorPersonId)
+                foreach (var id in Folds.Opened(from)) _openedPeople = CloseFamily.Open(People, from, _openedPeople, id);
+        }
+        (_layout, _behind) = engine.Draw(People, Couples, FocusId, from, _openedPeople ?? [], Path);
+        var shown = _layout.Nodes.Select(n => n.Person.Id).ToHashSet();
+        Finish([.. Couples.Where(c => shown.Contains(c.PersonAId) && shown.Contains(c.PersonBId))]);
+    }
+
+    private async Task ToggleMoreAsync(Guid person)
+    {
+        if (_openedPeople is not { } opened || _openedFor is not { } from) return;
+        var before = LineCrossings.Count(_layout);
+        _openedPeople = opened.Contains(person)
+            ? CloseFamily.Close(People, from, opened, person)
+            : CloseFamily.Open(People, from, opened, person);
+        _pinned = person;
+        Draw();
+        ToastIfNowCrossing(before);
+        if (from == AnchorPersonId) await Folds.RememberOpenedAsync(from, [.. _openedPeople]);
+    }
+
+    private void Finish(List<CoupleDto> couples)
+    {
         _light = LitPersonId is { } lit ? FamilyLight.For(_layout, lit) : null;
         _hops = LineCrossings.Compute(_layout);
         _notes = _layout.SoftCorners ? LineCrossings.Notes(_layout) : []; // no hops on square lines
         _tip = null;
-        WatchLayout();
+        WatchLayout(couples);
         _halfLinks = HalfSiblingLinks.Compute(_layout.Nodes, _layout.Connectors);
         _growDelays = GrowIn.Delays(_layout.Nodes);
         _breezeDelays = Breeze.Delays(_layout.Nodes);
@@ -378,11 +477,11 @@
 
     // Anyone looking at a tree with people drawn on top of each other is the first to know, but the site
     // owner is not looking: report it (once a day per distinct problem, LayoutWatch).
-    private void WatchLayout()
+    private void WatchLayout(List<CoupleDto> couples)
     {
         try
         {
-            var faults = LayoutHealth.Check(_layout, Couples);
+            var faults = LayoutHealth.Check(_layout, couples);
             if (faults.Count > 0)
                 Watch.Report(faults, LayoutEngine.GetType().Name, ProblemText.Page(Nav.Uri), DateTime.UtcNow);
         }
@@ -390,6 +489,52 @@
         {
             // A health check must never stop the tree drawing.
         }
+    }
+
+    private IEnumerable<(FamilyTreeLayoutEngine.LayoutNode Head, int Count, bool Folded)> FoldToggles() =>
+        Target is HourglassLayoutEngine
+            ? _layout.Nodes.Where(n => Path.Count == 0 && (_behind.ContainsKey(n.Person.Id) || _openedPeople?.Contains(n.Person.Id) == true))
+                .Select(n => (n, _behind.GetValueOrDefault(n.Person.Id), _behind.ContainsKey(n.Person.Id)))
+            : _layout.Nodes.Where(n => !Prefs.ShowEveryone && _branches.ContainsKey(n.Person.Id))
+                .Select(n => (n, _branches[n.Person.Id].Count, IsFolded(n.Person.Id)));
+
+    private Task Toggle(Guid person)
+    {
+        if (Target is HourglassLayoutEngine) return ToggleMoreAsync(person);
+        ToggleFold(person);
+        return Task.CompletedTask;
+    }
+
+    private string FoldLabel(PersonDto head, int count, bool folded) => Target is HourglassLayoutEngine
+        ? folded ? $"Show more of {head.FirstName}'s family ({count} hidden)" : $"Fold {head.FirstName}'s family away again" :
+        $"{(folded ? "Show" : "Fold away")} {count} {(count == 1 ? "person" : "people")} below {head.FirstName}";
+
+    private bool IsFolded(Guid head) => !Prefs.ShowEveryone && !_opened.Contains(head);
+
+    private async Task ToggleEveryoneAsync()
+    {
+        var before = LineCrossings.Count(_layout);
+        _opened.Clear();
+        await Prefs.SetShowEveryoneAsync(!Prefs.ShowEveryone);
+        Draw();
+        ToastIfNowCrossing(before);
+    }
+
+    private void ToggleFold(Guid head)
+    {
+        var before = LineCrossings.Count(_layout);
+        if (Prefs.ShowEveryone) return; // everything is open; the switch is what closes it
+        var opening = _opened.Add(head);
+        if (!opening) _opened.Remove(head);
+        _pinned = head;
+        Draw();
+        ToastIfNowCrossing(before);
+    }
+
+    private void ToastIfNowCrossing(int before)
+    {
+        if (LineCrossings.Count(_layout) > before)
+            Toast.Info("Showing them makes two lines cross. They don't join.");
     }
 
     private Dictionary<Guid, double> _breezeDelays = [];
@@ -402,8 +547,15 @@
     {
         if (firstRender)
         {
+            await Prefs.InitAsync();
+            if (Prefs.ShowEveryone && _branches.Count > 0)
+            {
+                Draw();
+                StateHasChanged();
+            }
+
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=13");
+                "import", "/js/canvas-interaction.js?v=14");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",
@@ -430,16 +582,34 @@
             var shown = _shownLayout;
             _shownLayout = _layout;
 
+            var pinned = _pinned;
+            _pinned = null;
+            var newPath = Path.Count > 0 && !Path.SequenceEqual(_framedPath);
+            _framedPath = Path;
+
             if (FocusId != _prevFocusId)
             {
                 _prevFocusId = FocusId;
                 var focusNode = _layout.Nodes.FirstOrDefault(n => n.IsFocus);
-                if (focusNode != null)
+                if (Target is HourglassLayoutEngine)
+                    await ResetView(); // a different tree, so the old zoom means nothing
+                else if (focusNode != null)
                     await _jsModule.InvokeVoidAsync("centerOn", focusNode.X, focusNode.Y);
+            }
+            else if (newPath)
+            {
+                // Opening the way to someone hidden redraws the tree; keeping the view still would then
+                // undo the page's own framing and leave the line half off screen.
+                await FramePath();
             }
             else if (shown != null && !ReferenceEquals(shown, _layout))
             {
-                await KeepViewAsync(_jsModule, shown, _layout);
+                var was = shown.Nodes.FirstOrDefault(n => n.Person.Id == pinned);
+                var now = _layout.Nodes.FirstOrDefault(n => n.Person.Id == pinned);
+                if (was is not null && now is not null)
+                    await _jsModule.InvokeVoidAsync("keepInPlace", was.X, was.Y, now.X, now.Y);
+                else
+                    await KeepViewAsync(_jsModule, shown, _layout);
             }
         }
     }

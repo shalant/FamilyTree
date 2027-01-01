@@ -31,6 +31,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<StoryInvite> StoryInvites => Set<StoryInvite>();
     public DbSet<StoryInvitePerson> StoryInvitePeople => Set<StoryInvitePerson>();
     public DbSet<SavedLayout> SavedLayouts => Set<SavedLayout>();
+    public DbSet<SavedFold> SavedFolds => Set<SavedFold>();
     public DbSet<Problem> Problems => Set<Problem>();
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
 
@@ -370,6 +371,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         // ── PLACEMENT REQUEST ────────────────────────────────────────────────
+        modelBuilder.Entity<SavedFold>(e =>
+        {
+            e.HasKey(f => new { f.PersonId, f.Layout });
+            e.Property(f => f.Layout).HasMaxLength(64);
+            e.Property(f => f.TreeKey).HasMaxLength(64);
+        });
+
         modelBuilder.Entity<SavedLayout>(e =>
         {
             e.HasKey(l => l.Id);

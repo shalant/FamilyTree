@@ -3780,3 +3780,47 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 /* Sideways, the first-visit hint sat on top of the open control panel: keep it at the very bottom. */
 @media (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ft-tree-hint { bottom: 12px; } }
+
+/* A folded branch (BranchFolds): a small leaf under the person it hangs from, "+3" closed, "−" open. */
+.ft-fold {
+    position: absolute;
+    min-width: 34px;
+    height: 26px;
+    transform: translate(-50%, -50%);
+    padding: 0 9px;
+    border: 1.5px solid var(--ft-green-600);
+    border-radius: 13px 2px;
+    background: var(--ft-green-600);
+    color: var(--ft-surface);
+    font: 600 12px var(--ft-font-body);
+    cursor: pointer;
+    transition: background-color .2s, color .2s, border-radius .2s;
+}
+/* A finger needs 44px; the leaf stays small. */
+.ft-fold::after { content: ""; position: absolute; inset: -9px -5px; }
+.ft-fold--open { background: var(--ft-surface); color: var(--ft-green-600); border-radius: 2px 13px; }
+.ft-fold:hover, .ft-fold:focus-visible { outline: 2px solid var(--ft-line-lit); outline-offset: 2px; }
+
+.ft-everyone {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--ft-green-600);
+    border-radius: 22px;
+    background: var(--ft-surface);
+    color: var(--ft-green-600);
+    font: 600 13px var(--ft-font-body);
+    cursor: pointer;
+}
+.ft-everyone-track { position: relative; width: 28px; height: 16px; border-radius: 8px; border: 1.5px solid currentColor; }
+.ft-everyone-track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; border-radius: 50%;
+    background: currentColor; transition: transform .2s;
+}
+.ft-everyone[aria-checked="true"] .ft-everyone-track::after { transform: translateX(12px); }

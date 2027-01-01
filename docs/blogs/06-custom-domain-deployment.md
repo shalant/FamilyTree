@@ -95,7 +95,7 @@ Azure automatically provisions an SSL certificate for the custom domain via **Ap
 ## What's Next
 
 - Update Azure Monitor alerts to ping `arborkin.com` instead of the Azure URL
-- Redirect `www.arborkin.com` to `arborkin.com` (currently both work, but one canonical URL is cleaner)
+- Redirect `www.arborkin.com` to `arborkin.com` (both work since 2027-01-01, when a typo in the www DNS record was fixed; one canonical URL is cleaner)
 - Document the domain setup in the deployment guide for future maintainers
 
 ---

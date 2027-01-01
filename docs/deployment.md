@@ -183,7 +183,9 @@ The app runs on Azure App Service, custom domain bound to `arborkin.com`. Both t
 
 **What's next:**
 - [ ] Update Azure Monitor alert URLs to ping `arborkin.com` instead of `azurewebsites.net`
-- [ ] Consider redirecting `www.arborkin.com` → `arborkin.com` (currently both work, no preference yet)
+- [x] Fixed `www.arborkin.com` (2027-01-01). It had never worked: its DNS record pointed at a misspelled Azure address, and Azure had `www.arborkmy.com` attached instead. Corrected the GoDaddy CNAME, removed the wrong name, added the right one with its own managed certificate; both addresses answer 200 over HTTPS.
+- [ ] Consider redirecting `www.arborkin.com` → `arborkin.com` (both work, no preference yet)
+- [ ] `arborkmy.com` was bought by mistake through Azure on 2026-07-29 (auto-renew off, expires 2027-07-29). Delete its DNS zone in `arborkin-rg`, if wanted, and let it lapse.
 - [ ] Document for future maintainers: custom domain setup checklist in this guide
 
 ---

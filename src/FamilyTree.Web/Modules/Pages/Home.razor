@@ -744,7 +744,7 @@ else
     {
         var everyone = string.Equals(Configuration["Layout:OfferBetter"], "Everyone", StringComparison.OrdinalIgnoreCase);
         if (_offeringLayout || !_coverGone || _linkingOpen || _detailPerson is not null || _path.Count > 0
-            || _currentUserIsUnlinked || !(everyone || LayoutSelector.IsSuperUser)) return;
+            || _currentUserIsUnlinked || LayoutSelector.Current.Key == LayoutEngineSelector.HourglassKey || !(everyone || LayoutSelector.IsSuperUser)) return;
         _offeringLayout = true;
         try
         {
