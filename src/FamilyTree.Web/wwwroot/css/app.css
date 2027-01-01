@@ -3818,6 +3818,35 @@ h1[tabindex="-1"]:focus { outline: none; }
     font: 600 13px var(--ft-font-body);
     cursor: pointer;
 }
+/* Shown while a new arrangement is worked out. The fade-in waits, so a quick one never flashes. */
+.ft-drawing {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border: 1px solid var(--ft-green-600);
+    border-radius: 22px;
+    background: var(--ft-surface);
+    color: var(--ft-green-600);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: ft-drawing-in .2s ease .15s both;
+}
+.ft-drawing-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: ft-drawing-spin .8s linear infinite;
+}
+@keyframes ft-drawing-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ft-drawing-spin { to { transform: rotate(360deg); } }
 .ft-everyone-track { position: relative; width: 28px; height: 16px; border-radius: 8px; border: 1.5px solid currentColor; }
 .ft-everyone-track::after {
     content: ""; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; border-radius: 50%;

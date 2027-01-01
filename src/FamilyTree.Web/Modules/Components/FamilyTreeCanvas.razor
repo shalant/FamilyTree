@@ -32,7 +32,16 @@
 @if (_branches.Count > 0 && Path.Count == 0)
 {
     <button type="button" class="ft-everyone" role="switch" aria-checked="@(Prefs.ShowEveryone ? "true" : "false")"
-            @onclick="ToggleEveryoneAsync"><span class="ft-everyone-track" aria-hidden="true"></span>Show everyone</button>
+            disabled="@_drawing" @onclick="ToggleEveryoneAsync"><span class="ft-everyone-track" aria-hidden="true"></span>Show everyone</button>
+}
+
+@* Working out a new arrangement can take seconds (app.css .ft-drawing waits a moment before
+   showing, so a quick one doesn't flash). *@
+@if (_drawing)
+{
+    <div class="ft-drawing" role="status">
+        <span class="ft-drawing-spinner" aria-hidden="true"></span>Drawing the tree…
+    </div>
 }
 
 @* Full-screen fixed viewport — covers 100vw × 100vh behind the floating UI *@
@@ -217,7 +226,7 @@
             {
                 <button type="button" @key="head.Person.Id" class="ft-fold @(folded ? "" : "ft-fold--open")"
                         style="left:@F(head.X)px; top:@F(head.Y + head.Size / 2.0 + 56)px"
-                        aria-expanded="@(folded ? "false" : "true")"
+                        aria-expanded="@(folded ? "false" : "true")" disabled="@_drawing"
                         aria-label="@FoldLabel(head.Person, count, folded)" title="@FoldLabel(head.Person, count, folded)"
                         @onclick="() => Toggle(head.Person.Id)" @onclick:stopPropagation="true">@(folded ? $"+{count}" : "−")</button>
             }
@@ -454,11 +463,12 @@
     {
         if (_openedPeople is not { } opened || _openedFor is not { } from) return;
         var before = LineCrossings.Count(_layout);
+        await ShowDrawingAsync();
         _openedPeople = opened.Contains(person)
             ? CloseFamily.Close(People, from, opened, person)
             : CloseFamily.Open(People, from, opened, person);
         _pinned = person;
-        Draw();
+        Redraw();
         ToastIfNowCrossing(before);
         if (from == AnchorPersonId) await Folds.RememberOpenedAsync(from, [.. _openedPeople]);
     }
@@ -498,12 +508,26 @@
             : _layout.Nodes.Where(n => !Prefs.ShowEveryone && _branches.ContainsKey(n.Person.Id))
                 .Select(n => (n, _branches[n.Person.Id].Count, IsFolded(n.Person.Id)));
 
-    private Task Toggle(Guid person)
+    private bool _drawing;
+
+    // Drawing holds the circuit until it is done, so the indicator has to reach the browser first.
+    private async Task ShowDrawingAsync()
     {
-        if (Target is HourglassLayoutEngine) return ToggleMoreAsync(person);
-        ToggleFold(person);
-        return Task.CompletedTask;
+        _drawing = true;
+        StateHasChanged();
+        await Task.Delay(30);
     }
+
+    private void Redraw()
+    {
+        try { Draw(); }
+        finally { _drawing = false; }
+    }
+
+    private Task Toggle(Guid person) =>
+        _drawing ? Task.CompletedTask
+        : Target is HourglassLayoutEngine ? ToggleMoreAsync(person)
+        : ToggleFoldAsync(person);
 
     private string FoldLabel(PersonDto head, int count, bool folded) => Target is HourglassLayoutEngine
         ? folded ? $"Show more of {head.FirstName}'s family ({count} hidden)" : $"Fold {head.FirstName}'s family away again" :
@@ -513,21 +537,24 @@
 
     private async Task ToggleEveryoneAsync()
     {
+        if (_drawing) return;
         var before = LineCrossings.Count(_layout);
         _opened.Clear();
         await Prefs.SetShowEveryoneAsync(!Prefs.ShowEveryone);
-        Draw();
+        await ShowDrawingAsync();
+        Redraw();
         ToastIfNowCrossing(before);
     }
 
-    private void ToggleFold(Guid head)
+    private async Task ToggleFoldAsync(Guid head)
     {
         var before = LineCrossings.Count(_layout);
         if (Prefs.ShowEveryone) return; // everything is open; the switch is what closes it
         var opening = _opened.Add(head);
         if (!opening) _opened.Remove(head);
-        _pinned = head;
-        Draw();
+        await ShowDrawingAsync();
+        _pinned = head; // after that render, which would have used it up
+        Redraw();
         ToastIfNowCrossing(before);
     }
 
