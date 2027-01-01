@@ -47,7 +47,7 @@ public class LayoutEngineSelectorTests
 
         selector.Current.Key.Should().Be(LayoutEngineSelector.LegacyKey);
         selector.Available.Select(o => o.Key).Should()
-            .Equal(LayoutEngineSelector.LegacyKey, LayoutEngineSelector.BestKey, LayoutEngineSelector.TimelineKey);
+            .Equal(LayoutEngineSelector.LegacyKey, LayoutEngineSelector.BestKey, LayoutEngineSelector.TimelineKey, LayoutEngineSelector.HourglassKey);
 
         selector.TrySelect("timeline").Should().BeTrue(); // case-insensitive, like Layout:Engine
         selector.Current.Engine.Should().BeOfType<TimelineLayoutEngine>();
@@ -58,6 +58,18 @@ public class LayoutEngineSelectorTests
         selector.TrySelect("Legacy").Should().BeTrue();
         selector.Current.Engine.Should().BeOfType<FamilyTreeLayoutEngine>();
         changed.Should().Be(3);
+    }
+
+    [Fact]
+    public void CloseFamilyLayout_IsForTheSuperUser_UnlessTheSiteOpensItToEveryone()
+    {
+        LayoutEngineSelector With(string? hourglass) => new(
+            new FamilyTreeLayoutEngine(), new BestTimelineLayoutEngine(), new TimelineLayoutEngine(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Layout:Hourglass"] = hourglass }).Build(),
+            new FakeCurrentUserService { IsSuperUser = false });
+
+        With(null).TrySelect(LayoutEngineSelector.HourglassKey).Should().BeFalse();
+        With("Everyone").TrySelect(LayoutEngineSelector.HourglassKey).Should().BeTrue();
     }
 
     [Fact]

@@ -33,7 +33,7 @@ Before going live, set these in **Azure Portal** → **App Service** → **Confi
 ### Current Setup (as of July 2026)
 
 - **App Service:** Basic B1 tier (~$13/mo)
-- **SQL Database:** Serverless (0.5-1 vCore, auto-pause) (~$5-6/mo)
+- **SQL Database:** Basic tier, never pauses (checked 2026-12-31) (~$5/mo)
 - **Blob Storage:** Minimal usage (~$0.03/mo)
 - **Total:** ~$18-20/month for 5 concurrent users
 

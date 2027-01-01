@@ -173,6 +173,14 @@ public sealed class FoldAdvisor(IServiceScopeFactory scopes, ILogger<FoldAdvisor
         }));
     }
 
+    // What someone opened in the close-family layout is theirs, not worked out: it outlives changes to the tree.
+    private const string OpenedLayout = "Opened", OpenedKey = "always";
+
+    /// <summary>The people this viewer opened in the close-family layout, first one first.</summary>
+    public IReadOnlyList<Guid> Opened(Guid? viewer) => Saved(viewer, OpenedLayout, OpenedKey) ?? [];
+
+    public Task RememberOpenedAsync(Guid? viewer, IReadOnlyList<Guid> opened) => SaveAsync(viewer, OpenedLayout, OpenedKey, opened);
+
     // Losing the saved copy only costs time, so neither of these may stop the tree drawing.
     private IReadOnlyList<Guid>? Saved(Guid? viewer, string layout, string key)
     {

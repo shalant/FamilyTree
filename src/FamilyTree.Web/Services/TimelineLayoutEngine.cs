@@ -269,6 +269,35 @@ public class TimelineLayoutEngine : IFamilyTreeLayoutEngine
             focus >= 0 ? depth[focus] : 0) { SoftCorners = true };
     }
 
+    /// <summary>The generation and the birth year, known or inferred, each person is drawn at.</summary>
+    internal static Dictionary<Guid, (int Layer, int Year)> Dates(List<PersonDto> people, List<CoupleDto> couples)
+    {
+        var g = new Graph(people, couples);
+        var layer = AssignLayers(g);
+        var years = AssignYears(g, layer);
+        return Enumerable.Range(0, g.N).ToDictionary(i => g.People[i].Id, i => (layer[i], years[i]));
+    }
+
+    internal static int HeightOf(int year, int firstYear) => PaddingY + (int)((year - firstYear) * PxPerYear);
+
+    /// <summary>Draws the lines round people another engine has placed (HourglassLayoutEngine, 2026-12-30).
+    /// No <paramref name="firstYear"/> means heights aren't years, so there are no decades to mark.</summary>
+    internal static FamilyTreeLayout DrawAt(
+        List<PersonDto> people, List<CoupleDto> couples, Dictionary<Guid, double> x, Dictionary<Guid, int> y,
+        Dictionary<Guid, int> size, Dictionary<Guid, int> depth, Guid focus, int? firstYear)
+    {
+        var g = new Graph(people, couples);
+        var left = people.Min(p => x[p.Id]) - PaddingX;
+        var nodes = people.ToDictionary(p => p.Id, p => new LayoutNode(p, (int)Math.Round(x[p.Id] - left), y[p.Id], depth[p.Id], p.Id == focus, size[p.Id]));
+        var lines = RouteChildBars(AttachCoupleLines(BuildConnectors(people, g.Couples, nodes, clearLabels: true), g.Couples, nodes), nodes.Values);
+        var links = RouteSiblingLinks(g, nodes, [.. lines.SelectMany(LinesOf)]);
+        var height = nodes.Values.Max(n => n.Y) + 100;
+        var bands = new List<GenerationBand>();
+        for (var year = firstYear ?? int.MaxValue; year < int.MaxValue && HeightOf(year, firstYear!.Value) < height; year += 10)
+            bands.Add(new GenerationBand(year, HeightOf(year, firstYear.Value), Math.Max((int)(PxPerYear * 10), 80)));
+        return new FamilyTreeLayout([.. nodes.Values], bands, lines, links, [], nodes.Values.Max(n => n.X) + PaddingX, height, depth[focus]) { SoftCorners = true };
+    }
+
     // Partners far apart in age: the connector builder draws their line at the lower one's
     // height, so it stopped in mid-air under the higher one's name, joined to nobody. Start it
     // at the higher partner's circle and step down just past their name instead, unless that

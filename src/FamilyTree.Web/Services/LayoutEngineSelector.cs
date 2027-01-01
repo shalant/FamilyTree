@@ -25,6 +25,7 @@ public sealed class LayoutEngineSelector
     public const string TimelineKey = "Timeline";
     public const string BestKey = "TimelineBest";
     public const string KeptKey = "Kept";
+    public const string HourglassKey = "Hourglass";
 
     private readonly ICurrentUserService _currentUser;
     private readonly TimelineLayoutEngine _timeline;
@@ -42,6 +43,9 @@ public sealed class LayoutEngineSelector
             new(LegacyKey, "Current layout", legacy, SuperUserOnly: false),
             new(BestKey, $"Best so far ({BestTimelineLayoutEngine.Version})", best, SuperUserOnly: true),
             new(TimelineKey, $"Newest: {TimelineLayoutEngine.Version} ({TimelineLayoutEngine.VersionDate})", timeline, SuperUserOnly: true),
+            // Layout:Hourglass=Everyone opens it to the whole site, e.g. on a trial copy.
+            new(HourglassKey, "Close family (trial)", new HourglassLayoutEngine(rows: true),
+                SuperUserOnly: !string.Equals(configuration["Layout:Hourglass"], "Everyone", StringComparison.OrdinalIgnoreCase)),
         ];
         Default = Find(configuration["Layout:Engine"]) ?? All[0];
         Current = Default;
