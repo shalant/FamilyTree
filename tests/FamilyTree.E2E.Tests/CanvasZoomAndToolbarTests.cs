@@ -161,6 +161,9 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
 
         // "Show me on the tree" closes the panel and lights the line to the parent until Done.
         await page.Locator($".person-node[aria-label^='Pat Zoomer']").ClickAsync();
+        // Pat's own lines stand out meanwhile, thicker than the rest really are on screen.
+        await Expect(page.Locator(".ft-viewport--lit g.ft-line-lit").First).ToBeAttachedAsync();
+        await Expect(page.Locator("g.ft-line-lit path").First).ToHaveCSSAsync("stroke-width", "3.5px");
         await page.GetByRole(AriaRole.Button, new() { Name = "Show me on the tree" }).ClickAsync();
         await Expect(page.Locator(".ft-path-banner")).ToContainTextAsync("Pat is your parent");
         await Expect(page.Locator(".ft-path")).ToHaveCountAsync(1);
@@ -170,6 +173,16 @@ public class CanvasZoomAndToolbarTests(InviteOnlyAppFixture fixture) : E2eTestBa
             await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "show-path.png") });
         await page.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
         await Expect(page.Locator(".ft-path")).ToHaveCountAsync(0);
+
+        // Closing the panel ends the fading but leaves the lines lit, until a tap on the tree itself.
+        await page.Locator($".person-node[aria-label^='Pat Zoomer']").ClickAsync();
+        await Expect(page.Locator(".ft-viewport--lit")).ToHaveCountAsync(1);
+        await page.Locator(".mud-overlay-drawer").ClickAsync(new() { Position = new() { X = 200, Y = 600 } });
+        await Expect(page.Locator(".ft-viewport--lit")).ToHaveCountAsync(0);
+        await Expect(page.Locator("g.ft-line-lit").First).ToBeAttachedAsync();
+        await page.WaitForTimeoutAsync(500); // the panel slides away
+        await page.Mouse.ClickAsync(200, 600);
+        await Expect(page.Locator("g.ft-line-lit")).ToHaveCountAsync(0);
 
         await page.Mouse.MoveAsync(640, 360);
 

@@ -24,16 +24,37 @@ public static class ConnectorPaths
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    /// <summary>A couple's line, with its step (if any) rounded.</summary>
-    public static string Couple(CoupleArc arc, double offsetY = 0)
+    /// <summary>A couple's line, with its step (if any) rounded, hopping over the lines it crosses.</summary>
+    public static string Couple(CoupleArc arc, double offsetY = 0, IReadOnlyList<(double X, double Y)>? hops = null)
     {
         var s = arc.Segments;
         if (s.Count == 0) return "";
-        return Polyline([(s[0].X1, s[0].Y1 + offsetY), .. s.Select(p => (p.X2, p.Y2 + offsetY))]);
+        return Polyline([(s[0].X1, s[0].Y1 + offsetY), .. s.Select(p => (p.X2, p.Y2 + offsetY))],
+            [.. (hops ?? []).Select(h => (h.X, h.Y + offsetY))]);
     }
 
-    /// <summary>A family's stem, bar and drops as one path.</summary>
-    public static string Family(FamilyUnit f, double offsetY = 0)
+    internal const double HopRadius = 7;
+
+    // A level line that hops over each line it crosses, so the two don't read as joined (2026-12-28).
+    // Crossings too close together for a hop each share one; one too near the end has no room.
+    private static void Level(StringBuilder sb, double from, double to, double y, IEnumerable<double> hops)
+    {
+        var way = Math.Sign(to - from);
+        var spans = new List<(double Start, double End)>(); // in the direction of travel
+        foreach (var x in hops.OrderBy(x => x * way))
+        {
+            var (start, end) = (x - way * HopRadius, x + way * HopRadius);
+            if ((start - from) * way < 0 || (to - end) * way < 0) continue;
+            if (spans.Count > 0 && (start - spans[^1].End) * way < 2) spans[^1] = (spans[^1].Start, end);
+            else spans.Add((start, end));
+        }
+        foreach (var (start, end) in spans)
+            sb.Append($"L {F(start)} {F(y)} A {F(Math.Abs(end - start) / 2)} {F(HopRadius)} 0 0 {(way > 0 ? 1 : 0)} {F(end)} {F(y)} ");
+        sb.Append($"L {F(to)} {F(y)} ");
+    }
+
+    /// <summary>A family's stem, bar and drops as one path, the bar hopping over the lines it crosses.</summary>
+    public static string Family(FamilyUnit f, double offsetY = 0, IReadOnlyList<double>? hops = null)
     {
         var sb = new StringBuilder();
         var (stemX, top, bar) = (f.Stem.X, f.Stem.TopY + offsetY, f.Stem.BotY + offsetY);
@@ -84,24 +105,34 @@ public static class ConnectorPaths
             }
             else { Move(d.CenterX, bar); To(d.CenterX, bottom); }
         }
-        if (right > left) { Move(left, bar); To(right, bar); }
+        if (right > left) { Move(left, bar); Level(sb, left, right, bar, hops ?? []); }
         return sb.ToString().TrimEnd();
     }
 
-    private static string Polyline(List<(double X, double Y)> p)
+    private static string Polyline(List<(double X, double Y)> p, List<(double X, double Y)> hops)
     {
-        var sb = new StringBuilder($"M {F(p[0].X)} {F(p[0].Y)}");
+        var sb = new StringBuilder($"M {F(p[0].X)} {F(p[0].Y)} ");
+        var at = p[0];
+        void To((double X, double Y) to)
+        {
+            if (Math.Abs(at.Y - to.Y) < 0.5 && Math.Abs(at.X - to.X) > 0.5)
+                Level(sb, at.X, to.X, to.Y, hops.Where(h => Math.Abs(h.Y - to.Y) < 0.5).Select(h => h.X));
+            else sb.Append($"L {F(to.X)} {F(to.Y)} ");
+            at = to;
+        }
         for (var i = 1; i < p.Count; i++)
         {
-            if (i == p.Count - 1) { sb.Append($" L {F(p[i].X)} {F(p[i].Y)}"); break; }
+            if (i == p.Count - 1) { To(p[i]); break; }
             var (a, b, c) = (p[i - 1], p[i], p[i + 1]);
             var (before, after) = (Length(a, b), Length(b, c));
             var r = Math.Min(Radius, Math.Min(before, after) / 2);
-            if (r < 0.5) { sb.Append($" L {F(b.X)} {F(b.Y)}"); continue; }
+            if (r < 0.5) { To(b); continue; }
             var (from, to) = (Along(b, a, r / before), Along(b, c, r / after));
-            sb.Append($" L {F(from.X)} {F(from.Y)} Q {F(b.X)} {F(b.Y)} {F(to.X)} {F(to.Y)}");
+            To(from);
+            sb.Append($"Q {F(b.X)} {F(b.Y)} {F(to.X)} {F(to.Y)} ");
+            at = to;
         }
-        return sb.ToString();
+        return sb.ToString().TrimEnd();
 
         static double Length((double X, double Y) a, (double X, double Y) b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
         static (double X, double Y) Along((double X, double Y) a, (double X, double Y) b, double t) => (a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);

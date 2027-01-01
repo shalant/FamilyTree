@@ -91,7 +91,8 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
         }
 
         // ── Connectors ────────────────────────────────────────────────────
-        foreach (var family in layout.Connectors)
+        var hops = LineCrossings.Compute(layout);
+        foreach (var (family, k) in layout.Connectors.Select((f, k) => (f, k)))
         {
             if (family.Couple is { } arc)
             {
@@ -99,7 +100,7 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
                 var color = arc.IsFormer  ? palette.DeadTop : palette.Couple;
                 var dash  = arc.IsFormer  ? """ stroke-dasharray="6 4" """ : " ";
                 if (layout.SoftCorners)
-                    sb.AppendLine($"""<path d="{ConnectorPaths.Couple(arc, titleH)}" fill="none" stroke="{color}" stroke-width="1.5"{dash}/>""");
+                    sb.AppendLine($"""<path d="{ConnectorPaths.Couple(arc, titleH, hops[k].Couple)}" fill="none" stroke="{color}" stroke-width="1.5"{dash}/>""");
                 else foreach (var (x1, y1, x2, y2) in arc.Segments)
                     sb.AppendLine($"""<line x1="{F(x1)}" y1="{F(y1 + titleH)}" x2="{F(x2)}" y2="{F(y2 + titleH)}" stroke="{color}" stroke-width="1.5"{dash}/>""");
                 // Same marks as the canvas: a heart for a marriage, a broken heart for an ended one.
@@ -110,7 +111,7 @@ public class SvgExportService(IFamilyTreeLayoutEngine layoutEngine)
 
             if (layout.SoftCorners)
             {
-                sb.AppendLine($"""<path d="{ConnectorPaths.Family(family, titleH)}" fill="none" stroke="{palette.Parent}" stroke-width="1.2"/>""");
+                sb.AppendLine($"""<path d="{ConnectorPaths.Family(family, titleH, hops[k].Bar)}" fill="none" stroke="{palette.Parent}" stroke-width="1.2"/>""");
                 continue;
             }
 

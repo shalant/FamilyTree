@@ -66,6 +66,9 @@
     /* Tree connector lines */
     --ft-line-couple: #B09870; /* U-arc between spouses */
     --ft-line-parent: #B09870; /* stem + drops to children */
+    --ft-line-lit: #7A5520;    /* the tapped person's family */
+    --ft-tip-bg: #17392B;      /* the note on a crossing */
+    --ft-tip-ink: #FFFFFF;
     /* Generation band backgrounds */
     --ft-band-grandparents: var(--ft-green-50);
     --ft-band-parents: var(--ft-green-100);
@@ -144,6 +147,9 @@
     /* Tree connector lines */
     --ft-line-couple: #C4956A; /* warmer twig for dark canvas */
     --ft-line-parent: #C4956A;
+    --ft-line-lit: #FFD9A6;
+    --ft-tip-bg: #FFF3DF;
+    --ft-tip-ink: #2A2115;
     /* Generation band backgrounds */
     --ft-band-grandparents: var(--ft-green-50);
     --ft-band-parents: var(--ft-green-100);
@@ -1353,6 +1359,50 @@ html[data-motion="off"] .ft-loading-bar { display: none; }
     stroke-width: 1.5px;
 }
 
+/* A long line far back in the family stays behind the nearer ones (2026-12-28). */
+.ft-line-faint { opacity: .6; }
+/* The family of the person last tapped. */
+.ft-svg .ft-line-lit path:not(.ft-broken-heart) { stroke: var(--ft-line-lit); stroke-width: 3.5px; }
+.ft-svg .ft-line-lit text { fill: var(--ft-line-lit); }
+.ft-viewport--lit .ft-svg > :not(.ft-line-lit) { opacity: .25; }
+
+/* Where one line hops over another: a ring under the pointer, and a note saying whose lines they are. */
+.ft-crossing {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    cursor: help;
+}
+.ft-crossing:hover,
+.ft-crossing:focus-visible { border-color: var(--ft-line-lit); outline: none; }
+.ft-crossing-tip {
+    --half: min(170px, 50vw - 12px);
+    position: fixed;
+    left: clamp(var(--half) + 12px, var(--x), 100vw - var(--half) - 12px);
+    top: var(--y);
+    transform: translate(-50%, calc(-100% - 28px));
+    z-index: 1160;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(var(--half) * 2);
+    display: grid;
+    gap: 6px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: var(--ft-tip-bg);
+    color: var(--ft-tip-ink);
+    font: 15px/1.4 var(--ft-font-body);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+    pointer-events: none;
+}
+.ft-crossing-tip--below { transform: translate(-50%, 28px); }
+.ft-crossing-tip strong { font-size: 16px; }
+
 /* ── Person label stagger-fade on load ───────────────────────────────────── */
 .person-label {
     animation: ft-label-in 0.45s ease-out both;
@@ -1386,7 +1436,8 @@ html[data-motion="off"] .ft-loading-bar { display: none; }
 .ft-back-to-me[data-offscreen] { display: block; }
 
 /* "Show me on the tree": everyone off the line fades, and the line is drawn in gold. */
-.ft-viewport .ft-offpath { opacity: .22; }
+/* !important: the names' fade-in animation holds them at full strength otherwise. */
+.ft-viewport .ft-offpath { opacity: .22 !important; }
 .ft-viewport--path .ft-svg > :not(.ft-path) { opacity: .18; }
 .ft-path {
     fill: none;
