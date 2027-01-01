@@ -171,6 +171,26 @@ public class BranchFoldTests : ComponentTestBase
         canvas.Find(".ft-everyone").GetAttribute("aria-checked").Should().Be("true");
     }
 
+    [Fact]
+    public async Task OpeningABranch_SaysTheTreeIsBeingDrawn_UntilItIs()
+    {
+        var people = People();
+        List<PersonDto> all = [.. people.Values];
+        var couples = CoupleHelper.Derive(all);
+        Services.AddSingleton<IFamilyTreeLayoutEngine, CrossedWhileBabyShows>();
+        await Services.GetRequiredService<FoldAdvisor>().Ask(new CrossedWhileBabyShows(), all, couples, people["Me"].Id);
+        var canvas = RenderComponent<FamilyTreeCanvas>(p => p
+            .Add(c => c.People, all).Add(c => c.Couples, couples).Add(c => c.AnchorPersonId, people["Me"].Id));
+
+        foreach (var control in new[] { ".ft-fold", ".ft-everyone" })
+        {
+            var drawing = canvas.Find(control).ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+            canvas.FindAll(".ft-drawing").Should().ContainSingle();
+            await drawing;
+            canvas.FindAll(".ft-drawing").Should().BeEmpty();
+        }
+    }
+
     private sealed class MemoryFolds : ISavedFoldService
     {
         public Dictionary<(Guid, string, string), IReadOnlyList<Guid>> Saved { get; } = [];
