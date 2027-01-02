@@ -38,8 +38,19 @@
             </g>
         </svg>
         <p class="ft-loading-text">Opening your tree</p>
-        @* Shows only when the wait drags. It can't know how far along things are, so it just moves. *@
-        <div class="ft-loading-bar" aria-hidden="true"><span></span></div>
+        @* Shows only when the wait drags. It can't know how far along things are, so it promises nothing:
+           a vine draws, sprouts, fades and starts again (2027-01-01, replacing a progress bar). --d is
+           when in the cycle the stem reaches each leaf. *@
+        <svg class="ft-loading-vine" viewBox="0 0 220 30" aria-hidden="true" focusable="false">
+            <g>
+                <path class="stem" pathLength="1" d="M4 18 C30 4 50 30 78 17 S128 6 150 18 S196 24 216 12" />
+                <path class="leaf" style="--d:0.9s" d="M40 17 q0 -12 13 -12 q0 12 -13 12z" />
+                <path class="leaf gold" style="--d:2.3s" d="M78 17 q0 -12 13 -12 q0 12 -13 12z" />
+                <path class="leaf" style="--d:3.4s" d="M115 11 q0 -12 13 -12 q0 12 -13 12z" />
+                <path class="leaf" style="--d:4.4s" d="M150 18 q0 -12 13 -12 q0 12 -13 12z" />
+                <path class="leaf gold" style="--d:5.3s" d="M187 20 q0 -12 13 -12 q0 12 -13 12z" />
+            </g>
+        </svg>
     </div>
 </div>
 
