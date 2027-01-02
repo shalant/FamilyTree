@@ -10,7 +10,7 @@
 <div class="person-node @(IsFocus ? "person-node--focus" : "") @(IsMe ? "person-node--me" : "") @PathClass @(HasPhoto ? "" : "person-node--no-photo person-node--leaf") @(IsLeafFlipped ? "person-node--leaf-flip" : "")"
      style="position:absolute; left:@(Left)px; top:@(Top)px; width:@(Size)px; height:@(Size)px;
     border:@BorderWidth solid @BorderColor; background:@BgColor; --d:@GrowDelayCss; --b:@BreezeDelayCss; --tint:@LeafTint; --amp:@SwayCss;"
-     title="@Tooltip" data-row="@BreezeRow"
+     title="@Tooltip" data-row="@BreezeRow" data-glide="node:@Person.Id"
      role="button" tabindex="0" aria-label="@Tooltip"
      @onclick="() => OnClick.InvokeAsync(Person)" @onclick:stopPropagation="true"
      @onkeydown="OnKeyDown"
@@ -34,14 +34,14 @@
     }
 </div>
 
-<div class="person-label person-label--name @PathClass"
+<div class="person-label person-label--name @PathClass" data-glide="name:@Person.Id"
      style="position:absolute; left:@(Left - (LabelWidth - Size) / 2)px; top:@(Top + Size + 5)px; --d:@GrowDelayCss;">
     @Person.FirstName
 </div>
 
 @* A person with no dates gets a quiet dash, not nothing: an empty label made the node look cut off,
    and 12 of 30 people on the live tree had none (UX/UI review N2, 2026-11-18). *@
-<div class="person-label person-label--year @PathClass @(Person.IsDeceased ? "person-label--deceased" : "") @(HasDates ? "" : "person-label--undated")"
+<div class="person-label person-label--year @PathClass @(Person.IsDeceased ? "person-label--deceased" : "") @(HasDates ? "" : "person-label--undated")" data-glide="year:@Person.Id"
      style="position:absolute; left:@(Left - (LabelWidth - Size) / 2)px; top:@(Top + Size + 22)px; --d:@GrowDelayCss;">
     @(HasDates ? LifeSpan(Person) : "—")
 </div>

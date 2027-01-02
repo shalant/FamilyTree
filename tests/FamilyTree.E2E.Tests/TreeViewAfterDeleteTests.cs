@@ -48,5 +48,18 @@ public class TreeViewAfterDeleteTests(E2eAppFixture fixture) : E2eTestBase(fixtu
         var after = (await focusNode.BoundingBoxAsync())!;
         Assert.InRange(after.X, before.X - 3, before.X + 3);
         Assert.InRange(after.Y, before.Y - 3, before.Y + 3);
+
+        // Opening a branch slides people from where they were, rather than jumping (2027-01-01).
+        var moved = await page.EvaluateAsync<int>("""
+            async () => {
+                const canvas = await import('/js/canvas-interaction.js?v=15');
+                const node = document.querySelector('.person-node');
+                canvas.holdPlaces();
+                node.style.left = (parseFloat(node.style.left) + 100) + 'px';
+                canvas.glide();
+                return node.getAnimations().filter(a => a.effect.getKeyframes().some(k => k.translate)).length;
+            }
+            """);
+        Assert.Equal(1, moved);
     }
 }

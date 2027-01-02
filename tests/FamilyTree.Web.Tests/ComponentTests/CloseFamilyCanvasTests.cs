@@ -145,7 +145,7 @@ public class CloseFamilyCanvasTests : ComponentTestBase
     [Fact, Trait("Category", "Regression")]
     public void TheWayToSomeoneHidden_IsFramedWhole()
     {
-        var module = JSInterop.SetupModule("/js/canvas-interaction.js?v=14");
+        var module = JSInterop.SetupModule("/js/canvas-interaction.js?v=15");
         module.Mode = JSRuntimeMode.Loose;
         var canvas = Show();
 
