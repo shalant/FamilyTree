@@ -14,24 +14,12 @@
 
 <PageTitle>People — ArborKin</PageTitle>
 
+<div class="ft-form-page ft-form-page--hill">
+    <PageHill Title="Family members" Subtitle="@(!_loading && _people.Any() ? $"{_people.Count} total" : "")" />
+    <div class="ft-hill-column ft-hill-column--wide">
 <MudPaper Elevation="0" Class="pa-4" Style="background:var(--ft-surface);">
     <MudStack Row="true" AlignItems="AlignItems.Center"
-              Justify="Justify.SpaceBetween" Class="mb-4 ft-page-toolbar">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudText Typo="Typo.h5"
-                     Style="font-style:italic; font-family:var(--ft-font-display);
-                color:var(--ft-green-800);">
-                Family members
-            </MudText>
-            @if (!_loading && _people.Any())
-            {
-                <MudChip T="string" Size="Size.Small"
-                         Style="background:var(--ft-green-50); color:var(--ft-green-700);">
-                    @_people.Count total
-                </MudChip>
-            }
-        </MudStack>
-
+              Justify="Justify.FlexEnd" Class="mb-4 ft-page-toolbar">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="ft-people-actions">
             <MudTextField @bind-Value="_search"
                           Variant="Variant.Outlined"
@@ -149,6 +137,8 @@
         }
     }
 </MudPaper>
+    </div>
+</div>
 
 @code {
     private List<PersonDto> _people = [];

@@ -16,15 +16,12 @@
 
 <PageTitle>Photos — ArborKin</PageTitle>
 
-<div style="max-width:1140px; margin:0 auto; padding:24px 24px 48px; font-family:var(--ft-font-body);">
-    <div class="ft-photos-header">
-        <MudIconButton aria-label="Back to the family tree" Icon="@Icons.Material.Outlined.ArrowBack"
-                       Style="color:var(--ft-gray-500);" OnClick="@(() => Nav.NavigateTo("/"))" />
-        <h1 class="ft-photos-title">Photos</h1>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_loading || _everyone.Count == 0)"
-                   StartIcon="@Icons.Material.Outlined.AddPhotoAlternate" OnClick="AddPhoto">Add photo</MudButton>
-    </div>
-
+<div class="ft-form-page ft-form-page--hill" style="font-family:var(--ft-font-body);">
+<PageHill Title="Photos">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" Disabled="@(_loading || _everyone.Count == 0)"
+               StartIcon="@Icons.Material.Outlined.AddPhotoAlternate" OnClick="AddPhoto">Add photo</MudButton>
+</PageHill>
+<div class="ft-hill-column ft-hill-column--wide" style="padding-bottom:48px;">
     @if (_loading)
     {
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
@@ -116,6 +113,7 @@
         }
     }
     <p class="ft-album-note">Boxes of old photo albums? A separate app for archiving them is coming soon.</p>
+</div>
 </div>
 
 @code {
