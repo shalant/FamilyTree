@@ -17,6 +17,12 @@
 
 <div class="ft-person-form">
 
+    @* Editing, photos come first and large; adding, the name does. *@
+    @if (EditingId.HasValue)
+    {
+        @PhotosSection
+    }
+
     <section class="ft-form-section" aria-label="Name and dates">
         <MudGrid Spacing="3">
             <MudItem xs="12" sm="6" md="3">
@@ -250,8 +256,85 @@
 
     </div>
     <div>
-    <!-- Photos Card -->
+    @if (!EditingId.HasValue)
+    {
+        @PhotosSection
+    }
+
+    <!-- Notes Card -->
     <section class="ft-form-section">
+        <h2 class="ft-form-heading">Notes</h2>
+
+        <div class="ft-field-label">Biography, stories, context</div>
+        <MudTextField @bind-Value="_notes"
+                      Placeholder="Write anything memorable about this person…"
+                      Lines="4"
+                      Variant="Variant.Outlined"
+                      aria-label="Biography, stories, context" />
+    </section>
+
+    </div>
+    </div>
+
+    @* Pinned to the bottom of the window: at the foot of this long form, Save was off screen and
+       easy to miss (found live 2026-12-14). Anything Save has to say sits with it. *@
+    <div class="ft-form-actions">
+    @if (_firstNameError.Length > 0 || _lastNameError.Length > 0)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true">Add a first and last name to save.</MudAlert>
+    }
+
+    @if (_plausibilityErrors.Count > 0)
+    {
+        <MudAlert Severity="Severity.Error" Class="ft-plausibility-errors">
+            <div>These dates can't all be right:</div>
+            <ul class="mb-0">
+                @foreach (var message in _plausibilityErrors)
+                {
+                    <li>@message</li>
+                }
+            </ul>
+        </MudAlert>
+    }
+    else if (WarningsAwaitConfirmation)
+    {
+        <MudAlert Severity="Severity.Warning" Class="ft-plausibility-warnings">
+            <div>Please check before saving:</div>
+            <ul class="mb-0">
+                @foreach (var message in _plausibilityWarnings)
+                {
+                    <li>@message</li>
+                }
+            </ul>
+            <div class="mt-1">If this is right, press Save anyway.</div>
+        </MudAlert>
+    }
+
+    <!-- Actions -->
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+        <MudButton Variant="Variant.Text"
+                   OnClick="() => OnCancel.InvokeAsync()">
+            Cancel
+        </MudButton>
+
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Large"
+                   Style="min-width:200px;"
+                   OnClick="Submit">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(WarningsAwaitConfirmation ? "Save anyway" : SubmitLabel)
+        </MudButton>
+    </MudStack>
+    </div>
+
+</div>
+
+@code {
+    private RenderFragment PhotosSection => __builder =>
+    {
+    <section class="ft-form-section @(EditingId.HasValue ? "ft-form-photos" : "")">
         <h2 class="ft-form-heading">Photos</h2>
 
         <MudStack Spacing="3">
@@ -259,11 +342,7 @@
             <div style="display:flex; align-items:center; gap:14px; padding:12px 14px;
                         border-radius:8px; background:var(--ft-green-50);
                         border:1px solid var(--ft-green-100);">
-                <div style="width:60px; height:60px; border-radius:50%; overflow:hidden; flex-shrink:0;
-                            background:var(--ft-focus-fill); color:var(--ft-focus-text);
-                            border:2.5px solid var(--ft-focus-border);
-                            display:flex; align-items:center; justify-content:center;
-                            font-size:20px; font-weight:500; letter-spacing:0.02em;">
+                <div class="ft-form-avatar">
                     @if (!string.IsNullOrEmpty(AvatarSrc))
                     {
                         <img src="@AvatarSrc" alt="Profile" style="width:100%; height:100%; object-fit:cover;" />
@@ -438,78 +517,8 @@
             }
         </MudStack>
     </section>
+    };
 
-    <!-- Notes Card -->
-    <section class="ft-form-section">
-        <h2 class="ft-form-heading">Notes</h2>
-
-        <div class="ft-field-label">Biography, stories, context</div>
-        <MudTextField @bind-Value="_notes"
-                      Placeholder="Write anything memorable about this person…"
-                      Lines="4"
-                      Variant="Variant.Outlined"
-                      aria-label="Biography, stories, context" />
-    </section>
-
-    </div>
-    </div>
-
-    @* Pinned to the bottom of the window: at the foot of this long form, Save was off screen and
-       easy to miss (found live 2026-12-14). Anything Save has to say sits with it. *@
-    <div class="ft-form-actions">
-    @if (_firstNameError.Length > 0 || _lastNameError.Length > 0)
-    {
-        <MudAlert Severity="Severity.Error" Dense="true">Add a first and last name to save.</MudAlert>
-    }
-
-    @if (_plausibilityErrors.Count > 0)
-    {
-        <MudAlert Severity="Severity.Error" Class="ft-plausibility-errors">
-            <div>These dates can't all be right:</div>
-            <ul class="mb-0">
-                @foreach (var message in _plausibilityErrors)
-                {
-                    <li>@message</li>
-                }
-            </ul>
-        </MudAlert>
-    }
-    else if (WarningsAwaitConfirmation)
-    {
-        <MudAlert Severity="Severity.Warning" Class="ft-plausibility-warnings">
-            <div>Please check before saving:</div>
-            <ul class="mb-0">
-                @foreach (var message in _plausibilityWarnings)
-                {
-                    <li>@message</li>
-                }
-            </ul>
-            <div class="mt-1">If this is right, press Save anyway.</div>
-        </MudAlert>
-    }
-
-    <!-- Actions -->
-    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-        <MudButton Variant="Variant.Text"
-                   OnClick="() => OnCancel.InvokeAsync()">
-            Cancel
-        </MudButton>
-
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Large"
-                   Style="min-width:200px;"
-                   OnClick="Submit">
-            @if (_saving)
-            {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-            }
-            @(WarningsAwaitConfirmation ? "Save anyway" : SubmitLabel)
-        </MudButton>
-    </MudStack>
-    </div>
-
-</div>
-
-@code {
     [Parameter] public PersonUpsertDto? Initial { get; set; }
     [Parameter] public Guid? EditingId { get; set; }
     /// <summary>A Member editing themselves: family links are an admin's to change.</summary>

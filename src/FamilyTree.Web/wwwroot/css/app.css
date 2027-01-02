@@ -3853,3 +3853,23 @@ h1[tabindex="-1"]:focus { outline: none; }
     background: currentColor; transition: transform .2s;
 }
 .ft-everyone[aria-checked="true"] .ft-everyone-track::after { transform: translateX(12px); }
+
+/* ── Photos first: the side panel and Edit person (2027-01-01) ───────────── */
+.ft-drawer-photo { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 20px; }
+.ft-drawer-photo__frame { position: relative; width: 100%; aspect-ratio: 1; max-height: 320px; display: flex;
+    align-items: center; justify-content: center; border-radius: 14px; background: var(--ft-focus-fill);
+    color: var(--ft-focus-text); border: 2px solid var(--ft-focus-border); }
+/* Nearer the top than the middle, where faces usually are. */
+.ft-drawer-photo__frame > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; border-radius: 12px; }
+.ft-drawer-photo__frame .ft-photo-broken-badge { right: 6px; bottom: 6px; }
+.ft-drawer-photo__initials { font: 600 64px/1 var(--ft-font-display); }
+
+.ft-form-avatar { width: 60px; height: 60px; border-radius: 50%; overflow: hidden; flex-shrink: 0; display: flex;
+    align-items: center; justify-content: center; background: var(--ft-focus-fill); color: var(--ft-focus-text);
+    border: 2.5px solid var(--ft-focus-border); font-size: 20px; font-weight: 500; }
+.ft-form-photos .ft-form-avatar { width: 200px; height: 200px; font-size: 56px; }
+.ft-form-photos .ft-photo-tile--small { width: 180px; }
+@media (max-width: 600px) {
+    .ft-form-photos .ft-form-avatar { width: 128px; height: 128px; font-size: 40px; }
+    .ft-form-photos .ft-photo-tile--small { width: calc(50% - 8px); }
+}

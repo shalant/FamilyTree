@@ -102,7 +102,7 @@ public class PersonFormTests : ComponentTestBase
         await ChangeAsync(cut.Find("input[placeholder='e.g. Margaret']"), "John");
         await ChangeAsync(cut.Find("input[placeholder='e.g. Rosenberg']"), "Smith");
 
-        var initialsDiv = cut.Find("div[style*='letter-spacing:0.02em']");
+        var initialsDiv = cut.Find(".ft-form-avatar");
         initialsDiv.TextContent.Should().Be("JS");
     }
 

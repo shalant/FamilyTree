@@ -63,28 +63,22 @@
             @* ── Scrollable body ─────────────────────────────────────────── *@
             <div style="flex:1; overflow-y:auto; padding:20px 16px 8px;">
 
-                @* Avatar. A photo that fails to load falls back to the initials, with a
-                   broken-image badge and a note, instead of the browser squeezing the
-                   alt text into the circle (found on a real phone, 2026-10-12). *@
+                @* The photo, large and first. A photo that fails to load falls back to the initials,
+                   with a broken-image badge and a note, instead of the browser squeezing the alt
+                   text into the box (found on a real phone, 2026-10-12). *@
                 @{ var photoBroken = IsBroken(Person.ProfilePhotoUrl); }
-                <div style="display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:20px;">
-                    <div style="position:relative;">
-                        <div style="width:76px; height:76px; border-radius:50%; overflow:hidden;
-                            display:flex; align-items:center; justify-content:center;
-                            font-size:22px; font-weight:500; letter-spacing:0.02em;
-                            background:var(--ft-focus-fill); color:var(--ft-focus-text);
-                            border:2px solid var(--ft-focus-border);">
-                            @if (!string.IsNullOrWhiteSpace(Person.ProfilePhotoUrl) && !photoBroken)
-                            {
-                                <img class="ft-photo" src="@MediaPaths.Small(Person.ProfilePhotoUrl)" alt="@Person.FullName"
-                                     @onerror="() => MarkBroken(Person.ProfilePhotoUrl)"
-                                     style="width:100%; height:100%; object-fit:cover;" />
-                            }
-                            else
-                            {
-                                @Initials
-                            }
-                        </div>
+                @{ var hasPhoto = !string.IsNullOrWhiteSpace(Person.ProfilePhotoUrl) && !photoBroken; }
+                <div class="ft-drawer-photo">
+                    <div class="ft-drawer-photo__frame">
+                        @if (hasPhoto)
+                        {
+                            <img class="ft-photo" src="@Person.ProfilePhotoUrl" alt="@Person.FullName"
+                                 @onerror="() => MarkBroken(Person.ProfilePhotoUrl)" />
+                        }
+                        else
+                        {
+                            <span class="ft-drawer-photo__initials">@Initials</span>
+                        }
                         @if (photoBroken)
                         {
                             <span class="ft-photo-broken-badge" title="Photo couldn't be loaded">
@@ -96,6 +90,11 @@
                     {
                         <span class="ft-photo-broken-note">Photo couldn't be loaded</span>
                     }
+                    <MudButton Variant="@(hasPhoto ? Variant.Outlined : Variant.Filled)" Color="Color.Primary"
+                               Size="Size.Small" Href="@($"/people/{Person.Id}/media")"
+                               StartIcon="@Icons.Material.Outlined.AddPhotoAlternate">
+                        @(hasPhoto ? "See and add photos" : "Add a photo")
+                    </MudButton>
                 </div>
 
                 @* Vital dates *@

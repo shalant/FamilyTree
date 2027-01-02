@@ -15,20 +15,9 @@
 
 <PageTitle>Dashboard — ArborKin</PageTitle>
 
-<div style="max-width:960px; margin:0 auto; padding:32px 24px 64px;
-    font-family:var(--ft-font-body);">
-
-    @* ── Header ───────────────────────────────────────────────────────────── *@
-    <div style="margin-bottom:32px;">
-        <div style="font-size:26px; font-weight:600; font-style:italic;
-            font-family:var(--ft-font-display); color:var(--ft-green-800);
-            line-height:1.2; margin-bottom:4px;">
-            Your Family Tree
-        </div>
-        <div style="font-size:14px; color:var(--ft-gray-400);">
-            Manage and export your family history
-        </div>
-    </div>
+<div class="ft-form-page ft-form-page--hill" style="font-family:var(--ft-font-body);">
+<PageHill Title="Your family tree" Subtitle="Manage and export your family history" />
+<div class="ft-hill-column" style="padding-bottom:64px;">
 
     @* ── Stat cards ───────────────────────────────────────────────────────── *@
     @if (_loading)
@@ -199,6 +188,8 @@
 @* ── Inline sub-components ───────────────────────────────────────────────── *@
 
 @* Stat card *@
+</div>
+
 @code {
     [Parameter] public string? StatIcon { get; set; }
 }
