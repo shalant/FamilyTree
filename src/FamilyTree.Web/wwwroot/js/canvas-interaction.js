@@ -165,6 +165,43 @@ export function keepInPlace(oldX, oldY, newX, newY) {
     _applyTransform(); // also positions any decade labels the redraw added
 }
 
+// Opening or folding a branch (2027-01-01: it used to jump). holdPlaces notes where
+// everything marked data-glide is on screen; glide, after the redraw, slides each from there and
+// fades in what is new, including the lines, which can't slide with their people.
+let _held = null;
+
+export function holdPlaces() {
+    _held = null;
+    const root = document.documentElement;
+    if (!_viewport || root.getAttribute('data-motion') === 'off'
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    _held = new Map([..._viewport.querySelectorAll('[data-glide]')]
+        .map(el => [el.dataset.glide, el.getBoundingClientRect()]));
+}
+
+export function glide() {
+    const held = _held;
+    _held = null;
+    if (!held || !_viewport) return;
+    const easing = 'cubic-bezier(.4, 0, .2, 1)';
+    // One keyframe at the start: each ends at whatever the stylesheet says (a faded name stays faded).
+    const fadeIn = el => el.animate([{ opacity: 0, offset: 0 }],
+        { duration: 300, delay: 300, easing, fill: 'backwards' });
+    for (const el of _viewport.querySelectorAll('[data-glide]')) {
+        const was = held.get(el.dataset.glide);
+        if (!was) { fadeIn(el); continue; }
+        const now = el.getBoundingClientRect();
+        // By centres: a person's circle can change size when the focus changes.
+        const dx = (was.left + was.width / 2 - now.left - now.width / 2) / _zoom;
+        const dy = (was.top + was.height / 2 - now.top - now.height / 2) / _zoom;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+        // `translate`, not `transform`, which the leaves already use for their lean.
+        el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: 450, easing });
+    }
+    const lines = _viewport.querySelector('.ft-svg');
+    if (lines) fadeIn(lines);
+}
+
 export function centerOn(focusX, focusY) {
     if (!_viewport) return;
     const rect = _viewport.getBoundingClientRect();

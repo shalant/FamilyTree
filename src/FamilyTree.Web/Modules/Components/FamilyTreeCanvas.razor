@@ -224,7 +224,7 @@
             @* A branch worth folding away, under the person it hangs from. *@
             @foreach (var (head, count, folded) in FoldToggles())
             {
-                <button type="button" @key="head.Person.Id" class="ft-fold @(folded ? "" : "ft-fold--open")"
+                <button type="button" @key="head.Person.Id" data-glide="fold:@head.Person.Id" class="ft-fold @(folded ? "" : "ft-fold--open")"
                         style="left:@F(head.X)px; top:@F(head.Y + head.Size / 2.0 + 56)px"
                         aria-expanded="@(folded ? "false" : "true")" disabled="@_drawing"
                         aria-label="@FoldLabel(head.Person, count, folded)" title="@FoldLabel(head.Person, count, folded)"
@@ -234,7 +234,8 @@
             @* Person nodes *@
             @foreach (var node in _layout.Nodes)
             {
-                <PersonNode Person="@node.Person"
+                <PersonNode @key="(nameof(PersonNode), node.Person.Id)"
+                            Person="@node.Person"
                             Left="@(node.X - node.Size / 2)"
                             Top="@(node.Y - node.Size / 2)"
                             Size="@node.Size"
@@ -509,18 +510,20 @@
                 .Select(n => (n, _branches[n.Person.Id].Count, IsFolded(n.Person.Id)));
 
     private bool _drawing;
+    private bool _glide; // redrawn after opening or folding: move people there once it is on screen
 
     // Drawing holds the circuit until it is done, so the indicator has to reach the browser first.
     private async Task ShowDrawingAsync()
     {
         _drawing = true;
         StateHasChanged();
+        if (_jsModule != null) await _jsModule.InvokeVoidAsync("holdPlaces");
         await Task.Delay(30);
     }
 
     private void Redraw()
     {
-        try { Draw(); }
+        try { Draw(); _glide = true; }
         finally { _drawing = false; }
     }
 
@@ -582,7 +585,7 @@
             }
 
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "/js/canvas-interaction.js?v=14");
+                "import", "/js/canvas-interaction.js?v=15");
 
             var v = CanvasDefaultView.Compute(_layout);
             await _jsModule.InvokeVoidAsync("init", "ft-viewport", "ft-transform",
@@ -637,6 +640,13 @@
                     await _jsModule.InvokeVoidAsync("keepInPlace", was.X, was.Y, now.X, now.Y);
                 else
                     await KeepViewAsync(_jsModule, shown, _layout);
+            }
+
+            // After the view has been moved, so people slide from where they were on screen.
+            if (_glide)
+            {
+                _glide = false;
+                await _jsModule.InvokeVoidAsync("glide");
             }
         }
     }
