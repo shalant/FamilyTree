@@ -818,21 +818,28 @@ html body #blazor-error-ui .dismiss {
 .ft-loading-surface--quiet .ft-loading-hills .h2 { animation-delay: 0.5s; }
 .ft-loading-surface--quiet .ft-loading-hills .h3 { animation-delay: 1s; }
 
-.ft-loading-bar { width: 100%; height: 8px; margin: 18px auto 0; border-radius: 999px; overflow: hidden;
-    background: color-mix(in srgb, var(--ft-green-600) 18%, transparent); animation: ft-fade-in 0.4s ease 1.5s backwards; }
-/* One long fill. It can't know how far along the load is, so it slows as it goes and never finishes. */
-.ft-loading-bar span { display: block; width: 95%; height: 100%; border-radius: 999px; background: var(--ft-green-600);
-    animation: ft-loading-fill 20s cubic-bezier(0.1, 0.6, 0.3, 1) both; }
-@keyframes ft-loading-fill { from { width: 0; } }
+.ft-loading-art svg.ft-loading-vine { width: 220px; max-width: 70%; margin: 10px auto 0; animation: ft-fade-in 0.4s ease 1.5s backwards; }
+.ft-loading-vine g { animation: ft-vine-fade 8s linear 1.5s infinite; }
+.ft-loading-vine .stem { fill: none; stroke: var(--ft-leaf-tint-0); stroke-width: 2; stroke-linecap: round;
+    stroke-dasharray: 1; animation: ft-vine-draw 8s linear 1.5s infinite both; }
+[data-theme="dark"] .ft-loading-vine .stem { stroke: var(--ft-leaf-tint-1); }
+.ft-loading-vine .leaf { fill: var(--ft-leaf-tint-1); transform-box: fill-box; transform-origin: 0 100%;
+    animation: ft-vine-sprout 8s ease-out infinite backwards; animation-delay: calc(1.5s + var(--d)); }
+.ft-loading-vine .leaf.gold { fill: var(--ft-leaf-tint-2); }
+@keyframes ft-vine-draw { 0% { stroke-dashoffset: 1; } 75%, 100% { stroke-dashoffset: 0; } }
+@keyframes ft-vine-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ft-vine-sprout { 0% { transform: scale(0); } 8%, 100% { transform: scale(1); } }
 /* The second loading screen carries on from where the first one got to (ftHideSplash). */
-.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-bar { animation-delay: calc(1.5s - var(--ft-load-elapsed, 0s)); }
-.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-bar span { animation-delay: calc(-1 * var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) svg.ft-loading-vine,
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-vine g,
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-vine .stem { animation-delay: calc(1.5s - var(--ft-load-elapsed, 0s)); }
+.ft-loading-surface--resumed:not(.ft-loading-surface--quiet) .ft-loading-vine .leaf { animation-delay: calc(1.5s + var(--d) - var(--ft-load-elapsed, 0s)); }
 
 html[data-motion="off"] .ft-loading-hills path { animation: none !important; }
-html[data-motion="off"] .ft-loading-bar { display: none; }
+html[data-motion="off"] .ft-loading-vine { display: none; }
 @media (prefers-reduced-motion: reduce) {
     .ft-loading-hills path { animation: none !important; }
-    .ft-loading-bar { display: none; }
+    .ft-loading-vine { display: none; }
 }
 
 .ft-loading-art svg {
